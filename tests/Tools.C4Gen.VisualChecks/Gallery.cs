@@ -17,23 +17,24 @@ internal sealed class Gallery(string output)
 
     public async Task Capture(Window window, string name, bool summary = false)
     {
+        var surface = (Grid)((Canvas)window.Content).Children[0];
         foreach (var (width, height) in new[] { (1280, 720), (1440, 900), (1920, 1080) })
         {
-            window.Width = width;
-            window.Height = height;
+            window.Width = surface.Width = width;
+            window.Height = surface.Height = height;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             window.UpdateLayout();
             var id = $"{name}-{width}x{height}";
             Console.WriteLine(id);
-            if (Math.Abs(window.ActualWidth - width) > 1 || Math.Abs(window.ActualHeight - height) > 1)
-                throw new InvalidOperationException($"{id}: {window.ActualWidth} × {window.ActualHeight}");
+            if (Math.Abs(surface.ActualWidth - width) > 1 || Math.Abs(surface.ActualHeight - height) > 1)
+                throw new InvalidOperationException($"{id}: {surface.ActualWidth} × {surface.ActualHeight}");
             var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-            bitmap.Render(window);
+            bitmap.Render(surface);
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(bitmap));
             using (var stream = File.Create(Path.Combine(output, id + ".png"))) encoder.Save(stream);
             pages.Add(id);
-            var controls = Descendants(window).OfType<FrameworkElement>().Where(x => x.IsVisible).ToArray();
+            var controls = Descendants(surface).OfType<FrameworkElement>().Where(x => x.IsVisible).ToArray();
             if (summary)
             {
                 var tiles = controls.OfType<Button>().Where(b => b.DataContext is ResultTile).ToList();

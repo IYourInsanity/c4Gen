@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using Tools.C4Gen.Desktop;
 using Tools.C4Gen.Desktop.Editor;
@@ -47,6 +48,11 @@ internal static class Program
                     try
                     {
                         var window = new MainWindow { ShowInTaskbar = false };
+                        // Canvas не ограничивает дочернюю сетку размерами виртуального монитора CI.
+                        var surface = (Grid)window.Content;
+                        window.Content = null;
+                        surface.Background = window.Background;
+                        window.Content = new Canvas { Children = { surface } };
                         window.Show();
                         await Run(window, root, gallery);
                         Console.WriteLine("Acme: 21 PNG");
