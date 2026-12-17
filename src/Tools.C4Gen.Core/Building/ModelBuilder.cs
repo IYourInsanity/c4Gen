@@ -11,7 +11,7 @@ namespace Tools.C4Gen.Building;
 /// Факты → C4-модель.
 ///
 ///  • Контейнер — разворачиваемый проект (Web/Worker/Exe/.esproj), модуль (elements.kind=module) или фронт.
-///  • Библиотека одного контейнера — его компонент; нескольких — shared_libs (её факты приписываются владельцам).
+///  • Библиотека одного контейнера — его компонент; нескольких — shared_libs (без хозяина факты связей не передаются).
 ///  • Папки Features/* — слайсы (уровень 3).
 ///  • Уровень 2: связи между сервисами по виду — proxy (маршрут шлюза), http, grpc, async (события),
 ///    uses (ресурсы: БД, кэш, IdP, внешние системы), hosts (модуль в хосте). По умолчанию — от контейнера.
@@ -438,6 +438,9 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
         }
     }
 
+    private static bool IsGrpcAddress(string? origin) =>
+        origin?.StartsWith(AppSettingsScanner.GrpcOrigin + ":", StringComparison.Ordinal) == true;
+
     private LibraryFacts CountLibraryFacts(ProjectInfo project)
     {
         int grpc = 0, http = 0, messages = 0, db = 0;
@@ -447,7 +450,7 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
             {
                 case FactKind.GrpcClient: grpc++; break;
                 case FactKind.HttpClient:
-                    if (fact.Detail?.StartsWith(AppSettingsScanner.GrpcOrigin, StringComparison.Ordinal) == true) grpc++;
+                    if (IsGrpcAddress(fact.Detail)) grpc++;
                     else http++;
                     break;
                 case FactKind.Publishes or FactKind.Requests or FactKind.Consumes:
@@ -819,7 +822,7 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
             if (Overridden(origin)) continue;
             var evidence = new Evidence(fact.File, fact.Line, origin.Contains(':') ? $"{origin[(origin.IndexOf(':') + 1)..]} = {fact.Extra}" : $"HTTP-клиент {fact.Value}");
             // адрес из секции gRPC (Grpc:*:Address) — тот же поиск адресата, но связь gRPC
-            var grpc = origin.StartsWith(AppSettingsScanner.GrpcOrigin + ":", StringComparison.Ordinal);
+            var grpc = IsGrpcAddress(origin);
             var technology = grpc ? "gRPC" : origin == "refit" ? "HTTP (Refit)" : "HTTP";
             // путь в конфиге (config:Services:Payments:Url, template:Http:Routes:x:Address) — для способов section
             var configPath = origin.Contains(':') ? origin[(origin.IndexOf(':') + 1)..] : null;
@@ -833,7 +836,7 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
     {
         var d = config.Directives;
         if (d.Overrides.Count == 0) return false;
-        if (origin.StartsWith(AppSettingsScanner.GrpcOrigin + ":", StringComparison.Ordinal)) return d.Off(RuleDirectives.Grpc);
+        if (IsGrpcAddress(origin)) return d.Off(RuleDirectives.Grpc);
         if (origin.StartsWith("config:", StringComparison.Ordinal) || origin.StartsWith("template:", StringComparison.Ordinal)) return d.Off(RuleDirectives.HttpConfig);
         return d.Off(RuleDirectives.HttpCode);
     }

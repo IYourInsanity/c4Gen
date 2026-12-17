@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Tools.C4Gen.Building;
+using Tools.C4Gen.Config;
 using Tools.C4Gen.Diagnose;
 using Tools.C4Gen.Engine;
 using Tools.C4Gen.Model;
@@ -85,6 +87,36 @@ public class LibraryDiagnosticsTests
         Assert.Equal(LibraryHomeReason.Owner, shared.Reason);
         Assert.NotNull(shared.Home);
         Assert.Equal(receives ? shared.Home : null, shared.FactRecipient);
+    }
+
+    [Theory]
+    [InlineData(false, LibraryHomeReason.Single)]
+    [InlineData(true, LibraryHomeReason.Folder)]
+    public void Missing_owner_warns_then_falls_back_to_actual_consumers(bool shared, LibraryHomeReason expected)
+    {
+        using var root = new TempDir();
+        ProjectInfo Project(string area, string name, ProjectKind kind) => new()
+        {
+            Name = name, Kind = kind, InSolution = true,
+            FullPath = Path.Combine(root.Path, area, name, name + ".csproj"),
+        };
+        var first = Project("North", "Billing.Api", ProjectKind.WebApi);
+        var other = Project("South", "History.Api", ProjectKind.WebApi);
+        var library = Project("North", "Adapters", ProjectKind.Library);
+        library.C4Properties["C4Owner"] = "Missing.Api";
+        first.ProjectReferences.Add(library.FullPath);
+        if (shared) other.ProjectReferences.Add(library.FullPath);
+        library.Facts.Add(new SourceFact(FactKind.HttpClient, "Orders", "Client.cs"));
+        library.Facts.Add(new SourceFact(FactKind.HttpClient, "Ledger", "appsettings.json", "grpc:Ledger"));
+        library.Facts.Add(new SourceFact(FactKind.Consumes, "PaymentReceived", "Handler.cs"));
+        var diag = new Diagnostics();
+        var projects = new[] { first, other, library }.ToDictionary(p => p.FullPath);
+        var model = new ModelBuilder(C4GenConfig.Default(root.Path), [], diag).Build(projects, "Acme");
+        var home = Assert.Single(diag.LibraryHomes);
+        Assert.Equal(expected, home.Reason);
+        Assert.Equal(new LibraryFacts(1, 1, 1, 0), home.Facts);
+        Assert.Equal(model.ContainerOfProject[first.FullPath].Title, home.FactRecipient);
+        Assert.Contains(diag.Warnings, warning => warning.Contains("Missing.Api", StringComparison.Ordinal));
     }
 
     private static string[] Edges(EngineResult result) => result.Model.Relations
