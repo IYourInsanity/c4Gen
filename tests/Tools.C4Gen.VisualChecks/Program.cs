@@ -105,6 +105,8 @@ internal static class Program
             {
                 list.AddCommand.Execute(null);
                 if (list.SelectedItem != list.Items.Last()) throw new InvalidOperationException(title);
+                // Не зависеть от таймера проверки полей при смене размера окна.
+                vm.Editor.Refresh();
                 await gallery.Capture(window, name + "-new");
             }
             finally
