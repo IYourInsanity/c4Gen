@@ -11,12 +11,6 @@ namespace Tools.C4Gen.VisualChecks;
 
 internal static class Program
 {
-    // App.xaml и MainWindow настоящие. Запуском и завершением управляет проверка.
-    private sealed class CheckApp() : App(interactive: false)
-    {
-        protected override void OnStartup(StartupEventArgs e) { }
-    }
-
     [STAThread]
     public static int Main()
     {
@@ -36,7 +30,7 @@ internal static class Program
                 Profiles = [new Profile { Name = "Acme", Root = root }]
             });
 
-            var app = new CheckApp();
+            var app = new App(interactive: false);
             app.InitializeComponent();
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             using var log = File.CreateText(Path.Combine(output, "bindings.log"));

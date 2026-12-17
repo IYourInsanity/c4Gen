@@ -13,11 +13,14 @@ namespace Tools.C4Gen.Desktop;
 /// </summary>
 public partial class App : Application
 {
+    private readonly bool interactive;
+
     public App() : this(true) { }
 
     // Вне интерактивного запуска ошибки должен получить вызывающий процесс без модального окна.
     internal App(bool interactive)
     {
+        this.interactive = interactive;
         if (!interactive) return;
         // до InitializeComponent: ошибка в ресурсах App.xaml тоже попадёт в журнал
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Report(e.ExceptionObject as Exception, fatal: true);
@@ -32,6 +35,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (!interactive) return;
         try
         {
             var window = new MainWindow();
