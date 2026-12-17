@@ -13,8 +13,21 @@ public sealed record HttpAutoMatch(string Container, string Client, string Targe
 public sealed record GatewayRouteRow(string Gateway, string Route, string? Path, string? Cluster, string Source, string? Target, string Method);
 /// <summary>Адресат найден догадкой (Auto — внешняя система создана автоматически). Из этого scaffold делает подсказки в конфиг.</summary>
 public sealed record InferredMatch(string Container, string Client, string? Host, string Target, bool Auto);
-/// <summary>Библиотека нескольких сервисов: чей она дом (null — общая).</summary>
-public sealed record LibraryHome(string Library, string? Home, string UsedBy);
+public enum LibraryHomeReason { None, Owner, Single, Name, Folder }
+
+/// <summary>Факты до сопоставления адресатов. Несколько фактов могут дать одну связь или ни одной.</summary>
+public sealed record LibraryFacts(int GrpcClients = 0, int HttpClients = 0, int Messages = 0, int DbContexts = 0)
+{
+    public int Total => GrpcClients + HttpClients + Messages + DbContexts;
+}
+
+/// <summary>Выбор хозяина библиотеки и фактическое включение в FactProjects.</summary>
+public sealed record LibraryHome(string Library, string? Home, string UsedBy)
+{
+    public LibraryHomeReason Reason { get; init; }
+    public LibraryFacts Facts { get; init; } = new();
+    public string? FactRecipient { get; init; }
+}
 /// <summary>Событие публикуется только в общей библиотеке без хозяина — издатель неизвестен.</summary>
 public sealed record SharedPublisher(string Message, string Library, string Evidence, string Candidates);
 public sealed record AmbiguousTarget(string Container, string Reference, string Candidates);
