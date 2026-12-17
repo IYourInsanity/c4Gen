@@ -11,7 +11,7 @@ namespace Tools.C4Gen.Building;
 /// Факты → C4-модель.
 ///
 ///  • Контейнер — разворачиваемый проект (Web/Worker/Exe/.esproj), модуль (elements.kind=module) или фронт.
-///  • Библиотека одного контейнера — его компонент; нескольких — shared_libs (её факты приписываются владельцам).
+///  • Библиотека одного контейнера — его компонент; нескольких — shared_libs (без хозяина факты связей не передаются).
 ///  • Папки Features/* — слайсы (уровень 3).
 ///  • Уровень 2: связи между сервисами по виду — proxy (маршрут шлюза), http, grpc, async (события),
 ///    uses (ресурсы: БД, кэш, IdP, внешние системы), hosts (модуль в хосте). По умолчанию — от контейнера.
@@ -71,6 +71,7 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
         /// <summary>Компонент, контейнер (если компонента нет) или элемент общей библиотеки.</summary>
         public C4Element? Element { get; set; }
         public List<ContainerContext> Owners { get; } = [];
+        public LibraryHomeReason Reason { get; set; }
         public bool Shared => Owners.Count > 1;
         /// <summary>По-настоящему общая (несколько потребителей, хозяина нет) — живёт в shared_libs.</summary>
         public bool Common => Shared && Home is null;
@@ -356,11 +357,8 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
             }
             var placement = new Placement { Project = library };
             placement.Owners.AddRange(libraryOwners);
-            placement.Home = HomeOf(library, libraryOwners);
+            (placement.Home, placement.Reason) = HomeOf(library, libraryOwners);
             placements[library.FullPath] = placement;
-            if (placement.Shared)
-                diag.LibraryHomes.Add(new LibraryHome(library.Name, placement.Home?.Element.Title,
-                    string.Join(", ", libraryOwners.Select(o => o.Element.Title).Order(StringComparer.Ordinal))));
         }
 
         foreach (var ctx in containers)
@@ -370,6 +368,21 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
                 && placements.TryGetValue(p.FullPath, out var pl) && pl.Home == ctx));
             ctx.ResourceProjects.AddRange(ctx.Projects.Where(p => p == ctx.Project
                 || !placements.TryGetValue(p.FullPath, out var pl) || pl.Home is null || pl.Home == ctx));
+        }
+
+        var assigned = containers.SelectMany(c => c.FactProjects).ToHashSet();
+        foreach (var placement in placements.Values.Where(p => !p.Project.IsDeployable && p.Owners.Count > 0))
+        {
+            var facts = CountLibraryFacts(placement.Project);
+            if (!placement.Shared && facts.Total == 0) continue;
+            var home = placement.Home;
+            diag.LibraryHomes.Add(new LibraryHome(placement.Project.Name, home?.Element.Title,
+                string.Join(", ", placement.Owners.Select(o => o.Element.Title).Order(StringComparer.Ordinal)))
+            {
+                Reason = placement.Reason,
+                Facts = facts,
+                FactRecipient = assigned.Contains(placement.Project) ? home?.Element.Title : null,
+            });
         }
 
         foreach (var ctx in containers)
@@ -425,13 +438,37 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
         }
     }
 
+    private static bool IsGrpcAddress(string? origin) =>
+        origin?.StartsWith(AppSettingsScanner.GrpcOrigin + ":", StringComparison.Ordinal) == true;
+
+    private LibraryFacts CountLibraryFacts(ProjectInfo project)
+    {
+        int grpc = 0, http = 0, messages = 0, db = 0;
+        foreach (var fact in Facts(project))
+        {
+            switch (fact.Kind)
+            {
+                case FactKind.GrpcClient: grpc++; break;
+                case FactKind.HttpClient:
+                    if (IsGrpcAddress(fact.Detail)) grpc++;
+                    else http++;
+                    break;
+                case FactKind.Publishes or FactKind.Requests or FactKind.Consumes:
+                    if (!config.Directives.IsDomain(fact.Value)) messages++;
+                    break;
+                case FactKind.DbContext: db++; break;
+            }
+        }
+        return new LibraryFacts(grpc, http, messages, db);
+    }
+
     /// <summary>
     /// Дом библиотеки среди подключивших её сервисов:
     /// elements.&lt;библиотека&gt;.owner → единственный потребитель → имя (Acme.Payments.Domain → Acme.Payments.Api:
     /// базовое имя сервиса — префикс имени библиотеки, самый длинный) → папка (библиотека лежит в папке сервиса).
     /// Не нашёлся — библиотека общая, её факты никому не приписываются.
     /// </summary>
-    private ContainerContext? HomeOf(ProjectInfo library, List<ContainerContext> owners)
+    private (ContainerContext? Home, LibraryHomeReason Reason) HomeOf(ProjectInfo library, List<ContainerContext> owners)
     {
         var forced = ElementFor(library)?.Owner ?? library.C4("C4Owner");
         if (!string.IsNullOrWhiteSpace(forced))
@@ -442,9 +479,9 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
                        ?? containers.FirstOrDefault(o => o.Project.Name.Equals(forced, StringComparison.OrdinalIgnoreCase)
                                                          || o.Element.Id.Equals(forced, StringComparison.OrdinalIgnoreCase));
             if (home is null) diag.Warnings.Add($"elements[{library.Name}].owner: сервис '{forced}' не найден.");
-            else return home;
+            else return (home, LibraryHomeReason.Owner);
         }
-        if (owners.Count == 1) return owners[0];
+        if (owners.Count == 1) return (owners[0], LibraryHomeReason.Single);
 
         // по имени: Acme.Payments.Domain ← Acme.Payments(.Api)
         var byName = owners
@@ -453,7 +490,7 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
                         || library.Name.Equals(x.Prefix, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(x => x.Prefix.Length)
             .ToList();
-        if (byName.Count == 1 || (byName.Count > 1 && byName[0].Prefix.Length > byName[1].Prefix.Length)) return byName[0].Owner;
+        if (byName.Count == 1 || (byName.Count > 1 && byName[0].Prefix.Length > byName[1].Prefix.Length)) return (byName[0].Owner, LibraryHomeReason.Name);
 
         // по папке: src/Services/Payments/{Acme.Payments.Api, Acme.Payments.Domain}
         var libDir = Paths.WithTrailingSeparator(library.ProjectDir);
@@ -464,7 +501,7 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
             .Where(x => owners.Count(o => Paths.WithTrailingSeparator(o.Project.ProjectDir).StartsWith(x.Dir, StringComparison.OrdinalIgnoreCase)) == 1)
             .OrderByDescending(x => x.Dir.Length)
             .ToList();
-        return byFolder.Count >= 1 ? byFolder[0].Owner : null;
+        return byFolder.Count >= 1 ? (byFolder[0].Owner, LibraryHomeReason.Folder) : (null, LibraryHomeReason.None);
     }
 
     private void AddFeatures(Placement placement)
@@ -785,7 +822,7 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
             if (Overridden(origin)) continue;
             var evidence = new Evidence(fact.File, fact.Line, origin.Contains(':') ? $"{origin[(origin.IndexOf(':') + 1)..]} = {fact.Extra}" : $"HTTP-клиент {fact.Value}");
             // адрес из секции gRPC (Grpc:*:Address) — тот же поиск адресата, но связь gRPC
-            var grpc = origin.StartsWith(AppSettingsScanner.GrpcOrigin + ":", StringComparison.Ordinal);
+            var grpc = IsGrpcAddress(origin);
             var technology = grpc ? "gRPC" : origin == "refit" ? "HTTP (Refit)" : "HTTP";
             // путь в конфиге (config:Services:Payments:Url, template:Http:Routes:x:Address) — для способов section
             var configPath = origin.Contains(':') ? origin[(origin.IndexOf(':') + 1)..] : null;
@@ -799,7 +836,7 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
     {
         var d = config.Directives;
         if (d.Overrides.Count == 0) return false;
-        if (origin.StartsWith(AppSettingsScanner.GrpcOrigin + ":", StringComparison.Ordinal)) return d.Off(RuleDirectives.Grpc);
+        if (IsGrpcAddress(origin)) return d.Off(RuleDirectives.Grpc);
         if (origin.StartsWith("config:", StringComparison.Ordinal) || origin.StartsWith("template:", StringComparison.Ordinal)) return d.Off(RuleDirectives.HttpConfig);
         return d.Off(RuleDirectives.HttpCode);
     }

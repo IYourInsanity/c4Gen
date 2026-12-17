@@ -179,15 +179,7 @@ public static class ReportWriter
             sb.Append('\n');
         }
 
-        if (diag.LibraryHomes.Count > 0)
-        {
-            sb.Append("## Библиотеки нескольких сервисов\n\n");
-            sb.Append("События, HTTP и DbContext библиотеки приписываются только её хозяину (по имени, затем по папке). Поправить: `elements.<библиотека>.owner`.\n\n");
-            sb.Append("| Библиотека | Хозяин | Подключают |\n|---|---|---|\n");
-            foreach (var h in diag.LibraryHomes.OrderBy(h => h.Library, StringComparer.Ordinal))
-                sb.Append($"| {Cell(h.Library)} | {Cell(h.Home ?? "— общая")} | {Cell(h.UsedBy)} |\n");
-            sb.Append('\n');
-        }
+        WriteLibraryHomes(sb, diag, value => value);
 
         sb.Append($"## Контейнеры ({diag.Containers.Count})\n\n");
         sb.Append("| Проект | Тип | Система | Солюшен | Элемент |\n|---|---|---|---|---|\n");
@@ -211,6 +203,33 @@ public static class ReportWriter
         }
 
         return sb.ToString().Replace("\r\n", "\n");
+    }
+
+    internal static void WriteLibraryHomes(StringBuilder sb, Diagnostics diag, Func<string, string> display)
+    {
+        if (diag.LibraryHomes.Count == 0) return;
+        string Label(string? value) => value is null ? "—" : Cell(display(value));
+        sb.Append("## Связи общих библиотек\n\n");
+        sb.Append("Показаны библиотеки нескольких сервисов и библиотеки одного сервиса с фактами связей. Учитываются транзитивные ссылки.\n\n");
+        sb.Append("Числа показывают факты до поиска адресатов. Получатель использует факты при построении модели, но связь может не появиться. ");
+        sb.Append("Без хозяина эти факты не передаются. Пакеты, типы и адреса по-прежнему могут указывать на ресурсы потребителей.\n\n");
+        sb.Append("| Библиотека | Подключают | Хозяин | Причина | Получатель фактов | gRPC | HTTP | Сообщения | DbContext |\n");
+        sb.Append("|---|---|---|---|---|---:|---:|---:|---:|\n");
+        foreach (var h in diag.LibraryHomes.OrderBy(h => h.Library, StringComparer.Ordinal))
+        {
+            var reason = h.Reason switch
+            {
+                LibraryHomeReason.Owner => "owner",
+                LibraryHomeReason.Single => "единственный потребитель",
+                LibraryHomeReason.Name => "имя",
+                LibraryHomeReason.Folder => "папка",
+                _ => "хозяин не найден",
+            };
+            var f = h.Facts;
+            var recipient = f.Total == 0 ? "нет фактов" : h.FactRecipient is null ? "никому" : Label(h.FactRecipient);
+            sb.Append($"| {Label(h.Library)} | {Label(h.UsedBy)} | {Label(h.Home)} | {reason} | {recipient} | {f.GrpcClients} | {f.HttpClients} | {f.Messages} | {f.DbContexts} |\n");
+        }
+        sb.Append('\n');
     }
 
     private static void WriteRunDetails(StringBuilder sb, Diagnostics diag)

@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Tools.C4Gen.Engine;
 using Tools.C4Gen.Model;
+using Tools.C4Gen.Output;
 
 namespace Tools.C4Gen.Diagnose;
 
@@ -169,6 +170,8 @@ public static class DiagnosticReport
             }
         }
 
+        ReportWriter.WriteLibraryHomes(sb, r.Diagnostics, value => a.Text(value));
+
         sb.Append("## Контейнеры\n\n| Элемент | Откуда | Технология | Связей |\n|---|---|---|---|\n");
         var rows = r.Diagnostics.Containers.GroupBy(c => c.Element, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         foreach (var container in elements.Where(e => e.Kind == "container").OrderBy(e => e.Fqn, StringComparer.Ordinal))
@@ -313,6 +316,13 @@ public static class DiagnosticReport
             ["libraryHomes"] = Arr(d.LibraryHomes.Select(h => (JsonNode?)new JsonObject
             {
                 ["library"] = a.Text(h.Library), ["home"] = h.Home is null ? null : a.Text(h.Home), ["usedBy"] = a.Text(h.UsedBy),
+                ["reason"] = h.Reason.ToString(),
+                ["factRecipient"] = h.FactRecipient is null ? null : a.Text(h.FactRecipient),
+                ["facts"] = new JsonObject
+                {
+                    ["grpcClients"] = h.Facts.GrpcClients, ["httpClients"] = h.Facts.HttpClients,
+                    ["messages"] = h.Facts.Messages, ["dbContexts"] = h.Facts.DbContexts,
+                },
             })),
             ["gatewayRoutes"] = Arr(d.GatewayRoutes.Select(g => (JsonNode?)new JsonObject
             {

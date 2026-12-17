@@ -82,9 +82,10 @@ public static class DiagnosticChecks
                     evidence.Take(5).ToList()));
         }
 
-        // DIAG003: библиотеки нескольких сервисов без «дома» — их признаки достаются всем потребителям
+        // DIAG003: факты связей без хозяина не входят в FactProjects потребителей.
         foreach (var home in diag.LibraryHomes.Where(h => h.Home is null))
-            list.Add(new Suspect("DIAG003", SuspectLevel.Low, Titles["DIAG003"], home.Library, [$"подключают: {home.UsedBy}"]));
+            list.Add(new Suspect("DIAG003", SuspectLevel.Low, Titles["DIAG003"], home.Library,
+                [$"подключают: {home.UsedBy}", $"фактов связей без хозяина: {home.Facts.Total}"]));
 
         // DIAG005: вызовы, которым не нашёлся адресат или нашлось несколько
         foreach (var issue in diag.UnresolvedHttp)
