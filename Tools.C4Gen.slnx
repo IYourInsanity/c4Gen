@@ -14,5 +14,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Tools.C4Gen.Tests/Tools.C4Gen.Tests.csproj" />
+    <Project Path="tests/Tools.C4Gen.VisualChecks/Tools.C4Gen.VisualChecks.csproj" />
   </Folder>
 </Solution>
