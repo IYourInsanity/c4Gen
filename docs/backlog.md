@@ -1,7 +1,7 @@
 ---
 title: c4gen — бэклог
 updated: 2026-12-17
-version: v61 · визуальные проверки Desktop
+version: v61 (собрана, 593 из 593) · визуальные проверки Desktop
 ---
 
 # c4gen — бэклог
@@ -10,7 +10,7 @@ version: v61 · визуальные проверки Desktop
 
 ## Состояние
 
-- **v61, 17.12.2026** — [визуальные проверки Desktop](desktop-checks.md). [Windows / .NET 10](https://github.com/IYourInsanity/c4Gen/actions/runs/50151389093) — сборка и 593 теста прошли. Первый запуск WPF остановился при назначении ResourceAssembly, исправлено подключение иконок.
+- **v61, 17.12.2026** — [визуальные проверки Desktop](desktop-checks.md). [Windows / .NET 10](https://github.com/IYourInsanity/c4Gen/actions/runs/50153316093) — 593 из 593 тестов, 21 из 21 снимков. На Acme воспроизведены сжатие пустых полей до 26 × 37 и высота всех шести плиток 32. Ошибок привязок в журнале нет.
 
 - **v60, 17.12.2026** — И5, шаг 1. В отчёте и `diagnose` видны причины назначения хозяина и факты связей общих библиотек. [Windows / .NET 10](https://github.com/IYourInsanity/c4Gen/actions/runs/50139845959) — **593 из 593 тестов зелёные**. До v66 нужны данные по разделу 8.
 
