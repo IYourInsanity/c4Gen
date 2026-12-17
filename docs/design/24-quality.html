@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Качество</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .chip2 { border:1px solid var(--outline); border-radius:8px; padding:3px 10px; color: var(--text-soft); font-size:12px; }
+  .chip2.on { background: var(--selected); border-color: var(--selected); color: var(--text); }
+  .svc div { display:flex; justify-content:space-between; padding:6px 10px; border-radius:14px; color: var(--text-soft); }
+  .svc div.on { background: var(--selected); color: var(--text); }
+  .fd { padding:8px 10px; border-bottom:1px solid #34313A; }
+  .fd.on { background: var(--selected); border-radius:8px; }
+  .fd .id { font-family: "Cascadia Mono", Consolas, monospace; font-size:11px; color: var(--primary); margin-right:6px; }
+  .tile { flex:1; background: var(--card); border-radius:12px; padding:8px 14px; }
+  .tile b { font-size:22px; display:block; }
+</style></head>
+<body data-tab="quality" data-title="24 · Качество" data-ver="как сейчас (v45)">
+<template id="main">
+  <div class="content" style="padding:14px 24px;gap:8px">
+    <div class="row" style="flex-wrap:wrap" data-mark="1">
+      <h2 style="font-size:22px;font-weight:500;margin:0 14px 0 0">Качество</h2>
+      <span class="pill primary small">⛨ Полная проверка</span><span class="pill outlined small">Только правила</span><span class="pill outlined small">{ } Проверить код</span>
+      <span class="pill outlined small">Тепловая карта</span><span class="pill outlined small">Принять текущее</span>
+      <span class="pill text small">Сохранить отчёт (.md / .sarif)</span><span class="pill text small danger">Сбросить базу</span>
+    </div>
+    <div class="row" style="gap:10px">
+      <div class="tile"><b style="color:var(--sev-error)">1</b><span class="hint">ошибок</span></div><div class="tile"><b style="color:var(--sev-warning)">9</b><span class="hint">предупреждений</span></div>
+      <div class="tile"><b style="color:var(--sev-info)">4</b><span class="hint">заметок</span></div><div class="tile"><b>2</b><span class="hint">новых с базы</span></div><div class="tile"><b>3</b><span class="hint">исправлено</span></div>
+    </div>
+    <div class="hint">Пакеты: проверены 15.12 18:10 (dotnet list package --vulnerable, npm audit) · Код: Sonar 13.12 11:02, 4 солюшена, 6 мин</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px" data-mark="2">
+      <span class="cb"></span><span class="soft">только новые</span>
+      <div class="field" style="width:240px"><span class="ph">Поиск: правило, сервис, пакет, файл</span></div>
+      <span class="chip2 on">Все 14</span><span class="chip2">Архитектура 4</span><span class="chip2">Пакеты 3</span><span class="chip2">Код 5</span><span class="chip2">Sonar 2</span>
+      <span class="hint" style="margin-left:10px">Экосистема</span><span class="chip2 on">Все</span><span class="chip2">dotnet</span><span class="chip2">node</span>
+    </div>
+    <div class="card" style="padding:8px 12px"><b style="font-size:12px">Что не удалось проверить</b><div class="hint">• npm audit: нет package-lock.json в frontend/acme-portal</div></div>
+    <div class="row" style="align-items:stretch;gap:10px;flex:1;min-height:0">
+      <div class="card svc col" style="width:250px;flex:none;gap:1px;padding:6px" data-mark="3">
+        <div class="on"><span>Все</span><span class="hint">1 · 9 · 4</span></div>
+        <div><span>Платежи</span><span class="hint">0 · 4 · 2</span></div><div><span>История изменений</span><span class="hint">0 · 2 · 1</span></div>
+        <div><span>Внутренний шлюз</span><span class="hint">1 · 1 · 0</span></div><div><span>acme-portal</span><span class="hint">0 · 2 · 0</span></div><div><span>Ландшафт</span><span class="hint">0 · 0 · 1</span></div>
+      </div>
+      <div class="card col grow" style="min-width:0;gap:0;padding:6px">
+        <div class="fd"><span class="dot" style="background:var(--sev-error)"></span> <span class="id">DEP001</span><span class="tag new">new</span> <b>Уязвимый NuGet-пакет</b><div class="hint">Newtonsoft.Json 12.0.1 — High, исправлено в 13.0.1 · Внутренний шлюз</div></div>
+        <div class="fd on"><span class="dot" style="background:var(--sev-warning)"></span> <span class="id">NET001</span><b>Запись в БД и публикация без Outbox</b><div class="hint">PolicyIssued: SaveChanges и Publish в одном обработчике · Платежи · IssuePolicy.cs:48</div></div>
+        <div class="fd"><span class="dot" style="background:var(--sev-warning)"></span> <span class="id">NET001</span><b>Запись в БД и публикация без Outbox</b><div class="hint">PaymentCaptured · Платежи · CapturePayment.cs:61</div></div>
+        <div class="fd"><span class="dot" style="background:var(--sev-warning)"></span> <span class="id">ARCH001</span><b>Цикл синхронных вызовов между сервисами</b><div class="hint">Платежи → История изменений → Платежи (HTTP)</div></div>
+        <div class="fd"><span class="dot" style="background:var(--sev-warning)"></span> <span class="id">NET005</span><b>Синхронное ожидание асинхронного кода</b><div class="hint">.Result · История изменений · HistoryWriter.cs:22</div></div>
+        <div class="fd"><span class="dot" style="background:var(--sev-info)"></span> <span class="id">S1135</span><b>Complete the task associated to this 'TODO' comment</b><div class="hint">Платежи · Tariffs.cs:10</div></div>
+      </div>
+      <div class="card col" style="width:400px;flex:none;gap:4px">
+        <b style="font-size:15px">Запись в БД и публикация без Outbox</b>
+        <div class="hint">NET001 · Код · Warning</div>
+        <div class="soft">В обработчике IssuePolicy вызываются SaveChangesAsync и PublishAsync без транзакционного outbox: при сбое между ними событие потеряется или уйдёт без записи.</div>
+        <div class="mono soft">src/Services/Payments/…/IssuePolicy.cs:48</div>
+        <div style="font-weight:600;margin-top:8px">Подробности</div><div class="hint">• SaveChangesAsync — строка 44<br>• PublishAsync(PolicyIssued) — строка 48</div>
+        <div style="font-weight:600;margin-top:8px">Как исправить</div><div class="soft">Публиковать через outbox Wolverine (IMessageContext в транзакции) или FTF.EventBus с outbox.</div>
+        <span class="grow"></span>
+        <div class="row" style="flex-wrap:wrap" data-mark="4"><span class="pill text small">Игнорировать для этого объекта</span><span class="pill text small">Отключить правило</span></div>
+      </div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Семь кнопок, три вида проверки</h3>
+    <p>«Полная проверка», «Только правила», «Проверить код» — непонятно, что входит в каждую и сколько ждать (Sonar — минуты на солюшен). В том же ряду — база («Принять текущее», «Сбросить базу»), отчёт и тепловая карта. «Сбросить базу» стоит в шаге от «Сохранить отчёт».</p></div>
+  <div class="note"><h3><span class="num">2</span>Фильтры в три этажа</h3>
+    <p>Плитки, строка состояния, флажок, поиск, 5 категорий, 3 экосистемы, блок «Что не удалось проверить» — и только потом находки. Список начинается с середины экрана, на 900 px видно 6 находок.</p></div>
+  <div class="note"><h3><span class="num">3</span>Сервисы — ещё один фильтр, отдельной колонкой</h3>
+    <p>Колонка сервисов (250) + деталь (400) оставляют списку ~550 px. Сервис — такой же фильтр, как категория, но живёт в другом месте и по-другому выглядит.</p></div>
+  <div class="note"><h3><span class="num">4</span>Решения — в редактор конфига, мимо глаз</h3>
+    <p>«Игнорировать» и «Отключить правило» пишут <code>quality.ignore</code> / <code>quality.rules</code> в редактор «Настроек», не в файл. Находка не исчезает до сохранения и перепроверки — снова два шага. Настройки качества разнесены на три места: «Настройки › Качество» (уровни, игнор), «Анализаторы» (Sonar: пакеты, правила, таймаут) и кнопки здесь.</p></div>
+  <div class="note"><h3>Ещё</h3>
+    <p>Одинаковые находки не сгруппированы: Sonar даёт сотни S1135, NET001 повторяется по каждому обработчику (пункт 7 бэклога). Плитки «ошибок / предупреждений / новых» не кликабельны — фильтр ставится чипами ниже.</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

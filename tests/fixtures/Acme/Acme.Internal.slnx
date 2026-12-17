@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/Gateways/">
+    <Project Path="src/Gateways/Acme.InternalGateway/Acme.InternalGateway.csproj" />
+  </Folder>
+  <Folder Name="/Services/">
+    <Project Path="src/Services/Payments/Acme.Payments.Api/Acme.Payments.Api.csproj" />
+    <Project Path="src/Services/Payments/Acme.Payments.Application/Acme.Payments.Application.csproj" />
+    <Project Path="src/Services/History/Acme.History.Api/Acme.History.Api.csproj" />
+  </Folder>
+  <Folder Name="/Shared/">
+    <Project Path="src/Shared/Acme.Shared.Contracts/Acme.Shared.Contracts.csproj" />
+  </Folder>
+</Solution>

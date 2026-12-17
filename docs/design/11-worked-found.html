@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>v46 · Сработало / не нашло</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .unit { display:grid; grid-template-columns: 18px 1fr auto; gap:8px; align-items:center; padding:4px 0; border-bottom:1px solid #34313A; }
+  .stale { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255,183,77,.07) 6px 12px); }
+</style></head>
+<body data-tab="settings" data-title="11 · v46 · «Сработало / ничего не нашло» (0.7.8)" data-ver="предложение">
+<template id="main">
+  <div class="content" style="padding:16px 24px">
+    <div class="row">
+      <h2 style="font-size:22px;font-weight:500;margin:0">Настройки</h2><span class="hint">c4gen.json · Acme</span>
+      <span class="grow"></span><span class="pill outlined">Перечитать</span><span class="pill primary">Сохранить · Ctrl+S</span>
+    </div>
+    <div class="row" style="align-items:stretch;gap:14px;flex:1;min-height:0">
+      <div class="sections" style="width:210px;flex:none">
+        <div class="s"><span class="ic">⚙</span>Общее</div><div class="s on"><span class="ic">⌕</span>Источники</div>
+        <div class="s"><span class="ic">⌘</span>Системы</div><div class="s"><span class="ic">⛁</span>Ресурсы</div>
+        <div class="s"><span class="ic">◇</span>Элементы<span class="cnt">10</span></div><div class="s"><span class="ic">☺</span>Акторы</div>
+        <div class="s"><span class="ic">{}</span>Шаблоны</div><div class="s"><span class="ic">Aa</span>Именование</div>
+        <div class="s"><span class="ic">≡</span>Дополнительно</div><div class="s"><span class="ic">⛨</span>Качество</div>
+        <div class="s"><span class="ic">✣</span>Анализаторы</div><div class="s"><span class="ic">ƒ</span>Правила</div>
+      </div>
+      <div class="col grow" style="min-width:0;gap:8px">
+        <div class="panel-title">Источники</div>
+        <div class="row" data-mark="1"><span class="tag info">по генерации сегодня 14:32</span><span class="tag warn">после неё изменён 1 источник — его результат устарел</span></div>
+        <table class="grid">
+          <colgroup><col style="width:40px"><col style="width:80px"><col style="width:80px"><col style="width:220px"><col style="width:90px"><col></colgroup>
+          <tr><th>Вкл</th><th>Анализатор</th><th>Вид</th><th>Путь</th><th>Система</th><th>Последняя генерация</th></tr>
+          <tr class="sel"><td><span class="cb on"></span></td><td>dotnet</td><td>solution</td><td class="mono">Acme.Internal.slnx</td><td>internal</td><td><span class="tag ok">5 проектов → 3 контейнера, 2 библиотеки</span></td></tr>
+          <tr><td><span class="cb on"></span></td><td>dotnet</td><td>solution</td><td class="mono">Acme.External.slnx</td><td>external</td><td><span class="tag ok">4 проекта → 2 контейнера</span> <span class="tag warn">1 шлюз без маршрутов</span> <span class="muted">(Payments.Api уже в internal)</span></td></tr>
+          <tr><td><span class="cb on"></span></td><td>node</td><td>folder</td><td class="mono">frontend/*</td><td>external</td><td><span class="tag ok">1 фронт</span></td></tr>
+          <tr class="stale"><td><span class="cb on"></span></td><td>dotnet</td><td>solution</td><td class="mono">legacy/**/*.slnx</td><td>legacy</td><td data-mark="2"><span class="tag err">ничего: маска не совпала ни с одним файлом</span> <span class="tag warn">изменён после генерации</span></td></tr>
+        </table>
+        <div class="card col" style="gap:6px;flex:1;min-height:0">
+          <div class="row"><b>Acme.Internal.slnx</b><span class="hint">что дал источник</span><span class="grow"></span><span class="pill text small">Открыть в модели</span></div>
+          <div class="row" style="align-items:flex-start;gap:24px">
+            <div class="col grow" style="gap:0">
+              <div class="unit"><span>▣</span><span><b>Acme.Payments.Api</b> → контейнер <code>internal.payments</code></span><span class="tag ok">реестр: payments</span></div>
+              <div class="unit"><span>▣</span><span><b>Acme.History.Api</b> → контейнер <code>internal.history</code></span><span class="tag ok">реестр: history</span></div>
+              <div class="unit" data-mark="3"><span>▣</span><span><b>Acme.InternalGateway</b> → контейнер <code>internal.internal_gw</code></span><span class="tag ok">реестр: internal_gw</span></div>
+              <div class="unit"><span>▢</span><span><b>Acme.Payments.Application</b> → библиотека в Платежах</span><span class="tag">нет в реестре</span></div>
+              <div class="unit"><span>▢</span><span><b>Acme.Shared.Contracts</b> → общая библиотека (2 потребителя, хозяин не найден)</span><span class="tag ok">реестр: contracts</span></div>
+              <div class="unit muted"><span>⊘</span><span>Acme.Seeder — исключён маской <code>*.Seeder</code></span><span></span></div>
+            </div>
+            <div class="col" style="width:420px;gap:4px" data-mark="4">
+              <div class="fname" style="margin:0">Acme.InternalGateway · что прочитано</div>
+              <div class="mono soft" style="line-height:1.7">appsettings.json — секция ReverseProxy: 3 маршрута, 3 кластера<br>
+                appsettings.Development.json — маршрутов нет<br>
+                <span class="muted">ocelot*.json, yarp*.json, reverseproxy*.json — файлов нет</span><br>
+                код — new RouteConfig: 0</div>
+              <div class="fname">Маршруты → цель</div>
+              <div class="mono soft" style="line-height:1.7">payments-route /api/payments/** → payments (хост)<br>
+                history-route /api/history/** → history <span class="tag warn">догадка: сегмент пути</span><br>
+                files-route /files/** → <span style="color:var(--error)">не сопоставлен: адрес http://files:8080</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Результат устаревает от любой правки</h3>
+    <p>Статус взят из последней генерации, а форма уже другая: путь поменяли, исключение добавили. Если показывать старое «5 проектов» рядом с новым путём, пользователь решит, что новый путь сработал.</p>
+    <p class="fix">Время генерации в шапке. Строки, изменённые после неё, заштрихованы с пометкой «изменён после генерации». Кнопка «Проверить» (Shift+F5) прямо отсюда.</p></div>
+  <div class="note"><h3><span class="num">2</span>«Ничего не нашло» без причины бесполезно</h3>
+    <p>Причины разные, и действия разные: маска не совпала, файл есть, но анализатор выключен, всё исключено масками, проекты есть, но не deployable (одни библиотеки).</p>
+    <p class="fix">Причина текстом и действие: «маска не совпала → показать, что лежит в legacy/», «анализатор выключен → включить».</p></div>
+  <div class="note"><h3><span class="num">3</span>Связь источника с реестром</h3>
+    <p>Видно, во что превратился каждый проект и есть ли у него запись реестра. Отсюда — переход к записи или «добавить в реестр». Этим же списком можно заменить окно «Найдено N новых».</p></div>
+  <div class="note"><h3><span class="num">4</span>Что прочитано у шлюза — ровно случай с YARP</h3>
+    <p>Связи шлюза пропадают молча: нужного файла нет в <code>configFiles</code> (маски — <code>appsettings*.json</code>, <code>ocelot*</code>, <code>yarp*</code>, <code>reverseproxy*</code>), секция не в форме Routes + Clusters, маршруты задаются в коде иначе, чем <code>new RouteConfig</code>. Сейчас это видно только по одной строке «маршруты не найдены».</p>
+    <p class="fix">По каждому шлюзу — какие файлы прочитаны, сколько маршрутов и кластеров найдено, во что разрешился каждый маршрут. Те же данные — в <code>c4gen-report.md</code> и в «Почему такие связи».</p></div>
+  <div class="note"><h3>Запись реестра: «чем найдена»</h3>
+    <div class="card" style="margin-top:6px">
+      <div class="fname" style="margin:0">Последняя генерация (14:32)</div>
+      <div class="unit"><span class="dot" style="background:var(--ok)"></span><span>Проект <code>Acme.Payments.Api</code> → <code>internal.payments</code></span><span class="tag ok">сработал</span></div>
+      <div class="unit"><span class="dot" style="background:var(--outline-hi)"></span><span>Секция <code>** = *payments-api*</code></span><span class="tag">не встретился</span></div>
+    </div>
+    <p>В карточке записи — по строке на каждый способ поиска. Так видно, что адрес лишний или написан не так.</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

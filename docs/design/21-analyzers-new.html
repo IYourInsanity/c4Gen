@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Анализаторы — предложение</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .al { width:270px; flex:none; background: var(--card); border-radius:12px; padding:6px; display:flex; flex-direction:column; gap:2px; }
+  .ar { display:grid; grid-template-columns:12px 1fr auto; gap:2px 10px; padding:9px 10px; border-radius:12px; align-items:center; }
+  .ar.on { background: var(--selected); }
+  .ar .nm { font-weight:600; } .ar .sub { grid-column:2 / 4; font-size:11px; color: var(--text-muted); }
+  .tabs { display:flex; gap:2px; border-bottom:1px solid var(--outline); }
+  .tabs span { padding:8px 16px; color: var(--text-soft); border-bottom:2px solid transparent; }
+  .tabs span.on { color: var(--primary); border-color: var(--primary); }
+  .gnav { width:170px; flex:none; display:flex; flex-direction:column; gap:1px; }
+  .gnav div { padding:6px 12px; border-radius:16px; color: var(--text-soft); display:flex; }
+  .gnav div.on { background: var(--selected); color: var(--text); }
+  .gnav .c { margin-left:auto; color: var(--primary); }
+  .set { display:grid; grid-template-columns: 220px 1fr; gap:6px 18px; padding:10px 0; border-bottom:1px solid #34313A; }
+  .set .t { font-weight:600; } .set .d { font-size:11px; color: var(--text-muted); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .chipx { display:inline-flex; align-items:center; gap:6px; background: var(--card-hi); border-radius:14px; padding:2px 10px; font-family: "Cascadia Mono", Consolas, monospace; font-size:12px; }
+  .chipx::after { content:"✕"; font-family: system-ui; font-size:10px; color: var(--text-muted); }
+  .chipx.add { background:transparent; border:1px dashed var(--outline-hi); color: var(--primary); font-family: inherit; }
+  .chipx.add::after { content:""; }
+  .chipx.new { outline:1px solid var(--primary); }
+  .def { font-size:11px; color: var(--text-muted); }
+  .bar { display:flex; align-items:center; gap:10px; background:#2A2340; border-top:1px solid var(--outline); padding:8px 20px; }
+  .tgl { display:flex; gap:4px; } .tgl span { border:1px solid var(--outline-hi); border-radius:14px; padding:2px 10px; color: var(--text-soft); font-size:12px; }
+  .tgl span.on { background: var(--selected); border-color: var(--selected); color: var(--text); }
+  .tgl span.off { text-decoration: line-through; color: var(--text-muted); }
+</style></head>
+<body data-tab="analyzers" data-title="21 · Анализаторы — предложение" data-ver="предложение">
+<template id="main">
+  <div class="content" style="padding:16px 24px">
+    <div class="row"><h2 style="font-size:22px;font-weight:500;margin:0 14px 0 0">Анализаторы</h2>
+      <span class="grow"></span><span class="pill text small">Папка анализаторов</span><span class="ib" style="color:var(--text-soft)">⟳</span></div>
+    <div class="row" style="align-items:stretch;gap:14px;flex:1;min-height:0">
+      <div class="al" data-mark="1" data-mark-type="idea">
+        <div class="ar on"><span class="dot" style="background:#66BB6A"></span><span class="nm">.NET</span><span class="sw on"></span><span class="sub">dotnet · 11 проектов · 14 связей · 14:32</span></div>
+        <div class="ar"><span class="dot" style="background:#66BB6A"></span><span class="nm">Node.js</span><span class="sw on"></span><span class="sub">node · 1 фронт · 2 связи · 14:32</span></div>
+        <div class="ar"><span class="dot" style="background:var(--sev-info)"></span><span class="nm">Factorio</span><span class="sw on"></span><span class="sub">factorio · нечего разбирать</span></div>
+        <div class="ar"><span class="dot" style="background:var(--sev-error)"></span><span class="nm">Go-сервисы</span><span class="sw"></span><span class="sub" style="color:var(--error)">не доверен — не запускается</span></div>
+      </div>
+      <div class="card col grow" style="min-width:0;gap:8px;padding:14px 18px">
+        <div class="row"><b style="font-size:18px">.NET (MSBuild + Roslyn)</b><span class="mono" style="color:var(--primary)">dotnet</span><span class="muted">1.0 · встроенный</span>
+          <span class="tag ok">работает</span><span class="grow"></span><span class="pill text small">Фрагмент</span><span class="pill text small">Манифест</span></div>
+        <div class="tabs" data-mark="2" data-mark-type="idea"><span>Обзор</span><span class="on">Настройки · 2 изм.</span><span>Диагностика · 0</span></div>
+        <div class="row" style="align-items:flex-start;gap:18px;flex:1;min-height:0">
+          <div class="gnav">
+            <div class="on">Файлы<span class="c">●</span></div><div>Что разбирать</div><div>Шлюзы</div><div>HTTP-клиенты</div><div>События</div><div>Слайсы</div>
+            <div class="hint" style="padding:10px 12px" data-mark="4" data-mark-type="idea">Проверка кода (Sonar) — в «Качестве»</div>
+          </div>
+          <div class="col grow" style="min-width:0;gap:0" data-mark="3" data-mark-type="idea">
+            <div class="set"><div><div class="t">Конфиги сервисов <span style="color:var(--primary)">●</span></div><div class="d">Маски от папки проекта: адреса, секции, HTTP-шаблоны, маршруты шлюзов</div></div>
+              <div class="col" style="gap:4px"><div class="chips"><span class="chipx">appsettings.json</span><span class="chipx">appsettings.*.json</span><span class="chipx">ocelot*.json</span><span class="chipx">yarp*.json</span><span class="chipx">reverseproxy*.json</span><span class="chipx new">routes/*.json</span><span class="chipx add">＋ маска</span></div>
+                <div class="def">изменено · <a href="#">↺ по умолчанию</a> · совпало файлов в последнем запуске: 31</div></div></div>
+            <div class="set"><div><div class="t">Основное окружение</div><div class="d">Его адреса приоритетнее. Можно перекрыть в профиле</div></div>
+              <div class="col" style="gap:4px"><div class="field" style="width:240px"><span class="ph">— все равноправны</span><span class="dd">▾</span></div><div class="def">найдены: Development, Staging, Production</div></div></div>
+            <div class="set"><div><div class="t">OpenAPI-спеки <span style="color:var(--primary)">●</span></div><div class="d">По спекам сопоставляются маршруты шлюзов и вызовы фронтов</div></div>
+              <div class="col" style="gap:4px"><div class="chips"><span class="chipx">openapi/*.json</span><span class="chipx">openapi.json</span><span class="chipx">swagger.json</span><span class="chipx new">docs/api/*.yaml</span><span class="chipx add">＋ маска</span></div>
+                <div class="def">изменено · <a href="#">↺ по умолчанию</a></div></div></div>
+            <div class="set"><div><div class="t">Конфиги генераторов клиентов</div><div class="d">Где искать ссылки на чужие спеки</div></div>
+              <div class="col" style="gap:4px"><div class="chips"><span class="chipx">nswag.json</span><span class="chipx">*.refitter</span><span class="chipx add">＋ маска</span></div><div class="def">по умолчанию</div></div></div>
+            <div class="set"><div><div class="t">Что читать</div><div class="d">Выключенный вид не разбирается</div></div>
+              <div class="tgl"><span class="on">код</span><span class="on">конфиги</span><span class="on">шлюзы</span><span class="on">openapi</span><span class="on">gRPC</span><span class="on">события</span><span class="off">фронты</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bar">
+    <span style="color:var(--primary)">●</span><span>2 изменения не сохранены · analyzers.dotnet.settings в c4gen.json</span>
+    <span class="grow"></span><span class="pill text">Что изменится</span><span class="pill outlined">Сохранить</span><span class="pill primary">Сохранить и сгенерировать</span>
+  </div>
+</template>
+<section class="notes">
+  <div class="note idea"><h3><span class="num">1</span>Список узкий, выключатель в строке</h3>
+    <p>Анализаторов мало — список 270 px, строка в две линии: имя, итог последнего запуска. Включить в профиле — переключатель прямо в строке (<code>analyzers.&lt;id&gt;.enabled</code>). Недоверенный — с причиной, «Доверять» — во вкладке «Обзор».</p></div>
+  <div class="note idea"><h3><span class="num">2</span>Три вкладки вместо одной ленты</h3>
+    <p>«Обзор»: источник, версия, доверие, итог запуска. «Настройки»: только форма. «Диагностика»: проверка фрагмента, счётчик замечаний в заголовке вкладки.</p></div>
+  <div class="note idea"><h3><span class="num">3</span>Настройки по группам, в ширину</h3>
+    <p>Группы слева (Файлы, Что разбирать, Шлюзы, HTTP-клиенты, События, Слайсы), поле — строкой «название и пояснение | значение». Списки — чипы, а не многострочные поля. У каждого поля «по умолчанию» или «изменено · ↺». Рядом — подсказка из последнего запуска («совпало файлов: 31»): сразу видно, что маска работает. «Выключенные виды» — переключатели. События — не сырой JSON, а поля для базовых типов, обработчиков, методов публикации и таблица издателей. Группы приходят из схемы манифеста (новое поле <code>group</code> у свойства): у Node и Factorio так же.</p></div>
+  <div class="note idea"><h3><span class="num">4</span>Сохранение — через общую полосу</h3>
+    <p>Кнопка всегда видна внизу окна (как в 16). Пишет через ту же модель конфига, что «Настройки», — без прямой записи файла и вопроса «отбросить правки?». Настройки проверки кода (Sonar) переезжают в «Качество», раздел «Анализаторы» в «Настройках» убирается.</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

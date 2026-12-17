@@ -1,0 +1,365 @@
+{
+  "id": "factorio",
+  "name": "Factorio: сборки модов",
+  "description": "Моды Factorio: основной мод (папка с info.json) и его окружение из папки модов игры или вся сборка (mod-list.json). Зависимости, правки чужих прототипов, рецепты и технологии на чужих предметах, remote-интерфейсы, события; правила FAC — порядок загрузки, рассинхронизация, API игры, стадия данных, качество Lua.",
+  "version": "0.1.0",
+  "protocol": "1",
+  "command": [
+    "c4gen-factorio.dll",
+    "--stdio"
+  ],
+  "detect": {
+    "files": [
+      "mod-list.json",
+      "info.json"
+    ]
+  },
+  "config": {
+    "schema": "factorio.config.schema.json",
+    "category": "Factorio"
+  },
+  "elementKinds": [
+    {
+      "id": "modpack",
+      "c4": "system",
+      "title": "Сборка модов"
+    },
+    {
+      "id": "game",
+      "c4": "external",
+      "title": "Игра (base, DLC)"
+    },
+    {
+      "id": "mod",
+      "c4": "container",
+      "title": "Мод",
+      "shape": "component",
+      "color": "amber"
+    },
+    {
+      "id": "stage",
+      "c4": "component",
+      "title": "Этап загрузки (settings, data, control)"
+    },
+    {
+      "id": "lua-module",
+      "c4": "component",
+      "title": "Lua-модуль"
+    }
+  ],
+  "relationKinds": [
+    {
+      "id": "depends",
+      "title": "зависит",
+      "semantics": "dependency",
+      "line": "solid"
+    },
+    {
+      "id": "optional",
+      "title": "необязательно зависит",
+      "semantics": "dependency",
+      "line": "dashed"
+    },
+    {
+      "id": "incompatible",
+      "title": "несовместим",
+      "semantics": "conflict",
+      "line": "dotted",
+      "color": "red"
+    },
+    {
+      "id": "remote",
+      "title": "remote.call",
+      "semantics": "sync",
+      "line": "solid"
+    },
+    {
+      "id": "patches",
+      "title": "расширяет (правит прототипы)",
+      "semantics": "data",
+      "line": "dashed",
+      "color": "amber"
+    },
+    {
+      "id": "event",
+      "title": "подписка на событие",
+      "semantics": "async",
+      "line": "dotted"
+    },
+    {
+      "id": "require",
+      "title": "require",
+      "semantics": "dependency",
+      "line": "dotted"
+    },
+    {
+      "id": "complements",
+      "title": "дополняет (рецепты и технологии на его прототипах)",
+      "semantics": "data",
+      "line": "solid",
+      "color": "green"
+    }
+  ],
+  "contractKinds": [
+    {
+      "id": "factorio.remote",
+      "match": "exact",
+      "direction": "requirer-to-provider"
+    },
+    {
+      "id": "factorio.prototype",
+      "match": "exact",
+      "direction": "requirer-to-provider",
+      "ambiguity": "all"
+    },
+    {
+      "id": "factorio.event",
+      "match": "exact",
+      "direction": "provider-to-requirer",
+      "ambiguity": "all"
+    }
+  ],
+  "rules": [
+    {
+      "id": "FAC001",
+      "category": "Моды",
+      "title": "Правка прототипа мода, которого нет в зависимостях",
+      "defaultSeverity": "Warning",
+      "description": "Порядок загрузки не гарантирован: правка то применится, то нет.",
+      "fix": "Добавьте мод-владельца в dependencies (обязательную или «?»)."
+    },
+    {
+      "id": "FAC002",
+      "category": "Моды",
+      "title": "remote.call к моду без объявленной зависимости",
+      "defaultSeverity": "Warning",
+      "description": "Если мод-владелец интерфейса загрузится позже или не будет включён, remote.call упадёт с ошибкой «Unknown interface».",
+      "fix": "Добавьте мод-владельца интерфейса в dependencies."
+    },
+    {
+      "id": "FAC003",
+      "category": "Моды",
+      "title": "Необязательная зависимость без проверки script.active_mods",
+      "defaultSeverity": "Warning",
+      "description": "Мод зависит от другого необязательно, но обращается к нему без проверки — без того мода он упадёт.",
+      "fix": "Оберните обращение в if script.active_mods[\"…\"] (control) или if mods[\"…\"] (data)."
+    },
+    {
+      "id": "FAC004",
+      "category": "Моды",
+      "title": "Несовместимые моды включены вместе",
+      "defaultSeverity": "Error",
+      "description": "Мод объявил несовместимость («! мод»), но оба включены в mod-list.json — игра не загрузится.",
+      "fix": "Отключите один из модов."
+    },
+    {
+      "id": "FAC101",
+      "title": "Состояние мода вне storage",
+      "category": "Моды: рассинхронизация",
+      "description": "Переменная уровня файла (local или глобальная), которую меняют обработчики событий. Она не попадает в сохранение: у игрока, подключившегося к игре, её значение другое — рассинхронизация.",
+      "fix": "Храните изменяемое состояние в storage. Локальный кэш допустим, если его заполняют из storage (в on_load и при изменении).",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "FAC102",
+      "title": "on_load меняет состояние игры",
+      "category": "Моды: рассинхронизация",
+      "description": "on_load вызывается только при загрузке сохранения, не у всех игроков: запись в storage или обращение к game/rendering в нём ведут к рассинхронизации (game в on_load недоступен).",
+      "fix": "В on_load — только восстановление локальных ссылок из storage и повторная регистрация условных событий. Изменения — в on_init/on_configuration_changed.",
+      "defaultSeverity": "Error"
+    },
+    {
+      "id": "FAC103",
+      "title": "Условная регистрация событий без on_load",
+      "category": "Моды: рассинхронизация",
+      "description": "События регистрируются внутри функций (по условию), а в on_load регистрации не повторяются: после загрузки сохранения у игроков разный набор обработчиков.",
+      "fix": "В on_load повторите те же регистрации по данным из storage.",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "FAC104",
+      "title": "Недоступная библиотека или свой seed",
+      "category": "Моды: рассинхронизация",
+      "description": "os и io в Factorio нет; math.randomseed ломает общую детерминированную последовательность случайных чисел.",
+      "fix": "Время — game.tick; случайность — game.create_random_generator().",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "FAC105",
+      "title": "global/storage не по версии игры",
+      "category": "Моды: рассинхронизация",
+      "description": "В Factorio 2.0 таблица сохраняемых данных называется storage (была global); обращение к старому имени не сохраняет данные или падает.",
+      "fix": "Для 2.0 — storage, для 1.1 — global; factorio_version в info.json должен соответствовать коду.",
+      "defaultSeverity": "Error"
+    },
+    {
+      "id": "FAC106",
+      "title": "game на верхнем уровне control",
+      "category": "Моды: рассинхронизация",
+      "description": "Во время загрузки control.lua объектов game и rendering ещё нет.",
+      "fix": "Обращайтесь к game в on_init, on_configuration_changed и обработчиках событий.",
+      "defaultSeverity": "Error"
+    },
+    {
+      "id": "FAC201",
+      "category": "Моды: API игры",
+      "title": "Несуществующий defines",
+      "defaultSeverity": "Error",
+      "description": "Путь defines.* отсутствует в описании API выбранной версии игры: опечатка, удалён или переименован.",
+      "fix": "Сверьтесь со страницей defines в документации API."
+    },
+    {
+      "id": "FAC202",
+      "category": "Моды: API игры",
+      "title": "Нет такого метода или атрибута",
+      "defaultSeverity": "Error",
+      "description": "У глобального объекта (game, script, rendering, settings, helpers, prototypes…) в API нет такого члена — вызов упадёт.",
+      "fix": "Проверьте имя по странице класса; в 2.0 часть методов game переехала в helpers и prototypes."
+    },
+    {
+      "id": "FAC203",
+      "category": "Моды: API игры",
+      "title": "Нет такого поля в данных события",
+      "defaultSeverity": "Error",
+      "description": "Обработчик читает поле, которого в данных события нет (например, created_entity в 2.0 стало entity) — значение всегда nil.",
+      "fix": "Сверьтесь с описанием события; для нескольких событий — поле должно быть хотя бы у одного."
+    },
+    {
+      "id": "FAC211",
+      "category": "Моды: API игры",
+      "title": "Неизвестный тип прототипа",
+      "defaultSeverity": "Error",
+      "description": "В data:extend или data.raw указан тип прототипа, которого нет в API выбранной версии.",
+      "fix": "Проверьте type по списку прототипов."
+    },
+    {
+      "id": "FAC212",
+      "category": "Моды: API игры",
+      "title": "Неизвестное свойство прототипа",
+      "defaultSeverity": "Warning",
+      "description": "Свойства нет у прототипа и его родителей: игра его молча проигнорирует — обычно это опечатка.",
+      "fix": "Проверьте имя свойства на странице прототипа."
+    },
+    {
+      "id": "FAC213",
+      "category": "Моды: API игры",
+      "title": "Устаревший тип прототипа",
+      "defaultSeverity": "Warning",
+      "description": "Тип прототипа помечен в API устаревшим.",
+      "fix": "Замените на рекомендуемый тип (см. страницу прототипа)."
+    },
+    {
+      "id": "FAC301",
+      "category": "Моды: стадия данных",
+      "title": "Чужой прототип правится в data.lua",
+      "defaultSeverity": "Warning",
+      "description": "В data.lua другие моды ещё не закончили свои прототипы: их data-updates перезапишет вашу правку или не увидит её.",
+      "fix": "Правьте прототипы других модов в data-updates.lua или data-final-fixes.lua."
+    },
+    {
+      "id": "FAC302",
+      "category": "Моды: стадия данных",
+      "title": "Прототип заменяется целиком",
+      "defaultSeverity": "Warning",
+      "description": "Присваивание data.raw[тип][имя] = {…} (или целого data.raw[тип]) стирает изменения, которые сделали игра и другие моды.",
+      "fix": "Меняйте отдельные поля; для удаления — = nil."
+    },
+    {
+      "id": "FAC303",
+      "category": "Моды: стадия данных",
+      "title": "Копия прототипа без table.deepcopy",
+      "defaultSeverity": "Error",
+      "description": "local p = data.raw[…][…] — это ссылка на сам прототип. Смена name и data:extend({p}) испортят оригинал.",
+      "fix": "local p = table.deepcopy(data.raw[…][…])"
+    },
+    {
+      "id": "FAC304",
+      "category": "Моды: стадия данных",
+      "title": "Совпадение имён прототипов",
+      "defaultSeverity": "Warning",
+      "description": "Два мода объявляют прототип одного типа с одним именем — один перезапишет другой.",
+      "fix": "Добавьте префикс мода к именам своих прототипов."
+    },
+    {
+      "id": "FAC305",
+      "category": "Моды: стадия данных",
+      "title": "Настройка без префикса мода",
+      "defaultSeverity": "Info",
+      "description": "Имена настроек модов общие для всех модов: без префикса легко столкнуться с чужой настройкой.",
+      "fix": "Имя вида <мод>-<настройка>."
+    },
+    {
+      "id": "FAC306",
+      "category": "Моды: стадия данных",
+      "title": "Нет перевода названия",
+      "defaultSeverity": "Info",
+      "description": "У новых предметов, жидкостей, технологий или настроек нет localised_name и записи в locale — в игре будет «Unknown key».",
+      "fix": "Добавьте locale/en/<мод>.cfg с секциями [item-name], [fluid-name], [technology-name], [mod-setting-name]."
+    },
+    {
+      "id": "FAC401",
+      "category": "Моды: качество Lua",
+      "title": "Глобальные без local",
+      "defaultSeverity": "Info",
+      "description": "Переменные и функции без local попадают в общую среду мода: файлы могут случайно перезаписать имена друг друга; доступ к глобальным медленнее.",
+      "fix": "Объявляйте local; общий код — через модуль и require."
+    },
+    {
+      "id": "FAC402",
+      "category": "Моды: качество Lua",
+      "title": "Неизвестная глобальная",
+      "defaultSeverity": "Warning",
+      "description": "Глобальная читается, но мод её нигде не задаёт и её нет в Lua/Factorio — обычно опечатка или забытый require; значение будет nil.",
+      "fix": "Исправьте имя или подключите модуль: local x = require(…)."
+    },
+    {
+      "id": "FAC403",
+      "category": "Моды: качество Lua",
+      "title": "Неиспользуемые локальные",
+      "defaultSeverity": "Info",
+      "description": "Локальная переменная или функция объявлена, но не читается.",
+      "fix": "Удалите её или назовите с «_»."
+    },
+    {
+      "id": "FAC404",
+      "category": "Моды: качество Lua",
+      "title": "Перекрытие имён",
+      "defaultSeverity": "Info",
+      "description": "Локальная перекрывает внешнюю переменную или параметр с тем же именем — легко изменить не ту.",
+      "fix": "Переименуйте внутреннюю переменную."
+    },
+    {
+      "id": "FAC405",
+      "category": "Моды: качество Lua",
+      "title": "Тяжёлые поиски в on_tick",
+      "defaultSeverity": "Warning",
+      "description": "find_entities_filtered и подобные поиски каждый тик заметно снижают UPS.",
+      "fix": "script.on_nth_tick, обработка части объектов за тик или кэш в storage, обновляемый событиями."
+    },
+    {
+      "id": "FAC406",
+      "category": "Моды: качество Lua",
+      "title": "Сущность без проверки .valid",
+      "defaultSeverity": "Warning",
+      "description": "Сохранённые в storage сущности могут быть уже разобраны или уничтожены; обращение к недействительной LuaEntity — ошибка скрипта.",
+      "fix": "if entity.valid then … ; удаляйте записи по on_object_destroyed."
+    }
+  ],
+  "help": [
+    "help/factorio.md"
+  ],
+  "sources": [
+    {
+      "id": "mods",
+      "title": "Папка модов",
+      "description": "Сборка (папка с mod-list.json) или основной мод (папка с info.json).",
+      "find": [
+        "**/mod-list.json",
+        "**/info.json"
+      ],
+      "target": "folder",
+      "setting": "mods",
+      "multiple": false
+    }
+  ]
+}

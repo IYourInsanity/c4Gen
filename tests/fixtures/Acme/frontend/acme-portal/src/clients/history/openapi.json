@@ -1,0 +1,5 @@
+{
+  "openapi": "3.0.1",
+  "info": { "title": "Acme.History.Api | v1", "version": "1.0" },
+  "paths": { "/api/history/{id}": { "get": { "operationId": "GetHistory" } } }
+}

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\Acme.Shared.Contracts\Acme.Shared.Contracts.csproj" />
+    <PackageReference Include="WolverineFx.Kafka" />
+  </ItemGroup>
+</Project>

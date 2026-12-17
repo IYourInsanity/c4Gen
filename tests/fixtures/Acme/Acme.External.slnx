@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Gateways/">
+    <Project Path="src/Gateways/Acme.ExternalGateway/Acme.ExternalGateway.csproj" />
+  </Folder>
+  <Folder Name="/Services/">
+    <Project Path="src/Services/Payments/Acme.Payments.Api/Acme.Payments.Api.csproj" />
+    <Project Path="src/Services/Payments/Acme.Payments.Application/Acme.Payments.Application.csproj" />
+    <Project Path="src/Shared/Acme.Shared.Contracts/Acme.Shared.Contracts.csproj" />
+  </Folder>
+</Solution>

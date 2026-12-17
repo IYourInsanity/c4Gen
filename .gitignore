@@ -1,0 +1,33 @@
+# .NET, IDE и результаты проверок
+[Bb]in/
+[Oo]bj/
+.vs/
+.idea/
+*.user
+*.suo
+*.rsuser
+*.sln.iml
+TestResults/
+*.trx
+*.binlog
+check.log
+/artifacts/
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Локальные настройки, результаты генерации и архивы
+/c4gen.json
+/docs/c4/
+.c4gen/
+*.bak
+/c4gen-*.zip
+
+# Фикстура NODE004 содержит только тестовые значения
+.env
+.env.*
+!.env.example
+!/tests/fixtures/NodeApps/apps/web/.env
+*.pfx
+*.p12
+*.key

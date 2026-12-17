@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Мастер профиля</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .dlgwin { position:absolute; left:230px; top:70px; width:980px; height:740px; background: var(--bg); border:1px solid var(--outline-hi); border-radius:8px;
+            box-shadow:0 20px 60px rgba(0,0,0,.7); display:grid; grid-template-rows:36px 1fr; z-index:11; }
+  .dlgwin .tb { background: var(--topbar); display:flex; align-items:center; padding:0 12px; border-radius:8px 8px 0 0; color:#E9DDFF; }
+  .steps { width:220px; background: var(--rail); padding:18px 14px; display:flex; flex-direction:column; gap:10px; }
+  .st { display:flex; gap:10px; align-items:center; color: var(--text-muted); }
+  .st .n { width:24px; height:24px; border-radius:50%; border:1px solid var(--outline-hi); display:flex; align-items:center; justify-content:center; font-size:12px; }
+  .st.done .n { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .st.cur { color: var(--text); } .st.cur .n { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .q { background: var(--card); border-radius:12px; padding:12px 14px; }
+  .opt { border:1px solid var(--outline-hi); border-radius:16px; padding:3px 12px; color: var(--primary); }
+  .opt.on { background: var(--selected); border-color: var(--selected); color: var(--text); }
+</style></head>
+<body data-tab="profile" data-title="07 · Мастер «Новый профиль», шаг 3" data-ver="как сейчас (v45)">
+<template id="main">
+  <div class="scrim"></div>
+  <div class="dlgwin">
+    <div class="tb">Новый профиль — c4gen<span class="grow"></span>✕</div>
+    <div style="display:grid;grid-template-columns:220px 1fr;min-height:0">
+      <div class="steps">
+        <div style="font-size:18px">Новый профиль</div>
+        <div class="hint">Шаг 3 из 4 · можно закрыть и вернуться позже</div>
+        <div class="st done"><span class="n">✓</span>Папка и находки</div>
+        <div class="st done" data-mark="1"><span class="n">✓</span>Контуры</div>
+        <div class="st cur"><span class="n">3</span>Догадки</div>
+        <div class="st"><span class="n">4</span>Готово</div>
+        <span class="grow"></span><span class="pill text">Справка по этому шагу</span>
+      </div>
+      <div class="col" style="padding:20px 24px;gap:10px;min-height:0">
+        <div style="font-size:20px">Проверьте догадки</div>
+        <div class="hint" style="font-size:13px">Где генератор не уверен, он спрашивает. Ответы станут подсказками в конфиге — на следующем запуске эти связи будут точными.</div>
+        <div class="q" data-mark="2"><b>Acme.Payments.Api вызывает «Scoring» — это внешняя система?</b>
+          <div class="hint">Признаки: IScoringClient, scoring.partner.example</div>
+          <div class="row" style="margin-top:6px"><span class="field" style="width:240px">Скоринг партнёра</span>
+            <span class="opt on">Да</span><span class="opt">Не рисовать</span><span class="opt">Пропустить</span></div></div>
+        <div class="q"><b>Адрес payments-api — это Acme.Payments.Api?</b>
+          <div class="hint">Встречается в Acme.InternalGateway (appsettings.json, Clusters:payments)</div>
+          <div class="row" style="margin-top:6px"><span class="opt">Да</span><span class="opt on">Пропустить</span></div></div>
+        <div class="q"><b>Кто публикует PaymentCreated?</b>
+          <div class="hint">Создаётся в общей библиотеке Acme.Shared.Contracts</div>
+          <div class="row" style="margin-top:6px"><span class="opt">Acme.Payments.Api</span><span class="opt">Acme.History.Api</span><span class="opt on">Пропустить</span></div></div>
+        <div class="q" style="background:transparent;border:1px dashed var(--outline-hi)" data-mark="3"><b class="muted">Здесь нет вопроса: «Шлюз Acme.ExternalGateway: маршруты не найдены»</b>
+          <div class="hint">Предупреждения в мастер не попадают — шлюз без связей виден только на схеме и в «Проблемах › Предупреждения».</div></div>
+        <span class="grow"></span>
+        <div class="row"><span class="hint">Отвечено 1 из 3 · остальные появятся в «Проблемах»</span><span class="grow"></span>
+          <span class="pill outlined">Назад</span><span class="pill primary">Сохранить и сгенерировать</span></div>
+      </div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Контуры задаются раз и молча</h3>
+    <p>На шаге 2 сервис из нескольких солюшенов уходит в систему первого (Payments.Api есть в обоих контурах — попадёт во «внутренний»). Об этом говорит одна строка подсказки. Перепроверить или поменять потом можно только в «Настройках» — в «Источниках», «Системах» и у записи реестра.</p>
+    <p class="fix">На шаге 2 — список «сервисы в нескольких контурах» с выбором системы (запишется в <code>system</code> записи реестра).</p></div>
+  <div class="note"><h3><span class="num">2</span>Одни вопросы — два словаря</h3>
+    <p>Мастер спрашивает «Да / Не рисовать / Пропустить», а «Проблемы» задают тот же вопрос кнопками «Описать в реестре / Исключить». Решение одно и то же, пишет в те же <code>ConfigEdits</code>, но выглядит как два разных механизма.</p>
+    <p class="fix">Один компонент «вопрос с вариантами» и один словарь — и в мастере, и в «Проблемах». Мастер показывает «Проблемы» отфильтрованными по «до первой генерации».</p></div>
+  <div class="note"><h3><span class="num">3</span>Самое заметное — молча</h3>
+    <p>Мастер спрашивает о догадках, неоднозначностях и издателях (до 8 вопросов), но не о предупреждениях. Шлюз, у которого не нашлись маршруты, — первое, что бросится в глаза на схеме нового профиля, а в мастере о нём ни слова.</p>
+    <p class="fix">Вопрос «Шлюз без маршрутов»: «Указать файл с маршрутами» (маска в configFiles) / «Маршруты в коде или в другом сервисе» (справка) / «Это не шлюз» (роль) / «Пропустить».</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

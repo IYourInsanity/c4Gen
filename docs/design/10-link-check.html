@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>v46 · Проверка ссылок</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .errdot { margin-left:auto; display:flex; gap:4px; }
+  .errdot span { font-size:10px; border-radius:8px; padding:0 6px; }
+  .e { background: rgba(239,83,80,.2); color:#FF8A80; } .w { background: rgba(255,183,77,.18); color: var(--sev-warning); }
+  .vpanel { background:#221F28; border:1px solid var(--outline); border-radius:12px; }
+  .vpanel .hdr { display:flex; align-items:center; gap:10px; padding:8px 14px; border-bottom:1px solid var(--outline); }
+  .vrow { display:grid; grid-template-columns:18px 210px 1fr auto; gap:10px; padding:5px 14px; align-items:center; border-bottom:1px solid #302D36; }
+  .vrow .where { color: var(--text-soft); font-size:12px; }
+  .chips2 { display:flex; gap:4px; flex-wrap:wrap; }
+</style></head>
+<body data-tab="settings" data-title="10 · v46 · Проверка ссылок в форме (0.7.7)" data-ver="предложение" data-badge="7">
+<template id="main">
+  <div class="content" style="padding:16px 24px">
+    <div class="row">
+      <h2 style="font-size:22px;font-weight:500;margin:0">Настройки</h2><span class="hint">c4gen.json · Acme</span>
+      <span class="tag" style="margin-left:8px">● 2 изменения не сохранены</span>
+      <span class="grow"></span><span class="sw"></span><span class="soft" style="margin-right:8px">JSON</span>
+      <span class="pill outlined">Перечитать</span><span class="pill primary">Сохранить · Ctrl+S</span>
+    </div>
+    <div class="row" style="align-items:stretch;gap:14px;flex:1;min-height:0">
+      <div class="sections" style="width:210px;flex:none" data-mark="2">
+        <div class="s"><span class="ic">⚙</span>Общее</div>
+        <div class="s"><span class="ic">⌕</span>Источники<span class="errdot"><span class="e">1</span></span></div>
+        <div class="s"><span class="ic">⌘</span>Системы</div>
+        <div class="s"><span class="ic">⛁</span>Ресурсы</div>
+        <div class="s"><span class="ic">◇</span>Элементы<span class="errdot"><span class="e">2</span><span class="w">1</span></span></div>
+        <div class="s on"><span class="ic">☺</span>Акторы<span class="errdot"><span class="e">1</span><span class="w">1</span></span></div>
+        <div class="s"><span class="ic">{}</span>Шаблоны</div><div class="s"><span class="ic">Aa</span>Именование</div>
+        <div class="s"><span class="ic">≡</span>Дополнительно</div><div class="s"><span class="ic">⛨</span>Качество</div>
+        <div class="s"><span class="ic">✣</span>Анализаторы</div><div class="s"><span class="ic">ƒ</span>Правила</div>
+      </div>
+      <div class="col grow" style="min-width:0;gap:10px">
+        <div class="row" style="align-items:stretch;gap:12px;flex:1;min-height:0">
+          <div class="col grow" style="min-width:0">
+            <div class="panel-title">Акторы</div>
+            <table class="grid">
+              <colgroup><col style="width:28px"><col style="width:110px"><col style="width:180px"><col></colgroup>
+              <tr><th></th><th>id</th><th>Название</th><th>Работает с</th></tr>
+              <tr><td><span class="dot" style="background:var(--sev-warning)"></span></td><td class="mono">client</td><td>Клиент</td><td><div class="chips2"><span class="tag warn">acme-portal → acme_portal</span></div></td></tr>
+              <tr><td></td><td class="mono">staff</td><td>Сотрудник страховой</td><td><div class="chips2"><span class="tag ok">internal_gw · Внутренний шлюз</span></div></td></tr>
+              <tr class="sel err"><td><span class="dot" style="background:var(--sev-error)"></span></td><td class="mono">partner</td><td>Партнёр-агент</td><td><div class="chips2"><span class="tag err">external_gw ?</span><span class="tag ok">scoring · Скоринг партнёра</span></div></td></tr>
+            </table>
+          </div>
+          <div class="card col" style="width:420px;flex:none;gap:4px">
+            <b style="font-size:15px">partner</b>
+            <div class="fname">Работает с</div>
+            <div class="row"><div class="field err mono grow" data-mark="1">external_gw<span class="dd">▾</span></div><span class="ib" style="color:var(--text-soft)">×</span></div>
+            <div class="ferr">Нет в реестре. Похожие: <a href="#">internal_gw</a> · <a href="#">acme_portal</a> · или <a href="#">создать запись external_gw…</a></div>
+            <div class="row" style="margin-top:6px"><div class="field mono grow"><span class="tag ok" style="margin-right:6px">✓</span>scoring<span class="muted">&nbsp;· Скоринг партнёра · external</span><span class="dd">▾</span></div><span class="ib" style="color:var(--text-soft)">×</span></div>
+            <span class="pill text small" style="align-self:flex-start">＋ ссылка</span>
+          </div>
+        </div>
+        <div class="vpanel" data-mark="3">
+          <div class="hdr"><b>Проверка конфига</b><span class="tag err">4 ошибки</span><span class="tag warn">3 предупреждения</span>
+            <span class="hint">проверяется при правке; при сохранении — ещё раз</span><span class="grow"></span><span class="pill text small">Свернуть ▾</span></div>
+          <div class="vrow"><span class="dot" style="background:var(--sev-error)"></span><span class="where">Акторы › partner › uses</span><span><code>external_gw</code> — нет в реестре</span><span class="pill text small">Перейти</span></div>
+          <div class="vrow"><span class="dot" style="background:var(--sev-error)"></span><span class="where">Элементы › redis, redis_cache</span><span>id <code>redis</code> повторяется: найти по адресу у записи 7, по проекту у записи 11</span><span class="pill text small">Перейти</span></div>
+          <div class="vrow"><span class="dot" style="background:var(--sev-error)"></span><span class="where">Источники › Acme.Legacy.slnx</span><span>система <code>legacy</code> не описана в «Системах»</span><span class="pill text small">Создать систему</span></div>
+          <div class="vrow"><span class="dot" style="background:var(--sev-error)"></span><span class="where">Элементы › kafka</span><span>вид <code>kafka-cluster</code> нет в справочнике видов ресурсов</span><span class="pill text small">Открыть справочник</span></div>
+          <div class="vrow"><span class="dot" style="background:var(--sev-warning)"></span><span class="where">Акторы › client › uses</span><span><code>acme-portal</code> — имя проекта; ссылка держится, пока проект не переименуют</span><span class="pill text small">Заменить на acme_portal</span></div>
+          <div class="vrow" data-mark="4"><span class="dot" style="background:var(--sev-warning)"></span><span class="where">Элементы › payments_db</span><span>скрытое поле <code>role: gateway</code> — у типа resource не используется</span><span class="pill text small">Очистить</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Ошибка — на поле, с выходом</h3>
+    <p>Красная рамка и текст под полем, а не только строка в общем списке. Под ошибкой — что сделать: похожие id (расстояние по буквам, тот же тип) и «создать запись». Без выхода ошибка ссылки — тупик: в реестре нужной записи нет, а форма не даёт её завести отсюда.</p></div>
+  <div class="note"><h3><span class="num">2</span>Счётчики у разделов</h3>
+    <p>12 разделов, ошибка может быть в любом. Без счётчиков панель внизу — единственный способ понять, куда идти. Красный — ошибки, жёлтый — предупреждения.</p></div>
+  <div class="note"><h3><span class="num">3</span>Третий список проблем</h3>
+    <p>После v46 будет три списка: «Проблемы» (после генерации), «Проверка конфига» (до генерации) и «Качество». Ошибка «нет в реестре» и находка «Без адресата» из «Проблем» — по сути одно и то же, но в разных местах.</p>
+    <p class="fix">Проверку держать здесь (она про форму и работает без генерации), а в «Проблемы» добавить категорию «Конфиг» с теми же строками и переходом сюда. Правила проверки — в Core, чтобы CLI (<code>c4gen check-config</code> или предупреждения генерации) давал тот же список.</p></div>
+  <div class="note"><h3><span class="num">4</span>Что считать ошибкой — решить до кода</h3>
+    <p>Ссылка на выключенную запись, имя проекта вместо id, скрытое поле, пустое обязательное поле у только что добавленной записи. Если всё это ошибки, панель горит красным при каждом «＋».</p>
+    <p class="fix">Ошибка — то, из-за чего генерация нарисует не то: нет цели, дубль id, нет системы или вида. Остальное — предупреждения. Новая запись не проверяется, пока с неё не уйдёшь.</p></div>
+  <div class="note"><h3><span class="num">5</span>Переименование id ломает ссылки</h3>
+    <p>Самое частое действие, которое порождает ошибки ссылок, — сменить id записи, на которую ссылаются акторы, <code>calls</code>, <code>owner</code> и <code>manual/*.c4</code>. Проверка покажет поломку, но чинить придётся вручную в пяти местах.</p>
+    <p class="fix">При смене id: «На payments ссылаются: 2 актора, 1 внешняя система, manual/flows.c4 — [Переименовать везде] [Только здесь]». Это отдельный пункт бэклога.</p></div>
+  <div class="note"><h3>Сохранение с ошибками</h3>
+    <div class="card" style="margin-top:6px;background:#2B2930">
+      <div style="font-size:16px">Сохранить с ошибками?</div>
+      <p>4 ошибки: генерация нарисует не то (связь partner → external_gw пропадёт, kafka получит вид по умолчанию).</p>
+      <div class="row" style="justify-content:flex-end"><span class="pill text">Показать ошибки</span><span class="pill outlined">Сохранить всё равно</span></div>
+    </div>
+    <p>По умолчанию — «Показать ошибки», а не «Сохранить». Сохранять всё равно можно: полуготовый конфиг — нормальное состояние работы.</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

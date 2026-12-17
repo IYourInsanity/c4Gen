@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Настройки анализатора Node.js (analyzers.node.settings)",
+  "type": "object",
+  "properties": {
+    "paths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "title": "Где искать package.json",
+      "description": "Маски папок относительно папки профиля (frontend/*, apps/*, ../web) или абсолютные пути. Пусто — вся папка профиля (без node_modules, dist, build). Если не задано, берётся старое sources.frontend.paths.",
+      "examples": [ [ "frontend/*" ], [ "apps/*", "services/*" ] ]
+    },
+    "exclude": {
+      "type": "array",
+      "items": { "type": "string" },
+      "title": "Пропустить",
+      "description": "Маски папок относительно профиля (tools/**, **/examples/**) или имён пакетов (@acme/storybook)."
+    },
+    "endpointFiles": {
+      "type": "array",
+      "items": { "type": "string" },
+      "title": "Каталог endpoints",
+      "description": "Файлы с путями API относительно папки приложения (** — любая глубина): каждый литерал-путь — вызов. Если не задано, берётся старое sources.frontend.endpointFiles.",
+      "default": [ "**/endpoints*.ts", "**/endpoints*.js", "src/api/**/*.ts", "src/api/**/*.js" ]
+    },
+    "scanCode": {
+      "type": "boolean",
+      "title": "Искать вызовы в коде",
+      "description": "fetch, axios, ky, $fetch, HttpClient (this.http.get) и другие клиенты во всём коде приложения: метод берётся из вызова.",
+      "default": true
+    },
+    "clients": {
+      "type": "array",
+      "items": { "type": "string" },
+      "title": "Имена HTTP-клиентов",
+      "description": "Маски имени перед .get(…)/.post(…): последний сегмент (this.http → http). Маршрутизаторы Express в сервисах не считаются.",
+      "default": [ "axios", "http", "*http", "*api", "*client", "request", "requests", "fetcher", "instance", "ky", "got", "$axios", "$fetch", "ofetch" ]
+    },
+    "apiClientConfigs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "title": "Конфиги генераторов клиентов",
+      "description": "Маски имён файлов в папке приложения и уровнем ниже: по ним находятся спеки OpenAPI, из которых сгенерирован клиент. Плюс scripts в package.json (openapi-generator-cli -i, openapi-typescript).",
+      "default": [ "orval.config.*", "openapi-ts.config.*", "openapitools.json", "*.nswag", "kiota-lock.json", "openapi-codegen.config.*", "swagger-typescript-api.config.*" ]
+    },
+    "services": {
+      "type": "boolean",
+      "title": "Node-сервисы",
+      "description": "Express, Fastify, NestJS, Koa, Hono — контейнеры с маршрутами (provides http.route). Нет — только фронты.",
+      "default": true
+    }
+  },
+  "additionalProperties": false
+}

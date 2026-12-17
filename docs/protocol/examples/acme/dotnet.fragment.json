@@ -1,0 +1,69 @@
+{
+  "protocol": "1",
+  "analyzer": { "id": "dotnet", "version": "3.0.0" },
+  "root": ".",
+  "fingerprint": "sha256:7f3c…(хэши csproj, исходников и конфига анализатора)",
+  "units": [
+    { "id": "dotnet:Acme.Payments.Api", "name": "Acme.Payments.Api", "kind": "service", "path": "src/Services/Payments/Acme.Payments.Api/Acme.Payments.Api.csproj", "group": "Acme.Internal.slnx",
+      "dependsOn": [
+        { "unit": "dotnet:Acme.Payments.Application", "kind": "reference" },
+        { "unit": "Npgsql.EntityFrameworkCore.PostgreSQL", "kind": "package" },
+        { "unit": "WolverineFx.Kafka", "kind": "package" }
+      ] },
+    { "id": "dotnet:Acme.Payments.Application", "name": "Acme.Payments.Application", "kind": "library", "path": "src/Services/Payments/Acme.Payments.Application/Acme.Payments.Application.csproj", "group": "Acme.Internal.slnx",
+      "dependsOn": [ { "unit": "dotnet:Acme.Shared.Contracts", "kind": "reference" } ] },
+    { "id": "dotnet:Acme.History.Api", "name": "Acme.History.Api", "kind": "service", "path": "src/Services/History/Acme.History.Api/Acme.History.Api.csproj", "group": "Acme.Internal.slnx",
+      "dependsOn": [ { "unit": "dotnet:Acme.Shared.Contracts", "kind": "reference" } ] },
+    { "id": "dotnet:Acme.InternalGateway", "name": "Acme.InternalGateway", "kind": "gateway", "path": "src/Gateways/Acme.InternalGateway/Acme.InternalGateway.csproj", "group": "Acme.Internal.slnx" },
+    { "id": "dotnet:Acme.ExternalGateway", "name": "Acme.ExternalGateway", "kind": "gateway", "path": "src/Gateways/Acme.ExternalGateway/Acme.ExternalGateway.csproj", "group": "Acme.External.slnx",
+      "dependsOn": [ { "unit": "dotnet:Acme.Payments.Application", "kind": "reference" } ] },
+    { "id": "dotnet:Acme.Shared.Contracts", "name": "Acme.Shared.Contracts", "kind": "library", "path": "src/Shared/Acme.Shared.Contracts/Acme.Shared.Contracts.csproj", "group": "Acme.Internal.slnx" }
+  ],
+  "elements": [
+    { "id": "dotnet:payments", "c4": "container", "kind": "webapi", "title": "Payments", "technology": "ASP.NET Core", "units": ["dotnet:Acme.Payments.Api"], "hosts": ["payments", "acme-payments-api"] },
+    { "id": "dotnet:payments.application", "c4": "component", "kind": "library", "title": "Acme.Payments.Application", "parent": "dotnet:payments", "units": ["dotnet:Acme.Payments.Application"],
+      "metadata": { "home": "правило «дома»: имя", "alsoUsedBy": "ExternalGateway" } },
+    { "id": "dotnet:history", "c4": "container", "kind": "webapi", "title": "History", "technology": "ASP.NET Core", "units": ["dotnet:Acme.History.Api"], "hosts": ["acme-history-api"] },
+    { "id": "dotnet:internalgateway", "c4": "container", "kind": "gateway", "title": "InternalGateway", "technology": "YARP", "units": ["dotnet:Acme.InternalGateway"] },
+    { "id": "dotnet:externalgateway", "c4": "container", "kind": "gateway", "title": "ExternalGateway", "technology": "Ocelot", "units": ["dotnet:Acme.ExternalGateway"] }
+  ],
+  "relations": [
+    { "from": "dotnet:internalgateway", "to": "dotnet:history", "kind": "proxy", "title": "/api/history/**",
+      "evidence": [ { "file": "src/Gateways/Acme.InternalGateway/appsettings.json", "line": 4, "what": "ReverseProxy history-cluster → http://acme-history-api:8080" } ] },
+    { "from": "dotnet:externalgateway", "to": "dotnet:payments", "kind": "proxy", "title": "/api/payments/**",
+      "evidence": [ { "file": "src/Gateways/Acme.ExternalGateway/ocelot.json", "line": 4, "what": "ServiceName payments" } ] }
+  ],
+  "provides": [
+    { "element": "dotnet:externalgateway", "contract": { "kind": "http.route", "key": "* /api/payments/**", "attributes": { "via": "dotnet:payments" } },
+      "evidence": [ { "file": "src/Gateways/Acme.ExternalGateway/ocelot.json", "line": 4 } ] },
+    { "element": "dotnet:internalgateway", "contract": { "kind": "http.route", "key": "* /api/history/**", "attributes": { "via": "dotnet:history" } },
+      "evidence": [ { "file": "src/Gateways/Acme.InternalGateway/appsettings.json", "line": 4 } ] },
+    { "element": "dotnet:payments", "contract": { "kind": "message.topic", "key": "PaymentCreated", "attributes": { "transport": "kafka" } },
+      "evidence": [ { "file": "src/Services/Payments/Acme.Payments.Application/Features/CreatePayment/CreatePaymentHandler.cs", "line": 13, "what": "PublishAsync(PaymentCreated)" } ] }
+  ],
+  "requires": [
+    { "element": "dotnet:history", "contract": { "kind": "message.topic", "key": "PaymentCreated" }, "relation": "async", "title": "PaymentCreated",
+      "evidence": [ { "file": "src/Services/History/Acme.History.Api/PaymentCreatedHandler.cs", "line": 7, "what": "Handle(PaymentCreated)" } ] }
+  ],
+  "resources": [
+    { "element": "dotnet:payments", "signal": { "kind": "package", "value": "Npgsql.EntityFrameworkCore.PostgreSQL" }, "relation": "db", "title": "PaymentsDbContext",
+      "evidence": [ { "file": "src/Services/Payments/Acme.Payments.Application/PaymentsDbContext.cs", "line": 5 } ] },
+    { "element": "dotnet:payments", "signal": { "kind": "package", "value": "WolverineFx.Kafka" }, "relation": "uses" },
+    { "element": "dotnet:payments", "signal": { "kind": "url", "value": "https://scoring.partner.example/api" }, "relation": "http", "title": "Scoring",
+      "evidence": [ { "file": "src/Services/Payments/Acme.Payments.Api/appsettings.json", "line": 6, "what": "ExternalHttp:Routes:Scoring" } ] },
+    { "element": "dotnet:payments", "signal": { "kind": "url", "value": "https://keycloak.acme.local/realms/acme" }, "relation": "uses", "title": "токен для Scoring",
+      "evidence": [ { "file": "src/Services/Payments/Acme.Payments.Api/appsettings.json", "line": 9 } ] }
+  ],
+  "findings": [
+    { "ruleId": "ARCH004", "severity": "Warning", "subject": "ExternalGateway", "element": "dotnet:externalgateway",
+      "message": "ExternalGateway зависит от Acme.Payments.Application — внутренней библиотеки сервиса Payments.",
+      "file": "src/Gateways/Acme.ExternalGateway/Acme.ExternalGateway.csproj", "line": 9,
+      "evidence": ["хозяин библиотеки: Payments", "подключают: Payments, ExternalGateway"], "key": "ExternalGateway|Acme.Payments.Application" },
+    { "ruleId": "MSG001", "severity": "Warning", "subject": "Payments", "element": "dotnet:payments",
+      "message": "Payments пишет в БД и публикует 1 событие, но Outbox в коде не найден.",
+      "file": "src/Services/Payments/Acme.Payments.Application/Features/CreatePayment/CreatePaymentHandler.cs", "line": 13, "key": "payments" }
+  ],
+  "diagnostics": [
+    { "level": "info", "category": "http", "message": "ExternalHttp:Routes:Legacy отключён (IsDisabled) — связь не строится.", "file": "src/Services/Payments/Acme.Payments.Api/appsettings.json", "line": 13 }
+  ]
+}

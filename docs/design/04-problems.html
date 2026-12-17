@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Проблемы</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip2 { border:1px solid var(--outline); border-radius:8px; padding:4px 12px; color: var(--text-soft); }
+  .chip2.on { background: var(--selected); border-color: var(--selected); color: var(--text); }
+  .pcard { background: var(--card); border-radius:12px; padding:12px 16px; display:grid; grid-template-columns: 30px 1fr; gap:4px 8px; max-width:1100px; }
+  .pcard .ic { color: var(--primary); font-size:18px; }
+  .pcard.done { opacity:.45; }
+  .cat { background: var(--selected); border-radius:8px; padding:1px 8px; font-size:11px; margin-right:8px; }
+  .acts { display:flex; gap:4px; margin-left:-8px; }
+</style></head>
+<body data-tab="problems" data-title="04 · Проблемы" data-ver="как сейчас (v45)" data-badge="9">
+<template id="main">
+  <div class="content" style="padding:20px 24px;gap:10px">
+    <div class="row"><h2 style="font-size:22px;font-weight:500;margin:0 12px 0 0">Проблемы</h2>
+      <span class="hint" style="font-size:13px" data-mark="1">действия меняют конфиг в редакторе; сохраните (Ctrl+S) и перезапустите (F5)</span></div>
+    <div class="chips" data-mark="3">
+      <span class="chip2 on">Все · 9</span><span class="chip2">Догадки · 2</span><span class="chip2">Внешние системы · 1</span>
+      <span class="chip2">Неоднозначно · 1</span><span class="chip2">События · 2</span><span class="chip2">Без адресата · 1</span>
+      <span class="chip2">Фронты · 1</span><span class="chip2">Предупреждения · 1</span>
+    </div>
+    <div class="pcard done">
+      <span class="ic">?</span>
+      <div><span class="cat">Догадки</span><b>Acme.InternalGateway → Платежи</b>
+        <div class="hint" style="font-size:13px;margin-top:4px">Адрес payments-api похож на Acme.Payments.Api. Подтвердите — адрес запишется сервису.</div>
+        <div class="acts" style="margin-top:4px"><span class="pill text" data-mark="2">✓ Подтвердить</span><span class="pill text">Не он — исключить</span></div></div>
+    </div>
+    <div class="pcard">
+      <span class="ic">?</span>
+      <div><span class="cat">Догадки</span><b>Acme.InternalGateway → История изменений</b>
+        <div class="hint" style="font-size:13px;margin-top:4px">Маршрут history-route: кластер history-cluster не сопоставлен — догадка по сегменту пути /api/history.</div>
+        <div class="acts" style="margin-top:4px"><span class="pill text">Подтвердить</span><span class="pill text">Не он — исключить</span></div></div>
+    </div>
+    <div class="pcard">
+      <span class="ic">🌐</span>
+      <div><span class="cat">Внешние системы</span><b>«Scoring» создана автоматически</b>
+        <div class="hint" style="font-size:13px;margin-top:4px">Вызывают: Acme.Payments.Api. Признаки: IScoringClient, scoring.partner.example.</div>
+        <div class="acts" style="margin-top:4px"><span class="pill text">Описать в реестре</span><span class="pill text">Исключить</span></div></div>
+    </div>
+    <div class="pcard">
+      <span class="ic">✉</span>
+      <div><span class="cat">События</span><b>Кто публикует PaymentCreated?</b>
+        <div class="hint" style="font-size:13px;margin-top:4px">Создаётся в Acme.Shared.Contracts (PaymentEvents.cs:14), её подключают: Acme.Payments.Api, Acme.History.Api.</div>
+        <div class="acts" style="margin-top:4px" data-mark="4"><span class="pill text">Acme.Payments.Api</span><span class="pill text">Acme.History.Api</span></div></div>
+    </div>
+    <div class="pcard">
+      <span class="ic">⚠</span>
+      <div><span class="cat">Предупреждения</span><b data-mark="5">Шлюз Acme.ExternalGateway: маршруты не найдены (configFiles в настройках .NET и new RouteConfig в коде).</b></div>
+    </div>
+    <div class="pcard">
+      <span class="ic">⌁</span>
+      <div><span class="cat">Фронты</span><b>acme-portal: пути без адресата (2)</b>
+        <div class="hint" style="font-size:13px;margin-top:4px">/api/v2/limits, /api/v2/offers</div></div>
+    </div>
+  </div>
+</template>
+
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Решение не видно до двух действий</h3>
+    <p>Действие правит конфиг в редакторе, а карточка бледнеет. Чтобы увидеть результат, нужно уйти в «Настройки», сохранить, вернуться и нажать F5. Об этом говорит только серая строка в заголовке. Легко принять 5 решений, переключить профиль и потерять их.</p>
+    <p class="fix">Липкая полоса внизу: «Принято 2 решения, не сохранены · [Что изменится] [Сохранить и сгенерировать]». Переключение профиля с несохранёнными решениями — с вопросом.</p></div>
+  <div class="note"><h3><span class="num">2</span>Куда записалось — не сказано</h3>
+    <p>«Подтвердить» добавляет адрес записи реестра, но какой — видно только в подсказке кнопки. После клика карточка бледнеет, и всё.</p>
+    <p class="fix">На месте кнопок — «Записано: Элементы › payments · секция ** = *payments-api* [Открыть] [Отменить]».</p></div>
+  <div class="note"><h3><span class="num">3</span>Категории по видам находки, а не по месту</h3>
+    <p>Догадки, «неоднозначно» и «без адресата» про один шлюз разбросаны по трём чипам. Важность не показана: ложная связь на схеме и «пути без адресата» выглядят одинаково.</p>
+    <p class="fix">Переключатель «по виду / по элементу» и метка важности: «рисует неверно» (догадка, автосоздание) / «не рисует» (без адресата) / «к сведению».</p></div>
+  <div class="note"><h3><span class="num">4</span>Решение про издателя — не в реестр</h3>
+    <p>«Кто публикует» пишет в <code>analyzers.dotnet.settings.events.publishers</code>, а остальные действия — в реестр «Элементы». Решение про общую библиотеку лучше видеть у её записи: там уже есть <code>owner</code>.</p>
+    <p class="fix">Обсудить вместе с отложенной темой атрибуции библиотек: издатель — свойство записи library или связи.</p></div>
+  <div class="note"><h3><span class="num">5</span>«Предупреждения» — свалка строк</h3>
+    <p>Строки движка без действий и без перехода, например «маршруты не найдены» у шлюза. Что делать дальше, непонятно. Именно так сейчас выглядит отвал связей YARP.</p>
+    <p class="fix">У каждой строки — элемент и переход («Открыть шлюз в модели», «Настройки › Источники»). Для шлюза без маршрутов — «какие файлы смотрели» (список configFiles и найденных секций).</p></div>
+  <div class="note idea"><h3><span class="num">6</span>Нечего пометить как «так и задумано»</h3>
+    <p>Фронт с путями к внешнему API или событие без потребителя будут возвращаться каждую генерацию.</p>
+    <p class="fix">Действие «Это нормально» → список принятых, как базовая линия в «Качестве».</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

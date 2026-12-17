@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Качество — предложение</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .tabs { display:flex; gap:2px; border-bottom:1px solid var(--outline); }
+  .tabs span { padding:8px 16px; color: var(--text-soft); border-bottom:2px solid transparent; }
+  .tabs span.on { color: var(--primary); border-color: var(--primary); }
+  .facets { width:240px; flex:none; background: var(--card); border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:1px; overflow:hidden; }
+  .facets .g { font-size:10px; letter-spacing:.07em; text-transform:uppercase; color: var(--text-muted); margin:10px 8px 2px; }
+  .facets .f { display:flex; align-items:center; gap:8px; padding:4px 10px; border-radius:14px; color: var(--text-soft); font-size:13px; }
+  .facets .f.on { background: var(--selected); color: var(--text); }
+  .facets .f .c { margin-left:auto; font-size:11px; color: var(--text-muted); }
+  .seg { display:flex; border:1px solid var(--outline-hi); border-radius:16px; overflow:hidden; margin:2px 4px 4px; }
+  .seg span { flex:1; text-align:center; padding:3px 0; color: var(--text-soft); font-size:12px; border-right:1px solid var(--outline-hi); }
+  .seg span:last-child { border-right:0; } .seg span.on { background: var(--selected); color: var(--text); }
+  .grp { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--outline); }
+  .grp .id { font-family: "Cascadia Mono", Consolas, monospace; font-size:11px; color: var(--primary); }
+  .it { display:grid; grid-template-columns: 40px 160px 1fr auto; gap:8px; padding:5px 10px 5px 26px; border-bottom:1px solid #302D36; font-size:12px; align-items:center; }
+  .it.on { background: var(--selected); }
+  .run { position:absolute; background:#2F2C36; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.5); padding:6px 0; width:330px; z-index:5; font-size:12px; }
+  .run div { display:grid; grid-template-columns: 18px 1fr auto; gap:8px; padding:6px 12px; }
+  .run .sep { display:block; height:1px; background: var(--outline); padding:0; margin:4px 0; }
+</style></head>
+<body data-tab="quality" data-title="25 · Качество — предложение" data-ver="предложение">
+<template id="main">
+  <div class="content" style="padding:14px 24px;gap:8px;position:relative">
+    <div class="row">
+      <h2 style="font-size:22px;font-weight:500;margin:0 14px 0 0">Качество</h2>
+      <div class="row" style="gap:12px" data-mark="1" data-mark-type="idea">
+        <span class="tag ok">архитектура · 14:32</span><span class="tag">пакеты · вчера 18:10</span><span class="tag warn">код (Sonar) · 3 дня назад</span>
+      </div>
+      <span class="grow"></span>
+      <span class="tag" data-mark="2" data-mark-type="idea">база 12.12 · 41 находка ▾</span>
+      <span class="pill primary small">⛨ Проверить ▾</span><span class="ib" style="color:var(--text-soft)">⋯</span>
+    </div>
+    <div class="run" style="right:24px;top:48px">
+      <div><span class="cb on"></span><span>Архитектура (ARCH, NET)</span><span class="hint">сек. · после генерации</span></div>
+      <div><span class="cb on"></span><span>Уязвимые пакеты (NuGet, npm)</span><span class="hint">~40 с</span></div>
+      <div><span class="cb"></span><span>Код: Sonar, 4 солюшена</span><span class="hint">~6 мин</span></div>
+      <div class="sep"></div>
+      <div><span></span><span style="color:var(--primary)">Проверить выбранное</span><span></span></div>
+    </div>
+    <div class="tabs"><span class="on">Находки · 14</span><span>Настройки</span><span>Тепловая карта ↗</span></div>
+    <div class="row" style="align-items:stretch;gap:12px;flex:1;min-height:0">
+      <div class="facets" data-mark="3" data-mark-type="idea">
+        <div class="field"><span class="ph">⌕ Правило, сервис, файл</span></div>
+        <div class="seg"><span class="on">Новые 2</span><span>Все 14</span></div>
+        <div class="g">Важность</div>
+        <div class="f"><span class="dot" style="background:var(--sev-error)"></span>Ошибки<span class="c">1</span></div>
+        <div class="f on"><span class="dot" style="background:var(--sev-warning)"></span>Предупреждения<span class="c">9</span></div>
+        <div class="f"><span class="dot" style="background:var(--sev-info)"></span>Заметки<span class="c">4</span></div>
+        <div class="g">Вид</div>
+        <div class="f">Архитектура<span class="c">4</span></div><div class="f">Пакеты<span class="c">3</span></div><div class="f">Код<span class="c">5</span></div><div class="f">Sonar<span class="c">2</span></div>
+        <div class="g">Сервис</div>
+        <div class="f">Платежи<span class="c">6</span></div><div class="f">История изменений<span class="c">3</span></div><div class="f">Внутренний шлюз<span class="c">2</span></div><div class="f">acme-portal<span class="c">2</span></div>
+        <div class="g" style="color:var(--sev-warning)">Не проверено</div>
+        <div class="f" style="font-size:12px">npm audit: нет package-lock.json</div>
+      </div>
+      <div class="card col grow" style="min-width:0;gap:0;padding:4px" data-mark="4" data-mark-type="idea">
+        <div class="grp"><span>▾</span><span class="dot" style="background:var(--sev-warning)"></span><span class="id">NET001</span><b>Запись в БД и публикация без Outbox</b><span class="hint">2 · Платежи</span></div>
+        <div class="it on"><span class="tag new">new</span><span>Платежи</span><span class="mono">IssuePolicy.cs:48 · PolicyIssued</span><span class="hint"></span></div>
+        <div class="it"><span></span><span>Платежи</span><span class="mono">CapturePayment.cs:61 · PaymentCaptured</span><span></span></div>
+        <div class="grp"><span>▸</span><span class="dot" style="background:var(--sev-warning)"></span><span class="id">ARCH001</span><b>Цикл синхронных вызовов между сервисами</b><span class="hint">1</span></div>
+        <div class="grp"><span>▸</span><span class="dot" style="background:var(--sev-warning)"></span><span class="id">NET005</span><b>Синхронное ожидание асинхронного кода</b><span class="hint">3 · 2 сервиса</span></div>
+        <div class="grp"><span>▸</span><span class="dot" style="background:var(--sev-warning)"></span><span class="id">DEP001</span><b>Уязвимый NuGet-пакет</b><span class="hint">2</span></div>
+        <div class="grp"><span>▸</span><span class="dot" style="background:var(--sev-warning)"></span><span class="id">ARCH004</span><b>Зависимость от внутренностей другого сервиса</b><span class="hint">1</span></div>
+      </div>
+      <div class="card col" style="width:380px;flex:none;gap:4px">
+        <div class="row"><span class="id mono" style="color:var(--primary)">NET001</span><span class="tag warn">предупреждение</span><span class="tag new">new с 12.12</span></div>
+        <b style="font-size:15px">Запись в БД и публикация без Outbox</b>
+        <div class="soft">Обработчик IssuePolicy: SaveChangesAsync (стр. 44) и PublishAsync(PolicyIssued) (стр. 48) без транзакционного outbox.</div>
+        <span class="pill outlined small" style="align-self:flex-start;margin-top:4px">Открыть IssuePolicy.cs:48</span>
+        <div style="font-weight:600;margin-top:8px">Как исправить</div><div class="soft">Публиковать через outbox Wolverine или FTF.EventBus с outbox.</div>
+        <span class="grow"></span>
+        <div style="font-weight:600">Решение</div>
+        <div class="col" style="gap:4px">
+          <span class="pill outlined small" style="align-self:flex-start">Принять для этого объекта…</span>
+          <div class="hint">с причиной: «исправим в Q1» — уйдёт в quality.ignore, видно в отчёте</div>
+          <span class="pill text small" style="align-self:flex-start">Изменить уровень правила NET001 ▾</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note idea"><h3><span class="num">1</span>Свежесть каждого вида проверки</h3>
+    <p>Три чипа: когда в последний раз проверены архитектура, пакеты, код. Устаревшее — жёлтым. По клику — запустить именно эту проверку. Архитектурные правила и так идут после каждой генерации.</p></div>
+  <div class="note idea"><h3><span class="num">2</span>Одна кнопка «Проверить ▾» и база в чипе</h3>
+    <p>Меню с флажками и ожидаемым временем по прошлому запуску (Sonar ~6 мин). База — чип «база 12.12 · 41 находка»: принять текущее, сбросить, сравнить. Отчёт (.md, .sarif) — в ⋯. Тепловая карта — вкладка-ссылка на «Схему».</p></div>
+  <div class="note idea"><h3><span class="num">3</span>Все фильтры — одной колонкой слева</h3>
+    <p>Поиск, «Новые / Все», важность, вид, сервис, «Не проверено» — фасеты со счётчиками, как в магазине. Плитки сверху не нужны: счётчики в фасетах. Список начинается сразу под вкладками.</p></div>
+  <div class="note idea"><h3><span class="num">4</span>Группы по правилу</h3>
+    <p>Находка одного правила — одна группа со счётчиком, раскрывается в места: сервис и файл:строка. Сотня S1135 — одна строка. Деталь — справа, решение внизу карточки: «Принять для объекта» с причиной (видно в отчёте и в базе) или уровень правила. Решение пишется через общую полосу сохранения (16). Вкладка «Настройки» собирает всё про качество: уровни правил, принятые находки, проверку кода (Sonar) — из «Анализаторов» и «Настроек › Качество».</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

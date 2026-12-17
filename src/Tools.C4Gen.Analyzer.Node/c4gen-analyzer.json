@@ -1,0 +1,123 @@
+{
+  "id": "node",
+  "name": "Node.js: фронты и сервисы",
+  "description": "Фронты (React, Vue, Angular, Svelte, Next.js, Nuxt, React Native) и Node-сервисы (Express, Fastify, NestJS, Koa, Hono) по package.json, рабочие области npm/yarn/pnpm. Вызовы бэкенда — из каталога endpoints, fetch/axios/HttpClient в коде и клиентов по OpenAPI-спекам; связь с шлюзом или сервисом .NET находит оркестратор. Маршруты Node-сервисов, ресурсы по пакетам; правила NODE — зашитые адреса, lock-файлы, секреты в публичных переменных, разные версии в рабочей области. Берёт на себя фронты у анализатора .NET.",
+  "version": "0.1.0",
+  "protocol": "1",
+  "command": [
+    "c4gen-node.dll",
+    "--stdio"
+  ],
+  "detect": {
+    "files": [
+      "package.json",
+      "**/package.json"
+    ],
+    "exclude": [
+      "**/node_modules/**"
+    ]
+  },
+  "config": {
+    "schema": "node.config.schema.json",
+    "category": "Node.js"
+  },
+  "replaces": [
+    "dotnet:frontend"
+  ],
+  "elementKinds": [
+    {
+      "id": "spa",
+      "c4": "container",
+      "title": "Веб-приложение",
+      "shape": "browser"
+    },
+    {
+      "id": "ssr",
+      "c4": "container",
+      "title": "Веб-приложение с серверным рендерингом",
+      "shape": "browser"
+    },
+    {
+      "id": "mobile",
+      "c4": "container",
+      "title": "Мобильное приложение",
+      "shape": "mobile"
+    },
+    {
+      "id": "node-service",
+      "c4": "container",
+      "title": "Node-сервис"
+    }
+  ],
+  "relationKinds": [
+    {
+      "id": "http",
+      "title": "HTTP",
+      "semantics": "sync",
+      "line": "solid"
+    },
+    {
+      "id": "uses",
+      "title": "использует",
+      "semantics": "uses"
+    }
+  ],
+  "rules": [
+    {
+      "id": "NODE001",
+      "category": "Node.js",
+      "title": "Адрес бэкенда зашит в код фронта",
+      "defaultSeverity": "Warning",
+      "description": "Фронт вызывает API по абсолютному адресу из кода: на другом стенде или в проде он останется прежним, а вызов уйдёт не туда (или упрётся в CORS).",
+      "fix": "Базовый адрес — из переменной окружения сборки (import.meta.env.VITE_API_URL, process.env.REACT_APP_API_URL) или относительный путь через прокси/шлюз."
+    },
+    {
+      "id": "NODE002",
+      "category": "Node.js",
+      "title": "Нет lock-файла",
+      "defaultSeverity": "Info",
+      "description": "Без package-lock.json, yarn.lock или pnpm-lock.yaml каждая установка берёт свежие версии в пределах диапазонов: сборки на CI и у разработчиков различаются.",
+      "fix": "Закоммитьте lock-файл менеджера пакетов, которым собирается проект; в CI — npm ci / yarn install --frozen-lockfile / pnpm install --frozen-lockfile."
+    },
+    {
+      "id": "NODE003",
+      "category": "Node.js",
+      "title": "Lock-файлы разных менеджеров",
+      "defaultSeverity": "Warning",
+      "description": "В одной папке lock-файлы разных менеджеров (npm и yarn, pnpm…): версии зависимостей зависят от того, какой менеджер запустили.",
+      "fix": "Оставьте один менеджер (поле packageManager в package.json) и удалите чужие lock-файлы."
+    },
+    {
+      "id": "NODE004",
+      "category": "Node.js",
+      "title": "Секрет в публичной переменной фронта",
+      "defaultSeverity": "Warning",
+      "description": "Переменные с префиксом VITE_, REACT_APP_, NEXT_PUBLIC_ и подобными встраиваются в код страницы: их видит любой пользователь браузера.",
+      "fix": "Секреты (client secret, пароли, приватные ключи, токены) держите на сервере: BFF или шлюз ходит к сервису сам, фронт — через него."
+    },
+    {
+      "id": "NODE005",
+      "category": "Node.js",
+      "title": "Разные версии пакета в рабочей области",
+      "defaultSeverity": "Info",
+      "description": "Приложения одной рабочей области тянут разные мажорные версии одного пакета: два экземпляра в node_modules, общие библиотеки ведут себя по-разному.",
+      "fix": "Выровняйте версии (catalog в pnpm, resolutions/overrides) или вынесите общую версию в корень рабочей области."
+    }
+  ],
+  "help": [
+    "help/node.md"
+  ],
+  "sources": [
+    {
+      "id": "package",
+      "title": "Пакет npm",
+      "description": "Папка с package.json: фронт (React, Vue, Angular…) или Node-сервис. Маска (frontend/*) — несколько пакетов.",
+      "find": [
+        "**/package.json"
+      ],
+      "target": "folder",
+      "setting": "paths",
+      "multiple": true
+    }
+  ]
+}

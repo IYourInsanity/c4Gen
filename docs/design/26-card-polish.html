@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>26 · Реестр и акторы</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+button,select{font:inherit;color:var(--primary);border:none;background:none;cursor:pointer;border-radius:8px;padding:7px 10px}
+button:hover,summary:hover{background:var(--hover)}option,select{background:var(--card)}
+#controls,.line,footer,.pair{display:flex;align-items:center;gap:10px}
+#controls{max-width:1440px;margin:0 auto 15px;flex-wrap:wrap}
+#controls .active{background:#20554f;color:#c1fff4}
+.space{flex:1}
+#screen{padding:18px 20px;flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
+#screen h2{margin:0;font-size:22px;font-weight:500}
+.work{display:grid;grid-template-columns:166px minmax(0,1fr);gap:16px;flex:1;min-height:0}
+.area{display:flex;flex-direction:column;gap:12px;min-width:0}
+.split{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 462px;gap:12px;flex:1;min-height:0}
+.w1280 .split{grid-template-columns:minmax(0,1fr) 408px}
+.split.closed,.old .split{display:block}
+.sheet,aside{background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--outline);align-self:start}
+.entry{display:grid;grid-template-columns:28px 20px 82px 1.06fr 1.12fr 1.4fr;align-items:center;min-height:46px;border-bottom:1px solid var(--outline);cursor:pointer}
+.entry.actor{grid-template-columns:1fr 1fr 1.4fr}
+.entry span{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.entry:first-child{background:#34303c;color:var(--text-soft);font-size:12px;min-height:36px;cursor:default}
+.entry:last-child{border:0}.entry.chosen{background:#493973;color:#fff}.old .chosen{background:#d6d1de;color:#f8f6ff}
+.entry:not(:first-child):hover{box-shadow:inset 0 0 0 1px var(--primary)}
+aside{padding:14px 18px;position:absolute;right:0;width:462px;max-height:100%;overflow:auto;scrollbar-color:#746b81 transparent}
+.w1280 aside{width:408px}.old aside{width:540px;max-height:640px;box-shadow:-5px 6px 20px #0007}
+label{display:block;flex:1;min-width:0;margin:10px 0;color:var(--text-soft);font-size:12px}
+.box{display:block;padding:9px 10px;border:1px solid #82798c;border-radius:6px;color:var(--text);margin-top:4px;min-height:38px;overflow-wrap:anywhere;font-size:13px}
+.pair{align-items:flex-start}.old label{font:12px monospace;margin:14px 0}.old .pair:first-of-type{margin-bottom:20px}
+.group{margin:10px 0;padding:10px 12px;border:1px solid var(--outline);border-radius:9px;background:#242229}
+summary{cursor:pointer;padding:12px 0;color:var(--primary);border-top:1px solid var(--outline)}
+footer{background:#302c39;border-top:1px solid #60566d;padding:11px 18px;font-size:13px;white-space:nowrap}
+.muted,.legend{color:var(--text-muted);font-size:12px}.bad{color:var(--error)}.old .bad{font-size:10px}
+#chooser{position:absolute;right:0;top:40px;padding:6px;background:#393443;box-shadow:0 6px 25px #0009;border-radius:10px;z-index:5;width:220px}
+#chooser button{display:block;width:100%;text-align:left;color:white}
+.note26{max-width:1440px;margin:16px auto;color:var(--text-soft);line-height:1.7}
+#screen .s{cursor:pointer}.legend{display:flex;gap:12px;flex-wrap:wrap}
+body.clean .hot{display:revert;outline:none}
+body.clean .line.hot,body.clean footer.hot,body.clean .legend.hot{display:flex}
+body.clean .entry.hot{display:grid}
+body.clean button.hot{display:inline-flex}
+.mark{pointer-events:none}
+.area{min-height:0}
+.sheet{grid-column:1}
+aside{display:block}
+</style></head>
+<body data-tab="settings" data-rail="grouped" data-title="26 · Реестр и акторы" data-ver="0.7.32 · Acme">
+<template id="main"><div id="screen"></div></template>
+<div id="controls">
+<button id="before">Как сейчас · v56</button><button id="after">Предложение · v57</button>
+<select id="scene" aria-label="Сценарий"><option>Элементы · scoring</option><option>Акторы · client</option><option>Новый актор</option><option>Добавление элемента</option><option>Запись без типа</option><option>Секция без маски</option></select>
+<span class="space"></span><span class="muted">Ширина окна</span><button id="wide">1440</button><button id="small">1280</button>
+</div>
+<div class="note26"><b>Как смотреть.</b> Переключайте версии на одном сценарии. Нажмите строку, «Ещё», «＋ Добавить» или «Акторы». Esc закрывает меню или карточку. Поля и сохранение иллюстративные. Макет не меняет файлы.<br>
+v56 восстановлена по XAML, контраст выделения условный по замечанию из Loans. Данные записей из Acme. Счётчики после генерации, правки и ошибки — примеры.<br>
+<b>Метки по пунктам Д</b>　1 Выделение　2 Подписи　3 Выбор типа　4 Порядок полей　5 Ширина таблицы　6 Общая полоса　7 Статусы　8 Связи актора　9 Заголовок, теги и ошибки<br>
+В сценарии «Секция без маски» наведите указатель на «Найти по». Путь ** задан явно. В новой записи без способов стоит прочерк.</div>
+<script src="assets/shell.js"></script>
+<script>
+const $=s=>document.querySelector(s), win=$('.window'), scene=$('#scene')
+$('.layout').before($('#controls'))
+const types=['service','gateway','frontend','library','resource','external'],names=['Сервис','Шлюз','Фронтенд','Библиотека','Ресурс','Внешняя система']
+let old=false, narrow=false, n=0, type='', open=true, menu=false, link=false, portal=false, filter=''
+function choose(i){
+ n=i;scene.selectedIndex=i;type='';filter='';portal=link=false;menu=i===3&&!old;open=!menu;render()
+}
+function add(t){n=3;scene.selectedIndex=3;type=t;open=true;menu=false;portal=false;render()}
+function render(){
+ const actor=n===1||n===2, fresh=n===2||n===4||n===3&&!menu, changed=fresh||n===5, error=fresh&&!actor&&!type
+ const id=fresh?'':actor?'client':portal?'acme_portal':'scoring', title=fresh||portal?'':actor?'Клиент':'Скоринг партнёра'
+ const t=fresh?type:portal?'frontend':'external', key=actor?'actors':'elements', name=actor?'Акторы':'Элементы'
+ const mark=i=>'data-mark="'+i+'" data-mark-type="'+(old?'issue':'idea')+'"'
+ const field=(k,l,v='',msg='')=>`<label title="${k}">${old?k:l}<span class="box">${v}</span>${msg?'<div class="bad">'+msg+'</div>':''}</label>`
+ const pair=(a,b)=>'<div class="pair">'+a+b+'</div>'
+ const heading=(k,l)=>'<b title="'+k+'">'+(old?k:l)+'</b>'
+ const ident=field('id','Идентификатор',id),caption=field('title','Название',title)
+ const tags='<div style="width:'+(old?'42%':'100%')+'">'+field('tags','Теги')+'</div>'
+ const description=field('description','Описание'),sys=field('system','Система',portal?'external':'')
+ const kind=field('kind','Вид'),role=field('role','Роль',t==='gateway'?'gateway':''),boundary=field('boundary','Граница'),scope=field('scope','Область действия')
+ const more=description+((!t||['resource','external'].includes(t))?kind:'')+(!t||['gateway','service'].includes(t)?role:'')+sys+(!t||t==='library'?field('owner','Владелец'):'')+(!t||['resource','external'].includes(t)?boundary:'')+(!t||t==='resource'?scope:'')+field('technology','Технология')
+ const methods=`<div ${mark(4)} class="line">${heading('find','Найти по')}<span class="space"></span><span class="pill text">Проверить способы</span></div>
+ ${fresh?'':`<div class="group"><div class="line">${portal?'Проект':'Секция'} ▾ <span class="space"></span>✕</div>${portal?field('value','Имя проекта','acme-portal'):field('path','Путь','ExternalHttp:Routes:*:Address')+field('value','Маска значения','*scoring.partner.example*')}</div>`}
+ ${n===5?'<div class="group">Секция ▾'+field('path','Путь','**')+field('value','Маска значения')+'</div>':''}<span class="pill text">＋ Добавить способ</span>`
+ function links(calls){
+ const filled=!calls&&(!fresh||link)
+ return `<div ${actor?mark(8):''}>${calls?heading('calls','Вызывает'):heading('uses','Работает с')}
+ ${filled?'<div class="group">'+field('to','Элемент','acme_portal ▾')+field('title','Подпись связи')+(old?'':fresh?'<button onclick="link=false;render()">Удалить связь</button>':'<span class="bad">Удалить связь</span>')+'</div>':''}
+ ${old?(filled?'':'<p class="muted">Пусто — «+» добавляет запись</p>')+'＋　 🗑':'<div><button onclick="if(n===2){link=true;render()}">＋ Добавить связь</button></div>'}</div>`
+ }
+ const typ=!t&&!old?'<label title="type">Тип<select class="box" onchange="add(this.value)"><option disabled selected>Выберите тип</option>'+types.filter(x=>x!=='gateway').map(x=>'<option>'+x+'</option>').join('')+'</select><div class="bad">Укажите тип элемента</div></label>':field('type','Тип',(t==='gateway'?'service':t)+' ▾',error?'Укажите тип элемента':'')
+ const extra=x=>'<details><summary>Ещё</summary>'+x+'</details>'
+ const calls=t==='external'||!t?links(true):''
+ const fields=actor?(ident+caption+(old?description+links(false)+tags:links(false)+extra(description+tags))):
+ old?pair(typ,ident)+'<p>☑ enabled</p>'+caption+more+methods+calls+tags:
+ !t?typ:pair(typ,ident)+caption+methods+extra('☑ Включён'+more+calls+tags)
+ const row=(cells,sel=false,action='')=>`<div class="entry ${actor?'actor':''} ${sel?'chosen':''}" ${sel?mark(1):''} onclick="${action}">${cells.map((x,i)=>'<span title="'+x+'" class="'+(i===(actor?0:3)||i===cells.length-1?'mono':'')+'">'+x+'</span>').join('')}</div>`
+ const rows=actor?row(['id','Название','Работает с'])+row(['client','Клиент','acme_portal'],open&&!fresh,'choose(1)')+(fresh?row(['•','',''+(link?'acme_portal':'')],open,'open=true;render()'):''):
+ row(['','','Тип','id','Название','Найти по'])+(!filter||filter==='frontend'?row(['☑','●','frontend','acme_portal','','проект acme-portal'],open&&portal,'choose(0);portal=true;render()'):'')+
+ (!filter||filter==='external'?row(['☑','●','external','scoring', 'Скоринг партнёра','секция ExternalHttp:Routes:*:Address = *scoring.partner.example*'+(n===5?' · секция **':'')],open&&!portal&&!fresh,'choose(0)'):'')+
+ (fresh?row(['☑','○',t,'•','',old?'':'—'],open,'open=true;render()'):'')
+ win.classList.toggle('w1280',narrow);win.classList.toggle('old',old)
+ for(const [k,v] of Object.entries({before:old,after:!old,wide:!narrow,small:narrow}))$('#'+k).classList.toggle('active',v)
+ $('#screen').innerHTML=`<div class="line"><h2>Настройки</h2><span class="muted">c4gen.json · Acme</span><span class="space"></span>◯　JSON</div>
+ <div class="work"><div class="sections">${['Общее','Источники','Системы','Элементы','Акторы','Схемы','Шаблоны','Именование','Дополнительно'].map((x,i)=>`<div class="s ${x===name?'on':''}" onclick="${i===3||i===4?'choose('+(i-3)+')':''}"><span class="ic">${'⚙⌕⌘◇◎▦≡文⋯'[i]}</span>${x}${x===name&&changed?'<span title="Несохранённые изменения'+(error?', 1 ошибка':'')+'">• '+(error?'1':'')+'</span>':''}</div>`).join('')}</div>
+ <div class="area"><div class="line" ${mark(2)}>${heading(key,name)} <span class="muted">${(actor?1:2)+Number(fresh)}</span> <span title="Данные реестра. Статусы соответствуют последней генерации.">${old?'':'ⓘ'}</span><span class="space"></span>
+ ${actor?'':`<div class="legend" ${mark(7)}>${['Найдены','Не найдены','Выключены','Новые'].map((l,i)=>'<span title="'+l+'"><b style="color:'+['#81c784','#ffb4ab','#aaa','#ddd'][i]+'">'+(i===3?'○':'●')+'</b> '+(old?'':l+' ')+[2,0,0,+fresh][i]+'</span>').join('')}</div>`}</div>
+ ${old?'<div class="muted">'+(actor?'Акторы и связи с элементами реестра.':'Реестр элементов. Статусы по последней генерации. После изменения способов поиска выполните генерацию повторно.')+'</div>':''}
+ <div class="line" style="position:relative">${actor?'':'<select aria-label="Фильтр" onchange="filter=this.value;open=menu=false;n=0;scene.selectedIndex=0;render()"><option value="">все типы</option>'+types.map(x=>'<option '+(filter===x?'selected':'')+'>'+x+'</option>').join('')+'</select>'}
+ <span class="box space muted" style="margin:0">⌕　Поиск</span><button class="pill primary" ${mark(3)} onclick="${actor?'choose(2)':filter?'add(filter)':old?'choose(3)':'menu=!menu;render()'}">＋ Добавить ${actor||old||filter?'':'▾'}</button>
+ ${menu?'<div id="chooser">'+types.map((x,i)=>'<button onclick="add(types['+i+'])">'+names[i]+'　<small>'+x+'</small></button>').join('')+'</div>':''}</div>
+ <div class="split ${open?'':'closed'}"><div class="sheet" ${mark(5)}>${rows}</div>
+ ${open?`<aside><div class="line" ${mark(9)}><strong style="font-size:16px">${id||(old?(actor?'(новый)':'(без id)'):'Новая запись')}</strong><span class="space"></span><span class="muted">Удалить</span><button onclick="open=false;render()">✕</button></div>${fields}</aside>`:''}</div></div></div>`
+ $('footer').innerHTML=changed?`<b>●　1 изменение не сохранено · c4gen.json</b>${old?'　Готово<span class="space"></span>':''}${error?'<span class="bad">1 ошибка</span><span class="pill text">Показать</span>':''}<span class="pill text">Что изменится</span>${old?'':'<span class="space"></span>'}<span class="pill outlined">Сохранить</span><span class="pill primary">Сохранить и сгенерировать</span>`:'Готово'
+ $('footer').classList.remove('hot')
+ $('footer').dataset.markType=old?'issue':'idea'
+ const pane=$('aside')
+ if(pane){
+   const keepMarks=()=>{for(const el of pane.querySelectorAll('[data-mark],[data-index]')){
+    el.dataset.index ||= el.dataset.mark
+    const r=el.getBoundingClientRect(), box=pane.getBoundingClientRect()
+    if(r.top<box.top||r.top>box.bottom-18)delete el.dataset.mark
+    else el.dataset.mark=el.dataset.index
+   }
+   window.dispatchEvent(new Event('resize'))
+   }
+   pane.onscroll=keepMarks
+   keepMarks()
+ }else window.dispatchEvent(new Event('resize'))
+}
+win.insertAdjacentHTML('beforeend','<footer data-mark="6"></footer>')
+win.style.gridTemplateRows='48px minmax(0,1fr) auto'
+scene.onchange=()=>choose(scene.selectedIndex)
+$('#before').onclick=()=>{old=true;choose(n)}
+$('#after').onclick=()=>{old=false;choose(n)}
+$('#small').onclick=()=>{narrow=true;render()}
+$('#wide').onclick=()=>{narrow=false;render()}
+onkeydown=e=>{if(e.key==='Escape'){if(menu)menu=false;else open=false;render()}}
+choose(0)
+</script></body></html>

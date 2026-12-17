@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Настройки › Акторы</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .sub { border:1px solid var(--outline); border-radius:8px; padding:8px; }
+  .sub .r { display:flex; gap:6px; align-items:center; padding:4px 8px; border-radius:14px; }
+  .sub .r.on { background: var(--selected); }
+  .menu { position:absolute; background:#2F2C36; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.6); padding:4px 0; width:260px; z-index:5; }
+  .menu div { padding:5px 12px; font-family: "Cascadia Mono", Consolas, monospace; font-size:12px; }
+  .menu div.hi { background: var(--hover); }
+</style></head>
+<body data-tab="settings" data-title="03 · Настройки › Акторы" data-ver="как сейчас (v45)">
+<template id="main">
+  <div class="content" style="padding:16px 24px">
+    <div class="row">
+      <h2 style="font-size:22px;font-weight:500;margin:0">Настройки</h2><span class="hint">c4gen.json · Acme</span>
+      <span class="grow"></span><span class="sw"></span><span class="soft" style="margin-right:8px">JSON</span>
+      <span class="pill outlined">Перечитать</span><span class="pill primary">Сохранить · Ctrl+S</span>
+    </div>
+    <div class="row" style="align-items:stretch;gap:14px;flex:1;min-height:0">
+      <div class="sections" style="width:210px;flex:none">
+        <div class="s"><span class="ic">⚙</span>Общее</div><div class="s"><span class="ic">⌕</span>Источники</div>
+        <div class="s"><span class="ic">⌘</span>Системы</div><div class="s"><span class="ic">⛁</span>Ресурсы</div>
+        <div class="s"><span class="ic">◇</span>Элементы<span class="cnt">10</span></div>
+        <div class="s on"><span class="ic">☺</span>Акторы<span class="cnt">3</span></div>
+        <div class="s"><span class="ic">{}</span>Шаблоны</div><div class="s"><span class="ic">Aa</span>Именование</div>
+        <div class="s"><span class="ic">≡</span>Дополнительно</div><div class="s"><span class="ic">⛨</span>Качество</div>
+        <div class="s"><span class="ic">✣</span>Анализаторы</div><div class="s"><span class="ic">ƒ</span>Правила</div>
+      </div>
+      <div class="col grow" style="min-width:0;gap:8px">
+        <div class="panel-title">Акторы</div>
+        <div class="hint">Люди и внешние системы, которые работают с ландшафтом. «Работает с» — id записи реестра или имя проекта.</div>
+        <div class="row">
+          <div class="field" style="width:280px"><span class="ph">Поиск: id, название, вид, проект, адрес, статус…</span></div>
+          <span class="ib" style="color:var(--primary)">＋</span><span class="ib" style="color:var(--text-soft)">🗑</span>
+          <span class="grow"></span><span class="hint">записей: 3</span>
+        </div>
+        <div class="row" style="align-items:stretch;flex:1;min-height:0;gap:0">
+          <div class="scrollx" style="width:610px" data-mark="4">
+            <div style="width:860px">
+            <table class="grid">
+              <colgroup><col style="width:140px"><col style="width:180px"><col style="width:300px"><col style="width:240px"></colgroup>
+              <tr><th>id</th><th>Название</th><th>Работает с</th><th>Описание</th></tr>
+              <tr class="sel"><td class="mono">client</td><td>Клиент</td><td class="mono" data-mark="1">acme-portal</td><td>Физлицо, личный кабинет</td></tr>
+              <tr><td class="mono">staff</td><td>Сотрудник страховой</td><td class="mono">internal_gw — работает через</td><td>Операционисты, андеррайтеры</td></tr>
+              <tr><td class="mono">partner</td><td>Партнёр-агент</td><td class="mono">external_gw; scoring</td><td>Агентские продажи</td></tr>
+            </table></div>
+          </div>
+          <div style="width:12px;flex:none"></div>
+          <div class="card col" style="width:460px;flex:none;gap:4px;position:relative">
+            <div class="row"><b style="font-size:15px">client</b></div>
+            <div class="fname">id</div><div class="field mono">client</div>
+            <div class="fname">Название</div><div class="field">Клиент</div>
+            <div class="fname">Описание</div><div class="field">Физлицо, личный кабинет</div>
+            <div class="fname">Работает с</div>
+            <div class="sub">
+              <div class="row" style="gap:10px;align-items:flex-start">
+                <div class="col" style="width:150px;gap:2px">
+                  <div class="r on mono">acme-portal</div>
+                  <div class="row" style="margin-top:4px"><span class="ib" style="width:24px;height:24px;color:var(--primary)">＋</span><span class="ib" style="width:24px;height:24px;color:var(--text-soft)">🗑</span></div>
+                </div>
+                <div class="col grow" style="gap:2px;position:relative">
+                  <div class="fname" style="margin:0">Куда</div>
+                  <div class="field focus mono" data-mark="2">acme-portal<span class="dd">▾</span></div>
+                  <div class="menu" style="top:58px;left:0">
+                    <div>acme_portal</div><div>contracts</div><div>history</div><div class="hi">internal_gw</div>
+                    <div>kafka</div><div>legacy_gw</div><div>payments</div><div>payments_db</div><div>redis</div><div>scoring</div>
+                  </div>
+                  <div class="fname">Подпись</div><div class="field"><span class="ph">работает через</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="hint" style="margin-top:auto" data-mark="5" data-mark-type="idea">Как будет на схеме — не видно, пока не сгенерируешь.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Значение не совпадает ни с одним вариантом</h3>
+    <p>У Acme <code>uses.to = "acme-portal"</code>: это имя папки фронта. В списке вариантов есть только id <code>acme_portal</code>. В форме это выглядит как опечатка, хотя работает: движок находит запись по ключу проекта. Сослаться на одну запись можно двумя способами.</p>
+    <p class="fix">В поле показывать то, куда ссылка попала: «acme-portal → acme_portal · портал» (зелёная галочка). Если это не id — подсказка «заменить на id». Проверка 0.7.7 принимает оба способа, но предлагает id.</p></div>
+  <div class="note"><h3><span class="num">2</span>Все id реестра подряд</h3>
+    <p>Варианты — голые id всех записей: библиотеки, БД, Kafka, выключенный <code>legacy_gw</code>. Актор работает с фронтом, шлюзом или внешней системой, а нужное приходится искать в алфавитном списке без названий.</p>
+    <p class="fix">Варианты с названием и типом, сгруппированные: фронты и шлюзы, сервисы, внешние, остальное. Выключенные — серым, внизу. Поиск по названию.</p></div>
+  <div class="note"><h3><span class="num">3</span>Варианты устаревают</h3>
+    <p>Список вариантов собирается при построении карточки. Добавил запись в «Элементах», вернулся в «Акторы» — новой записи нет до «Перечитать» или пересоздания карточки.</p>
+    <p class="fix">Собирать варианты при раскрытии списка (лениво), а не при построении узла.</p></div>
+  <div class="note"><h3><span class="num">4</span>Та же узкая таблица</h3>
+    <p>Колонки 860 px при видимых ~610: «Описание» за краем. «Работает с» в ячейке — склейка через «; ».</p>
+    <p class="fix">Как в «Элементах»: выдвижная карточка, «Работает с» — чипы.</p></div>
+  <div class="note idea"><h3><span class="num">5</span>Акторов мало — форма может быть богаче</h3>
+    <p>Записей обычно 2–5. Таблица с поиском здесь избыточна, а вот увидеть результат хочется сразу.</p>
+    <p class="fix">Карточки акторов списком, в каждой — строка-схема «Клиент → Портал (работает через)», сразу при правке, без генерации.</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

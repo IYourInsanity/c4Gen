@@ -1,0 +1,40 @@
+name: c4gen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Windows / .NET 10
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Получить исходники
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Установить .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Собрать решение и запустить тесты
+        shell: pwsh
+        run: ./check.ps1
+
+      - name: Сохранить результат проверки
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: c4gen-check
+          path: check.log
+          if-no-files-found: warn
+          retention-days: 7

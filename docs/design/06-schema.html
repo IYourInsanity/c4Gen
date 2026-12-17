@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Схема</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .views { width:240px; flex:none; background: var(--card); border-radius:12px; padding:6px; overflow:hidden; }
+  .views div { padding:5px 10px; border-radius:16px; color: var(--text-soft); white-space:pre; overflow:hidden; text-overflow:ellipsis; font-size:13px; }
+  .views div.on { background: var(--selected); color: var(--text); }
+  .lc-top { position:absolute; left:0; right:0; top:0; height:44px; background:#fff; border-bottom:1px solid #e3e3e8; display:flex; align-items:center; gap:10px; padding:0 12px; color:#333; z-index:2; }
+  .lc-burger { width:30px; height:30px; border-radius:6px; border:1px solid #ddd; display:flex; align-items:center; justify-content:center; font-size:16px; }
+  .lc-panel { position:absolute; left:0; top:44px; bottom:0; width:250px; background:#fff; border-right:1px solid #e3e3e8; z-index:2; padding:10px; color:#333; font-size:12px; }
+  .lc-panel div { padding:3px 6px; border-radius:4px; }
+  .lc-panel .on { background:#ece8fb; }
+</style></head>
+<body data-tab="schema" data-title="06 · Схема" data-ver="как сейчас (v45)">
+<template id="main">
+  <div class="content" style="padding:16px 24px">
+    <div class="row" style="flex-wrap:wrap" data-mark="3">
+      <h2 style="font-size:22px;font-weight:500;margin:0 14px 0 0">Схема</h2>
+      <span class="tag ok">● сервер запущен · порт 5173</span>
+      <span class="grow"></span>
+      <span class="pill outlined small">Запустить</span><span class="pill outlined small">Перезапустить</span><span class="pill outlined small">Обновить</span>
+      <span class="pill outlined small">В браузере</span><span class="pill outlined small">Экспорт PNG</span><span class="pill outlined small">⇄ Статическая</span>
+      <span class="pill text small">Обновить LikeC4</span><span class="pill text small danger">Остановить</span>
+    </div>
+    <div class="row" style="align-items:stretch;flex:1;min-height:0;gap:12px">
+      <div class="views" data-mark="1">
+<div>Acme · внешний контур</div><div>    Контейнеры</div><div>        Внешний шлюз</div><div>        Платежи</div><div>Acme · внутренний контур</div><div>    Контейнеры</div><div>        Внутренний шлюз</div><div>        История изменений</div><div>        Платежи</div><div class="on">Ландшафт</div><div>Оплата полиса — динамическая</div>
+      </div>
+      <div class="canvas grow" style="position:relative">
+        <div class="lc-top" data-mark="2"><span class="lc-burger">☰</span><b>Ландшафт</b><span style="color:#999">index</span><span style="flex:1"></span><span style="color:#888">⌕ Search</span><span style="color:#888">⤓ Export</span><span style="color:#888">◐</span></div>
+        <div class="lc-panel">
+          <div style="color:#888;margin-bottom:4px">VIEWS</div>
+          <div class="on">Ландшафт</div><div>▾ Acme · внешний контур</div><div style="padding-left:18px">▸ Контейнеры</div><div>▾ Acme · внутренний контур</div><div style="padding-left:18px">▸ Контейнеры</div><div>Оплата полиса — динамическая</div>
+        </div>
+        <svg class="wires" viewBox="0 0 1000 700" preserveAspectRatio="none">
+          <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#777"/></marker></defs>
+          <g stroke="#777" stroke-width="1.6" fill="none" marker-end="url(#a)">
+            <path d="M470 160 L470 260"/><path d="M560 300 L700 300"/><path d="M880 300 L930 450"/><path d="M420 520 L560 330"/>
+          </g>
+        </svg>
+        <div class="node person" style="left:410px;top:70px;width:120px"><b>Клиент</b><small>[person]</small></div>
+        <div class="node sys" style="left:380px;top:270px;width:180px;height:70px"><b>Acme · внешний</b><small>[system]</small></div>
+        <div class="node sys" style="left:700px;top:270px;width:180px;height:70px"><b>Acme · внутренний</b><small>[system]</small></div>
+        <div class="node ext" style="left:860px;top:460px;width:130px"><b>Скоринг партнёра</b><small>внешняя</small></div>
+        <div class="node person" style="left:350px;top:520px;width:140px"><b>Сотрудник</b><small>[person]</small></div>
+      </div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Плоский список с отступами пробелами</h3>
+    <p>Заголовки видов «Acme / … / Контейнеры» режутся по « / » и превращаются в отступы пробелами. Ветки не сворачиваются, общих узлов («Контейнеры») нет, сортировка — по полному заголовку: «Ландшафт» оказывается в середине, а «Платежи» — дважды, без указания контура. На рабочем репозитории с десятками контейнеров это полотно.</p></div>
+  <div class="note"><h3><span class="num">2</span>Две навигации на одном экране</h3>
+    <p>Внутри WebView открыта страница LikeC4 со своей шапкой и гамбургером ☰, а за ним — свой список видов. Слева наш список, внутри — их. Они не синхронизированы: перешёл по схеме внутри LikeC4 (двойной клик по системе) — наш список остался на «Ландшафте».</p>
+    <p class="fix">Убрать гамбургер и шапку LikeC4: открывать вид в режиме без собственной навигации. Навигацию сделать нашей и древовидной, как на сайте LikeC4, см. <a href="17-schema-tree.html">17</a>.</p></div>
+  <div class="note"><h3><span class="num">3</span>Восемь кнопок про сервер LikeC4</h3>
+    <p>Запустить, Перезапустить, Обновить, В браузере, Экспорт PNG, Статическая, Обновить LikeC4, Остановить — всё в одной строке. В работе нужны две: «Обновить» и «В браузере». Остальное — обслуживание сервера.</p>
+    <p class="fix">Состояние сервера — чип, по клику меню: перезапуск, остановка, версия LikeC4, статическая. Рядом «Экспорт ▾» (PNG, SVG).</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

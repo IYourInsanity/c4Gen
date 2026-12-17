@@ -1,0 +1,17 @@
+openapi: 3.0.1
+info:
+  title: Catalog API | v1
+  version: "1.0"
+paths:
+  /api/catalog/items:
+    get:
+      operationId: listItems
+    post:
+      operationId: createItem
+  '/api/catalog/items/{id}':
+    get:
+      operationId: getItem
+    delete:
+      operationId: deleteItem
+components:
+  schemas: {}

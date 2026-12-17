@@ -1,0 +1,5 @@
+{
+  "name": "shop-keycloak-theme",
+  "private": true,
+  "dependencies": { "keycloakify": "^10.0.0", "react": "^18.3.0" }
+}

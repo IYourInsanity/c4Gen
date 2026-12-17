@@ -1,0 +1,307 @@
+{
+  "id": "dotnet",
+  "name": ".NET (MSBuild + Roslyn)",
+  "description": "Решения .NET (*.slnx, *.sln) или проекты без солюшена (*.csproj): проекты и их ссылки, пакеты, события, HTTP и gRPC, OpenAPI, шлюзы, ресурсы из кода и конфигов; правила кода NET (Outbox, Vertical Slice, DDD, async). Входы — analyzers.dotnet.solutions, иначе солюшены в папке профиля, а без них — проекты.",
+  "version": "2.1.0",
+  "protocol": "1",
+  "command": [
+    "c4gen-dotnet.dll",
+    "--stdio"
+  ],
+  "detect": {
+    "files": [
+      "*.slnx",
+      "*.sln",
+      "**/*.csproj"
+    ]
+  },
+  "config": {
+    "schema": "dotnet.config.schema.json",
+    "category": ".NET"
+  },
+  "elementKinds": [
+    {
+      "id": "system",
+      "c4": "system"
+    },
+    {
+      "id": "libraries",
+      "c4": "system",
+      "title": "Общие библиотеки"
+    },
+    {
+      "id": "container",
+      "c4": "container"
+    },
+    {
+      "id": "component",
+      "c4": "component"
+    },
+    {
+      "id": "library",
+      "c4": "component",
+      "title": "Библиотека"
+    },
+    {
+      "id": "actor",
+      "c4": "person",
+      "shape": "person"
+    },
+    {
+      "id": "database",
+      "c4": "external",
+      "shape": "cylinder"
+    },
+    {
+      "id": "cache",
+      "c4": "external",
+      "shape": "cylinder"
+    },
+    {
+      "id": "queue",
+      "c4": "external",
+      "shape": "queue"
+    },
+    {
+      "id": "storage",
+      "c4": "external",
+      "shape": "storage"
+    },
+    {
+      "id": "identity",
+      "c4": "external"
+    },
+    {
+      "id": "external_system",
+      "c4": "external"
+    }
+  ],
+  "relationKinds": [
+    {
+      "id": "http",
+      "semantics": "sync",
+      "line": "solid"
+    },
+    {
+      "id": "grpc",
+      "semantics": "sync",
+      "line": "solid"
+    },
+    {
+      "id": "proxy",
+      "semantics": "proxy",
+      "line": "dashed"
+    },
+    {
+      "id": "async",
+      "semantics": "async",
+      "line": "dotted"
+    },
+    {
+      "id": "uses",
+      "semantics": "uses",
+      "line": "solid"
+    },
+    {
+      "id": "hosts",
+      "semantics": "hosts",
+      "line": "dashed"
+    },
+    {
+      "id": "reference",
+      "semantics": "dependency",
+      "line": "dotted"
+    }
+  ],
+  "contractKinds": [
+    {
+      "id": "http.route",
+      "match": "path-template",
+      "direction": "requirer-to-provider"
+    },
+    {
+      "id": "grpc.method",
+      "match": "exact",
+      "direction": "requirer-to-provider"
+    },
+    {
+      "id": "message.topic",
+      "match": "exact",
+      "direction": "provider-to-requirer",
+      "ambiguity": "all"
+    }
+  ],
+  "rules": [
+    {
+      "id": "ARCH001",
+      "category": "Архитектура",
+      "title": "Цикл синхронных вызовов между сервисами",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "ARCH002",
+      "category": "Архитектура",
+      "title": "Длинная цепочка синхронных вызовов",
+      "defaultSeverity": "Info"
+    },
+    {
+      "id": "ARCH003",
+      "category": "Архитектура",
+      "title": "Сервис синхронно зависит от многих сервисов",
+      "defaultSeverity": "Info"
+    },
+    {
+      "id": "ARCH004",
+      "category": "Архитектура",
+      "title": "Зависимость от внутренностей другого сервиса",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "ARCH005",
+      "category": "Архитектура",
+      "title": "Ссылка на запускаемый проект",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "ARCH006",
+      "category": "Архитектура",
+      "title": "Нарушение слоёв",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "ARCH007",
+      "category": "Архитектура",
+      "title": "Инфраструктура в доменном слое",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "ARCH008",
+      "category": "Архитектура",
+      "title": "Инфраструктура приходит транзитивно",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "DATA001",
+      "category": "Данные",
+      "title": "Один DbContext в нескольких сервисах",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "MSG001",
+      "category": "События",
+      "title": "Публикация событий без Outbox",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "MSG002",
+      "category": "События",
+      "title": "Событие без подписчиков",
+      "defaultSeverity": "Info"
+    },
+    {
+      "id": "MSG003",
+      "category": "События",
+      "title": "Событие без издателя",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "API001",
+      "category": "API и фронты",
+      "title": "Фронт вызывает несуществующий метод",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "API002",
+      "category": "API и фронты",
+      "title": "Фронт обходит шлюз",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "NET001",
+      "category": "Код .NET",
+      "title": "Запись в БД и публикация без Outbox",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "NET002",
+      "category": "Код .NET",
+      "title": "Срез зависит от другого среза",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "NET003",
+      "category": "Код .NET",
+      "title": "Публичные сеттеры у агрегата",
+      "defaultSeverity": "Info"
+    },
+    {
+      "id": "NET004",
+      "category": "Код .NET",
+      "title": "async void",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "NET005",
+      "category": "Код .NET",
+      "title": "Синхронное ожидание асинхронного кода",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "NET006",
+      "category": "Код .NET",
+      "title": "SaveChanges в цикле",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "NET007",
+      "category": "Код .NET",
+      "title": "new HttpClient()",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "NET008",
+      "category": "Код .NET",
+      "title": "Пустой catch",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "NET009",
+      "category": "Код .NET",
+      "title": "DateTime.Now вместо TimeProvider",
+      "defaultSeverity": "Info"
+    }
+  ],
+  "sources": [
+    {
+      "id": "solution",
+      "title": "Солюшен .NET",
+      "description": "Файл .slnx или .sln: все его проекты.",
+      "find": [
+        "**/*.slnx",
+        "**/*.sln"
+      ],
+      "target": "file",
+      "exclude": [
+        "*Seed*",
+        "*Migrator*",
+        "*.Migrations",
+        "*Benchmark*"
+      ]
+    },
+    {
+      "id": "project",
+      "title": "Проект .NET",
+      "description": "Отдельный .csproj без солюшена: сервис или библиотека.",
+      "find": [
+        "**/*.csproj"
+      ],
+      "target": "file",
+      "exclude": [
+        "*Seed*",
+        "*Migrator*",
+        "*.Migrations",
+        "*Benchmark*"
+      ]
+    }
+  ]
+}

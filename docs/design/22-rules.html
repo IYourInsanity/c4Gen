@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Правила (Lua)</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .code { background: var(--code); border-radius:8px; padding:10px 0; font-family: "Cascadia Mono", Consolas, monospace; font-size:12px; line-height:1.6; overflow:hidden; }
+  .code div { white-space:pre; padding:0 10px; } .code .ln { display:inline-block; width:26px; color:#5d5966; text-align:right; margin-right:12px; }
+  .k { color:#C792EA; } .s { color:#C3E88D; } .c { color:#6A737D; } .f { color:#82AAFF; }
+  .fl div { padding:6px 10px; border-radius:14px; color: var(--text-soft); font-family: "Cascadia Mono", Consolas, monospace; font-size:12px; }
+  .fl div.on { background: var(--selected); color: var(--text); }
+  .res div { display:grid; grid-template-columns:16px 1fr auto; gap:6px; font-size:12px; padding:2px 0; }
+</style></head>
+<body data-tab="rules" data-title="22 · Правила (Lua)" data-ver="как сейчас (v45)">
+<template id="main">
+  <div class="content" style="padding:16px 24px">
+    <div class="row"><h2 style="font-size:22px;font-weight:500;margin:0 14px 0 0">Правила</h2>
+      <span class="pill primary small">✓ Проверить все</span><span class="pill outlined small">Папка правил</span><span class="pill text small">Подсказки для VS Code</span><span class="pill text small">Справка (F1)</span></div>
+    <div class="row" style="align-items:stretch;gap:6px;flex:1;min-height:0">
+      <div class="card col" style="width:270px;flex:none;gap:6px;padding:12px">
+        <div data-mark="1"><b>Новое правило</b>
+          <div class="field" style="margin-top:6px"><span class="ph">имя, например grpc</span></div>
+          <div class="row" style="margin-top:6px"><div class="field grow">пустое<span class="dd">▾</span></div><span class="pill outlined small">Создать</span></div></div>
+        <b style="margin-top:10px">Файлы</b>
+        <div class="fl col" style="gap:1px" data-mark="4">
+          <div>endpoints.lua</div><div>grpc.lua</div><div class="on">yarp.lua ●</div><div class="muted">events.lua  выключено</div>
+        </div>
+      </div>
+      <div class="card col grow" style="min-width:0;gap:8px;padding:12px">
+        <div class="row" style="flex-wrap:wrap" data-mark="2">
+          <span class="cb on"></span><span class="soft">Проверять при сохранении</span><span class="pill outlined small">Сохранить</span><span class="pill outlined small">✓ Проверить</span>
+          <span class="pill text small">Включить / выключить (rules.disabled)</span><span class="pill text small">Открыть во внешнем редакторе</span><span class="pill text small danger">Удалить файл</span>
+        </div>
+        <div class="code grow">
+<div><span class="ln">1</span><span class="c">-- YARP из своей секции (ReverseProxyConfiguration, не в форме Routes + Clusters).</span></div>
+<div><span class="ln">2</span><span class="c">-- override — встроенный разбор маршрутов шлюзов выключен: шлюзы связывает только это правило.</span></div>
+<div><span class="ln">3</span><span class="k">override</span> <span class="s">"yarp"</span></div>
+<div><span class="ln">4</span></div>
+<div><span class="ln">5</span><span class="k">for</span> _, gw <span class="k">in</span> <span class="f">ipairs</span>(<span class="f">els</span> { kind = <span class="s">"gateway"</span> }) <span class="k">do</span></div>
+<div><span class="ln">6</span>  <span class="k">for</span> _, file <span class="k">in</span> <span class="f">ipairs</span>(gw:<span class="f">files</span> <span class="s">"appsettings*.json"</span>) <span class="k">do</span></div>
+<div><span class="ln">7</span>    <span class="k">local</span> proxy = <span class="f">json</span>(file).ReverseProxyConfiguration</div>
+<div><span class="ln">8</span>    <span class="k">if</span> proxy <span class="k">then</span></div>
+<div><span class="ln">9</span>      <span class="k">for</span> name, cluster <span class="k">in</span> <span class="f">pairs</span>(proxy.Clusters <span class="k">or</span> {}) <span class="k">do</span></div>
+<div><span class="ln">10</span>        <span class="k">for</span> _, dest <span class="k">in</span> <span class="f">pairs</span>(cluster.Destinations <span class="k">or</span> {}) <span class="k">do</span></div>
+<div><span class="ln">11</span>          <span class="f">relate</span>(gw, <span class="f">host</span>(dest.Address), { kind = <span class="s">"proxy"</span>, title = name })</div>
+<div><span class="ln">12</span>        <span class="k">end</span></div>
+<div><span class="ln">13</span>      <span class="k">end</span></div>
+<div><span class="ln">14</span>    <span class="k">end</span></div>
+<div><span class="ln">15</span>  <span class="k">end</span></div>
+<div><span class="ln">16</span><span class="k">end</span></div>
+        </div>
+      </div>
+      <div class="col" style="width:400px;flex:none;gap:6px">
+        <div class="card col" style="gap:4px;padding:12px">
+          <div class="row"><b>Результат проверки</b><span class="grow"></span><span class="pill text small">Полный отчёт ▸</span></div>
+          <div class="res">
+            <div><span style="color:var(--primary)">§</span><span>override yarp</span><span class="hint">:3</span></div>
+            <div><span style="color:var(--sev-warning)">∅</span><span>Правило ничего не дало: нет связей, контрактов, элементов и поправок. show(…) покажет, что выбирает правило.</span><span></span></div>
+          </div>
+        </div>
+        <div class="card col grow" style="gap:6px;padding:12px" data-mark="3">
+          <b>Факты</b><div class="hint">Сырьё анализаторов, из которого правило строит связи. Как c4gen rules facts.</div>
+          <div class="row"><span class="pill outlined small">Загрузить</span><div class="field grow">gateway_route<span class="dd">▾</span></div></div>
+          <div class="field mono"><span class="ph">value=*payments*;file_not=*Development*</span></div>
+          <span class="pill text small" style="align-self:flex-start">Вставить выборку в правило</span>
+          <table class="grid"><colgroup><col style="width:120px"><col style="width:90px"><col><col style="width:80px"></colgroup>
+            <tr><th>Значение</th><th>Владелец</th><th>Проект</th><th>Файл</th></tr>
+            <tr><td class="mono">payments-route</td><td>InternalGw</td><td>Acme.InternalGateway</td><td>appsett…</td></tr>
+            <tr><td class="mono">history-route</td><td>InternalGw</td><td>Acme.InternalGateway</td><td>appsett…</td></tr>
+            <tr><td class="mono">files-route</td><td>InternalGw</td><td>Acme.InternalGateway</td><td>appsett…</td></tr></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Создание — форма, которая всегда на виду</h3>
+    <p>Поле имени, выпадающий список «пустое / grpc / grpc-sdk / yarp / endpoints / events / manual» без описаний и «Создать» постоянно занимают верх левой колонки. Что внутри заготовки, видно только после создания. Есть ли уже файл с таким именем, не проверяется до нажатия.</p></div>
+  <div class="note"><h3><span class="num">2</span>Шесть действий над редактором, нет переименования</h3>
+    <p>Флажок, Сохранить, Проверить, Включить/выключить, Внешний редактор, Удалить — в одну строку, удаление в том же ряду, что сохранение, без отмены. Переименовать или скопировать правило нельзя — только руками в папке. «Включить / выключить» пишет <code>rules.disabled</code> прямо в <code>c4gen.json</code> — тот же конфликт с редактором «Настроек», что у «Анализаторов».</p></div>
+  <div class="note"><h3><span class="num">3</span>Факты — убираем (решение 16.12)</h3>
+    <p>Колонка 400 px делится между результатом и сеткой фактов; редактору остаётся середина. Факты доступны в автодополнении (<code>facts.</code> → виды) и в <code>show(…)</code>.</p></div>
+  <div class="note"><h3><span class="num">4</span>Список файлов ничего не говорит</h3>
+    <p>Только имена. Не видно, что правило делает, сработало ли в последнем прогоне, сколько связей дало и — самое опасное — выключает ли встроенную связку (<code>override</code>). Правило <code>yarp.lua</code> с <code>override "yarp"</code>, которое «ничего не дало», молча убирает <b>все</b> связи шлюзов, а в списке это просто «yarp.lua».</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

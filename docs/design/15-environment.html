@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>v50 · Окружение в профиле</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .menu { background:#2F2C36; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.6); padding:4px 0; width:420px; }
+  .menu div { padding:6px 14px; display:flex; gap:8px; }
+  .menu div.hi { background: var(--hover); }
+  .menu .r { margin-left:auto; color: var(--text-muted); font-size:11px; }
+</style></head>
+<body data-tab="profile" data-title="15 · v50 · Окружение в профиле (0.7.14)" data-ver="предложение" data-env="Staging" data-top-marks="envchip:1">
+<template id="main">
+  <div class="content" style="padding:20px 24px">
+    <div class="row" style="align-items:flex-start;gap:24px">
+      <div class="card col" style="width:620px;gap:4px">
+        <div style="font-size:22px">Профиль</div>
+        <div class="hint">Один ландшафт: папка, её c4gen.json и папка модели.</div>
+        <div class="fname">Название</div><div class="field">Acme</div>
+        <div class="fname">Папка</div><div class="field mono">D:\work\acme<span class="dd">📁</span></div>
+        <div class="fname">Конфиг</div><div class="field"><span class="ph">c4gen.json в корне</span><span class="dd">📁</span></div>
+        <div class="fname">Папка модели</div><div class="field"><span class="ph">docs/c4</span><span class="dd">📁</span></div>
+        <div class="fname" data-mark="2">Окружение</div>
+        <div class="fhint">Чьи адреса и маршруты главнее: appsettings.<b>Staging</b>.json перекрывает appsettings.json. Действует только в этом профиле.</div>
+        <div class="field focus">Staging<span class="muted" style="margin-left:6px">— как в конфиге</span><span class="dd">▴</span></div>
+        <div class="menu">
+          <div class="hi">Как в конфиге: Staging<span class="r">analyzers.dotnet.settings</span></div>
+          <div>Без окружения — только общие файлы</div>
+          <div style="border-top:1px solid var(--outline)">Development<span class="r">найдено в 6 проектах</span></div>
+          <div>Staging<span class="r">в 6 проектах</span></div>
+          <div>Production<span class="r">в 4 проектах</span></div>
+          <div class="muted">Своё значение…</div>
+        </div>
+        <div class="hint" style="margin-top:6px" data-mark="3">CLI: <code>--environment</code> или <code>C4GEN_ENVIRONMENT</code> перекрывают и профиль, и конфиг.</div>
+      </div>
+      <div class="col" style="width:520px;gap:12px">
+        <div class="card col" style="gap:6px" data-mark="4">
+          <b>Изменения модели</b>
+          <div class="row"><span class="tag warn">⚠ база снята с окружением Development, текущая — Staging</span></div>
+          <div class="hint">Адреса и маршруты различаются по окружениям: в разнице будут связи, которые не менялись в коде.</div>
+          <div class="row"><span class="pill outlined small">Сравнить как есть</span><span class="pill text small">Сгенерировать с Development</span></div>
+        </div>
+        <div class="card col" style="gap:4px">
+          <b>Результат</b>
+          <div class="hint">генерация 14:32 · окружение <b>Staging</b> (профиль) · 6,4 с</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Окружение меняет схему — его должно быть видно всегда</h3>
+    <p>Окружение влияет на адреса, gRPC, маршруты YARP (у шлюзов часто свои <code>appsettings.Production.json</code>). Если оно спрятано в форме профиля, «почему связь пропала» будет стоить часа.</p>
+    <p class="fix">Чип в верхней панели рядом с профилем: «Окружение: Staging ▾», переключение — там же. Окружение — в строке «Результата», в снимках модели и в отчёте.</p></div>
+  <div class="note"><h3><span class="num">2</span>Три источника значения — показать, откуда взялось</h3>
+    <p>Конфиг (<code>analyzers.dotnet.settings.environment</code>), профиль, CLI или переменная. Если показать «Staging» без источника, непонятно, что изменится, если очистить поле.</p>
+    <p class="fix">«Staging — как в конфиге». Варианты — имена из найденных <code>appsettings.*.json</code> и число проектов, где файл есть.</p></div>
+  <div class="note"><h3><span class="num">3</span>Открытый вопрос 2 решает, где поле живёт</h3>
+    <p>Если окружение общее для команды — главное значение в <code>c4gen.json</code>, а профиль только временно его перекрывает. Если у каждого своё — поле в профиле, а в конфиге значение по умолчанию. Макет — под второй вариант.</p></div>
+  <div class="note"><h3><span class="num">4</span>Разница моделей между окружениями — ложная</h3>
+    <p>«Изменения» сравнивают снимок с базой. Если база снята в Development, а текущая генерация в Staging, разница покажет «новые» и «удалённые» связи, которых в коде не было.</p>
+    <p class="fix">Хранить окружение в снимке; при несовпадении — предупреждение и «сгенерировать с окружением базы».</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

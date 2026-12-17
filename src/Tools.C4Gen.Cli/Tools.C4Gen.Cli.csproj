@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Tools.C4Gen.Cli</RootNamespace>
+    <AssemblyName>c4gen</AssemblyName>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>c4gen</ToolCommandName>
+    <PackageId>Tools.C4Gen</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tools.C4Gen.Core\Tools.C4Gen.Core.csproj" />
+    <PackageReference Include="Microsoft.Build.Locator" />
+    <!-- анализатор dotnet собирается вместе с c4gen и кладётся в analyzers\dotnet (поставка) -->
+    <ProjectReference Include="..\Tools.C4Gen.Analyzer.Dotnet\Tools.C4Gen.Analyzer.Dotnet.csproj" ReferenceOutputAssembly="false" />
+    <!-- анализатор Factorio — в analyzers\factorio; включается разделом analyzers.factorio в c4gen.json -->
+    <ProjectReference Include="..\Tools.C4Gen.Analyzer.Factorio\Tools.C4Gen.Analyzer.Factorio.csproj" ReferenceOutputAssembly="false" />
+    <!-- анализатор Node.js — в analyzers\node; находится по package.json и берёт фронты у dotnet -->
+    <ProjectReference Include="..\Tools.C4Gen.Analyzer.Node\Tools.C4Gen.Analyzer.Node.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyAnalyzers" AfterTargets="Build">
+    <PropertyGroup>
+      <DotnetAnalyzerSource>$(MSBuildThisFileDirectory)..\Tools.C4Gen.Analyzer.Dotnet\bin\$(Configuration)\net10.0\</DotnetAnalyzerSource>
+      <FactorioAnalyzerSource>$(MSBuildThisFileDirectory)..\Tools.C4Gen.Analyzer.Factorio\bin\$(Configuration)\net10.0\</FactorioAnalyzerSource>
+      <NodeAnalyzerSource>$(MSBuildThisFileDirectory)..\Tools.C4Gen.Analyzer.Node\bin\$(Configuration)\net10.0\</NodeAnalyzerSource>
+    </PropertyGroup>
+    <ItemGroup>
+      <DotnetAnalyzerFiles Include="$(DotnetAnalyzerSource)**\*.*" />
+      <FactorioAnalyzerFiles Include="$(FactorioAnalyzerSource)**\*.*" />
+      <NodeAnalyzerFiles Include="$(NodeAnalyzerSource)**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DotnetAnalyzerFiles)" DestinationFiles="@(DotnetAnalyzerFiles->'$(OutDir)analyzers\dotnet\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(FactorioAnalyzerFiles)" DestinationFiles="@(FactorioAnalyzerFiles->'$(OutDir)analyzers\factorio\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(NodeAnalyzerFiles)" DestinationFiles="@(NodeAnalyzerFiles->'$(OutDir)analyzers\node\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

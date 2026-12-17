@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Анализатор Node.js для оркестратора c4gen (протокол v1): фронты (React, Vue, Angular, Svelte, Next.js…) и Node-сервисы
+    (Express, Fastify, NestJS, Koa, Hono) по package.json. Вызовы бэкенда — контракты http.route (каталог endpoints, fetch/axios,
+    клиенты по OpenAPI-спекам), маршруты сервисов — их provides. Берёт на себя фронты у анализатора dotnet (manifest.replaces).
+    Код не исполняется и не собирается: только чтение файлов. Зависит только от Tools.C4Gen.Protocol.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Tools.C4Gen.Analyzer.Node</RootNamespace>
+    <AssemblyName>c4gen-node</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tools.C4Gen.Protocol\Tools.C4Gen.Protocol.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- тесты проверяют разбор (Js.Normalize, сканеры) напрямую -->
+    <InternalsVisibleTo Include="Tools.C4Gen.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="c4gen-analyzer.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="node.config.schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- своя справка анализатора (manifest.help): c4gen показывает её в разделе «Анализаторы» -->
+    <None Include="help\*.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

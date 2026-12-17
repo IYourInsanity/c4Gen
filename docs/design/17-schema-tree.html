@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Схема: дерево видов</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .tree { width:280px; flex:none; background: var(--card); border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:1px; overflow:hidden; }
+  .tree .n { display:flex; align-items:center; gap:6px; padding:4px 8px; border-radius:14px; color: var(--text-soft); white-space:nowrap; font-size:13px; }
+  .tree .n .tw { width:14px; color: var(--text-muted); font-size:10px; text-align:center; flex:none; }
+  .tree .n .ic { width:16px; text-align:center; color: var(--primary); font-size:12px; flex:none; }
+  .tree .n.on { background: var(--selected); color: var(--text); }
+  .tree .n .c { margin-left:auto; font-size:11px; color: var(--text-muted); }
+  .tree .g { font-size:10px; letter-spacing:.07em; text-transform:uppercase; color: var(--text-muted); margin:8px 8px 2px; }
+  .crumbs { display:flex; align-items:center; gap:6px; color: var(--text-soft); }
+  .crumbs b { color: var(--text); font-weight:600; }
+  .menu { position:absolute; background:#2F2C36; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.5); padding:4px 0; width:250px; z-index:5; font-size:12px; }
+  .menu div { padding:6px 12px; } .menu .sep { height:1px; background: var(--outline); padding:0; margin:4px 0; }
+</style></head>
+<body data-tab="schema" data-title="17 · Схема: дерево видов вместо гамбургера" data-ver="предложение (решение 16.12)">
+<template id="main">
+  <div class="content" style="padding:16px 24px;position:relative">
+    <div class="row">
+      <h2 style="font-size:22px;font-weight:500;margin:0 10px 0 0">Схема</h2>
+      <div class="crumbs" data-mark="2" data-mark-type="idea"><span>Ландшафт</span>›<span>Acme · внутренний контур</span>›<span>Контейнеры</span>›<b>Платежи</b></div>
+      <span class="grow"></span>
+      <span class="tag ok" data-mark="4" data-mark-type="idea">● живой сервер ▾</span>
+      <span class="pill outlined small">⟳ Обновить</span><span class="pill outlined small">В браузере</span><span class="pill outlined small">Экспорт ▾</span>
+    </div>
+    <div class="menu" style="right:300px;top:50px">
+      <div class="muted">LikeC4 1.43.0 · порт 5173</div><div>Перезапустить</div><div>Статическая сборка</div><div>Обновить LikeC4</div><div class="sep"></div><div style="color:var(--error)">Остановить</div>
+    </div>
+    <div class="row" style="align-items:stretch;flex:1;min-height:0;gap:12px">
+      <div class="tree" data-mark="1" data-mark-type="idea">
+        <div class="field" style="margin-bottom:6px"><span class="ph">⌕ Найти вид или элемент</span></div>
+        <div class="n"><span class="tw"></span><span class="ic">◎</span>Ландшафт</div>
+        <div class="n"><span class="tw">▾</span><span class="ic">▣</span>Acme · внутренний контур</div>
+        <div class="n" style="padding-left:28px"><span class="tw">▾</span><span class="ic">▤</span>Контейнеры<span class="c">3</span></div>
+        <div class="n on" style="padding-left:50px"><span class="tw"></span><span class="ic">◇</span>Платежи</div>
+        <div class="n" style="padding-left:50px"><span class="tw"></span><span class="ic">◇</span>История изменений</div>
+        <div class="n" style="padding-left:50px"><span class="tw"></span><span class="ic">◇</span>Внутренний шлюз</div>
+        <div class="n"><span class="tw">▸</span><span class="ic">▣</span>Acme · внешний контур<span class="c">3</span></div>
+        <div class="g">Домены и фокус</div>
+        <div class="n"><span class="tw"></span><span class="ic">#</span>Платежи — домен</div>
+        <div class="n"><span class="tw"></span><span class="ic">⊙</span>Внешний шлюз ±1</div>
+        <div class="g">Ручные · manual/*.c4</div>
+        <div class="n"><span class="tw"></span><span class="ic">↯</span>Оплата полиса</div>
+        <span class="grow"></span>
+        <div class="hint" style="padding:4px 8px">Дерево — по заголовкам видов (« / »), как в навигации сайта LikeC4</div>
+      </div>
+      <div class="canvas grow" style="position:relative" data-mark="3" data-mark-type="idea">
+        <svg class="wires" viewBox="0 0 1000 700" preserveAspectRatio="none">
+          <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#777"/></marker></defs>
+          <g stroke="#777" stroke-width="1.6" fill="none" marker-end="url(#a)">
+            <path d="M230 300 L400 300"/><path d="M590 300 L760 180"/><path d="M590 320 L760 450"/><path d="M500 360 L500 520" stroke-dasharray="6 4"/>
+          </g>
+        </svg>
+        <div class="node gw" style="left:60px;top:265px;width:170px"><b>Внутренний шлюз</b><small>API Gateway · .NET</small></div>
+        <div style="position:absolute;left:330px;top:120px;width:330px;height:340px;border:2px dashed #8c8cb0;border-radius:10px"></div>
+        <div style="position:absolute;left:342px;top:128px;color:#5a5a80;font-size:12px">Платежи [container]</div>
+        <div class="node svc" style="left:400px;top:265px;width:190px"><b>Платежи.Api</b><small>ASP.NET Core · minimal API</small></div>
+        <div class="node svc" style="left:410px;top:380px;width:170px;background:#5B8FD0"><b>Оформление полиса</b><small>слайс</small></div>
+        <div class="node db" style="left:425px;top:520px;width:150px"><b>БД платежей</b><small>PostgreSQL</small></div>
+        <div class="node ext" style="left:760px;top:150px;width:150px"><b>Скоринг партнёра</b><small>внешняя</small></div>
+        <div class="node svc" style="left:760px;top:430px;width:170px"><b>История изменений</b><small>Kafka</small></div>
+      </div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note idea"><h3><span class="num">1</span>Дерево вместо плоского списка и гамбургера</h3>
+    <p>Узлы — сегменты заголовков видов (« / »), та же группировка, что в навигации сайта LikeC4. Ландшафт первым, дальше системы → «Контейнеры» → контейнеры. Ветки сворачиваются, развёрнутость запоминается. Отдельные группы для доменов, фокуса (0.7.13) и ручных из <code>manual/*.c4</code>. Поиск — по названию вида и по элементам на нём.</p></div>
+  <div class="note idea"><h3><span class="num">2</span>Крошки и синхронизация</h3>
+    <p>Внутри схемы по-прежнему работает переход LikeC4: двойной клик по системе открывает её вид. Desktop следит за адресом страницы (событие WebView2 о смене адреса), выделяет вид в дереве и обновляет крошки. Крошки кликабельны.</p></div>
+  <div class="note idea"><h3><span class="num">3</span>Только схема, без интерфейса LikeC4</h3>
+    <p>Вид открывается в режиме без шапки, гамбургера и собственной панели видов LikeC4. Какой адрес это даёт, зависит от версии LikeC4: проверить встраиваемый режим у живого сервера и у статической сборки. Если такого режима нет — скрывать шапку стилем на странице через WebView2.</p>
+    <p>Контекстное меню на элементах не делаем: схема остаётся схемой, навигация — деревом слева.</p></div>
+  <div class="note idea"><h3><span class="num">4</span>Сервер — в чип</h3>
+    <p>На виду: «Обновить», «В браузере», «Экспорт ▾». Состояние сервера — чип с меню: перезапуск, статическая сборка, обновление LikeC4, остановка.</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

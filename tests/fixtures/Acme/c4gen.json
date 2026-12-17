@@ -1,0 +1,37 @@
+{
+  "$schema": "./c4gen.schema.json",
+  "name": "Acme",
+
+  // ── источники: два солюшена — два контура
+  // В отчёте проверьте Acme.Payments.Api в обоих солюшенах и совпадение scoring в appsettings.json.
+  "sources": [
+    { "analyzer": "dotnet", "kind": "solution", "path": "Acme.Internal.slnx", "system": "internal" },
+    { "analyzer": "dotnet", "kind": "solution", "path": "Acme.External.slnx", "system": "external" }
+  ],
+  "systems": [
+    { "id": "internal", "title": "Acme · внутренний контур" },
+    { "id": "external", "title": "Acme · внешний контур" }
+  ],
+
+  // ── реестр: Desktop сохраняет точечно — комментарии остаются (0.7.9)
+  // Desktop: «＋ Добавить» при фильтре «все типы» открывает меню. Поля system и tags находятся в «Ещё».
+  "elements": [
+    { "type": "frontend", "id": "acme_portal", "system": "external", "find": [ { "by": "project", "value": "acme-portal" } ] },
+    // партнёрский скоринг: адрес — из ExternalHttp в appsettings
+    { "type": "external", "id": "scoring", "title": "Скоринг партнёра", "find": [ { "by": "section", "path": "ExternalHttp:Routes:*:Address", "value": "*scoring.partner.example*" } ] }  // договор до 2027
+  ],
+  // «Работает с» в карточке актора — список uses. Каждая строка задаёт одну связь.
+  "actors": [
+    { "id": "client", "title": "Клиент", "uses": [ { "to": "acme_portal" } ] }
+  ],
+  "analyzers": {
+    "dotnet": {
+      "settings": {
+        // свой формат HTTP-клиентов: адрес и выключатель — в секции ExternalHttp
+        "httpConfigTemplates": [
+          { "section": "ExternalHttp:Routes:*", "address": "Address", "disabled": "IsDisabled", "identityProvider": "Security:IdentityProviderAddress" }
+        ]
+      }
+    }
+  }
+}

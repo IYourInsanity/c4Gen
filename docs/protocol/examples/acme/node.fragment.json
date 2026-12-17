@@ -1,0 +1,23 @@
+{
+  "protocol": "1",
+  "analyzer": { "id": "node", "version": "3.0.0" },
+  "root": ".",
+  "fingerprint": "sha256:1b9e…",
+  "units": [
+    { "id": "node:acme-portal", "name": "acme-portal", "kind": "frontend", "path": "frontend/acme-portal/package.json",
+      "dependsOn": [ { "unit": "react", "kind": "package" }, { "unit": "orval", "kind": "dev" } ] }
+  ],
+  "elements": [
+    { "id": "node:acme-portal", "c4": "container", "kind": "spa", "title": "acme-portal", "technology": "React, Vite", "units": ["node:acme-portal"] }
+  ],
+  "requires": [
+    { "element": "node:acme-portal", "contract": { "kind": "http.route", "key": "POST /api/payments/create", "attributes": { "base": "VITE_API_URL" } }, "relation": "http", "title": "createPayment",
+      "evidence": [ { "file": "frontend/acme-portal/src/api/endpoints.ts", "line": 4 } ] },
+    { "element": "node:acme-portal", "contract": { "kind": "http.route", "key": "GET /api/payments/{}" }, "relation": "http", "title": "payment",
+      "evidence": [ { "file": "frontend/acme-portal/src/api/endpoints.ts", "line": 5 } ] },
+    { "element": "node:acme-portal", "contract": { "kind": "http.route", "key": "GET /api/reports/monthly" }, "relation": "http", "title": "unknown",
+      "evidence": [ { "file": "frontend/acme-portal/src/api/endpoints.ts", "line": 6 } ] },
+    { "element": "node:acme-portal", "contract": { "kind": "http.route", "key": "* /api/history/**", "attributes": { "spec": "frontend/acme-portal/src/clients/history/openapi.json" } }, "relation": "http", "title": "History API (orval)",
+      "evidence": [ { "file": "frontend/acme-portal/orval.config.ts", "line": 3 } ] }
+  ]
+}

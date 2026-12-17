@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Найти по: способы поиска v46</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .drawer { position:absolute; right:0; top:0; bottom:0; width:640px; background:#2B2930; border-left:1px solid var(--outline); box-shadow:-12px 0 30px rgba(0,0,0,.45);
+            padding:14px 18px; display:flex; flex-direction:column; gap:6px; z-index:3; }
+  .fr { border:1px solid var(--outline); border-radius:10px; padding:8px 10px; display:grid; grid-template-columns: 110px 1fr 22px; gap:6px 8px; align-items:center; }
+  .fr.on { border-color: var(--primary); }
+  .fr .wide { grid-column: 2 / 3; }
+  .fr .res { grid-column: 2 / 4; font-size:11px; color: var(--text-muted); }
+  .fr .res.ok { color: var(--ok); } .fr .res.warn { color: var(--sev-warning); }
+  .st { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .st.ok { background: var(--ok); } .st.off { background: var(--outline-hi); }
+  .two { display:grid; grid-template-columns: 1.3fr 1fr; gap:6px; }
+  .lbl { font-size:10px; color: var(--text-muted); margin-bottom:1px; }
+  .menu { position:absolute; background:#2F2C36; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.6); padding:4px 0; z-index:6; font-size:12px; }
+  .menu div { padding:5px 12px; display:flex; gap:10px; } .menu .k { font-family: "Cascadia Mono", Consolas, monospace; } .menu .v { margin-left:auto; color: var(--text-muted); font-family: "Cascadia Mono", Consolas, monospace; }
+  .menu .hi { background: var(--hover); }
+  .banner { display:flex; gap:10px; align-items:center; padding:8px 12px; border-radius:10px; background: rgba(239,83,80,.12); border:1px solid rgba(239,83,80,.4); font-size:12px; }
+</style></head>
+<body data-tab="settings" data-rail="grouped" data-title="18 · «Найти по»: способы поиска v46 в карточке" data-ver="часть реализована в v56 (не собрана) · формат v46">
+<template id="main">
+  <div class="content" style="padding:16px 24px">
+    <div class="row"><h2 style="font-size:22px;font-weight:500;margin:0">Настройки</h2><span class="hint">c4gen.json · рабочий</span></div>
+    <div class="banner" data-mark="1">
+      <span style="color:var(--error);font-size:16px">⚠</span>
+      <span class="grow">c4gen.json не загрузился: <span class="mono">elements[7].find[1]</span> — способа <b>address</b> больше нет. Ещё 11 таких мест (address 8, route 2, type 1).</span>
+      <span class="pill outlined small">Показать все</span><span class="pill primary small">Заменить по подсказкам…</span>
+    </div>
+    <div class="row" style="align-items:stretch;gap:14px;flex:1;min-height:0">
+      <div class="sections" style="width:190px;flex:none">
+        <div class="s"><span class="ic">⚙</span>Общее</div><div class="s"><span class="ic">⌕</span>Источники</div><div class="s"><span class="ic">⌘</span>Системы</div>
+        <div class="s on"><span class="ic">◇</span>Элементы</div><div class="s"><span class="ic">☺</span>Акторы</div><div class="s"><span class="ic">▦</span>Схемы</div>
+      </div>
+      <div class="col grow" style="min-width:0;gap:8px;position:relative">
+        <b style="font-size:15px">Элементы</b>
+        <table class="grid">
+          <colgroup><col style="width:36px"><col style="width:30px"><col style="width:84px"><col style="width:150px"><col></colgroup>
+          <tr><th></th><th></th><th>Тип</th><th>id</th><th>Название</th></tr>
+          <tr><td><span class="cb on"></span></td><td><span class="st ok"></span></td><td>service</td><td class="mono">payments</td><td>Платежи</td></tr>
+          <tr class="sel"><td><span class="cb on"></span></td><td><span class="st ok"></span></td><td>resource</td><td class="mono">sso</td><td>Keycloak (kuber)</td></tr>
+          <tr><td><span class="cb on"></span></td><td><span class="st ok"></span></td><td>external</td><td class="mono">scoring</td><td>Скоринг партнёра</td></tr>
+        </table>
+        <div class="drawer">
+          <div class="row"><b style="font-size:16px">sso</b><span class="tag">resource · identity</span><span class="grow"></span><span class="ib" style="color:var(--text-soft)">✕</span></div>
+          <div class="row"><div class="fname" style="margin:0">Найти по</div><span class="hint">— любой из способов</span><span class="grow"></span>
+            <span class="pill text small" data-mark="5" data-mark-type="idea">▶ Проверить способы</span></div>
+
+          <div class="fr">
+            <div class="field">пакет<span class="dd">▾</span></div><div class="field mono">Keycloak.AuthServices.*</div><span class="st off"></span>
+            <div class="res warn" data-mark="3">✕ не нашлось. Без «в глубине» разбор ищет только в проекте самого сервиса. <i>(не сделано: «найдётся с „в глубине“ — Включить», ждёт 0.7.8)</i></div>
+            <div class="wide row" style="gap:6px"><span class="cb"></span><span class="soft" style="font-size:12px">Искать в глубине — и в подключённых библиотеках</span></div>
+          </div>
+
+          <div class="fr">
+            <div class="field">код<span class="dd">▾</span></div><div class="field mono">AddKeycloakWebApi(</div><span class="st ok"></span>
+            <div class="wide row" style="gap:6px"><span class="cb on"></span><span class="soft" style="font-size:12px">Искать в глубине</span></div>
+            <div class="res ok">✓ совпало: 3 проекта — Acme.Payments (AuthSetup.cs:14), Acme.History, Acme.InternalGateway</div>
+          </div>
+
+          <div class="fr on" style="position:relative" data-mark="2" data-mark-type="idea">
+            <div class="field">секция<span class="dd">▾</span></div>
+            <div class="two">
+              <div><div class="lbl">Путь</div><div class="field focus mono">Configuration:Routes:*:Ho</div></div>
+              <div><div class="lbl">Значение (маска)</div><div class="field mono">*keycloak.kuber*</div></div>
+            </div>
+            <span class="st ok"></span>
+            <div class="res ok">✓ совпало: 2 проекта — Acme.Payments (Configuration:Routes:0:Host = auth.keycloak.kuber.local), Acme.History</div>
+            <div class="menu" style="left:118px;top:62px;width:440px">
+              <div class="muted" style="font-size:11px">пути из конфигов последней генерации · без значений · пока курсор в строке</div>
+              <div class="hi"><span class="k">Configuration:Routes:*:Host</span><span class="v">2 проекта</span></div>
+              <div><span class="k">Configuration:Routes:*:Port</span><span class="v">2 проекта</span></div>
+              <div><span class="k">Configuration:Routes:*:Realm</span><span class="v">1 проект</span></div>
+              <div><span class="k">Configuration:Hosts:*</span><span class="v">1 проект</span></div>
+            </div>
+          </div>
+
+          <div class="fr" style="margin-top:88px">
+            <div class="field">секция<span class="dd">▾</span></div>
+            <div class="two">
+              <div><div class="lbl">Путь</div><div class="field mono">ConnectionStrings:Keycloak*</div></div>
+              <div><div class="lbl">Значение (маска)</div><div class="field mono">*</div></div>
+            </div>
+            <span class="st ok"></span>
+            <div class="res warn" data-mark="4">⚠ путь похож на секрет, а значение задано: оно попадёт в кэш фактов (в отчётах и доказательствах — «***»). Оставьте значение пустым — хватит пути.</div>
+          </div>
+
+          <span class="pill text small" style="align-self:flex-start">＋ способ поиска</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Ошибка формата — а форма не открывается <span class="tag">не сделано</span></h3>
+    <p>Решили: старые <code>address</code>, <code>route</code>, <code>type</code> — ошибка с подсказкой, без автоперевода. Но если c4gen.json не загрузился, Desktop не может показать «Настройки»: правка — только руками в JSON, по одному месту за запуск. На рабочем конфиге таких мест может быть десяток.</p>
+    <p class="fix">Плашка со всеми местами сразу (а не первым) и «Заменить по подсказкам…» — диалог «было → станет» для каждого места, применяется только после подтверждения. Это не тихий перевод: архитектор видит и подтверждает каждую замену. Без подтверждения — открыть JSON на нужной строке.</p></div>
+  <div class="note idea"><h3><span class="num">2</span>Путь не надо помнить <span class="tag ok">v56</span></h3>
+    <p>Путь <code>Configuration:Routes:*:Host</code> легко написать с опечаткой — и способ молча ничего не найдёт. Подсказки — пути из конфигов последней генерации, индексы массивов свёрнуты в <code>*</code>. Значений в подсказках нет: в кэш нужно писать только ключи, без значений — секреты не утекают.</p>
+<p class="fix">Сделано (v56): факт <code>config.key</code>, до 400 путей на проект, файл <code>.c4gen/config-keys.json</code>; список под строкой виден, пока курсор в ней.</p></div>
+  <div class="note"><h3><span class="num">3</span>«В глубине» — когда включать, непонятно <span class="tag">не сделано · ждёт 0.7.8</span></h3>
+    <p>Без глубины пакет и код ищутся только в проекте сервиса. В трёхслойке это почти всегда «ничего», и пользователь решит, что способ сломан. Флажок сам по себе ничего не объясняет.</p>
+    <p class="fix">Под способом — итог последней генерации и подсказка: «найдётся с „в глубине“: в Acme.Auth.Infrastructure» с кнопкой «Включить». Для этого движку надо считать совпадения и глубже, чем включено (дёшево: факты уже собраны по всем проектам).</p></div>
+  <div class="note"><h3><span class="num">4</span>Маска значения может вытащить секрет <span class="tag ok">v56</span></h3>
+    <p>Значение, совпавшее с маской, попадает в кэш фактов, отчёт и доказательства связей. <code>ConnectionStrings:*</code> со значением <code>*</code> — это пароли в <code>.c4gen/cache.json</code>.</p>
+    <p class="fix">Предупреждать, если путь похож на секрет (<code>ConnectionStrings</code>, <code>*Password*</code>, <code>*Secret*</code>, <code>*Key</code>) и значение задано. В обезличенном diagnose такие значения маскировать всегда.</p>
+<p class="fix">Сделано (v56): предупреждение только в карточке; значение секретного пути в доказательствах связей и в ответе проверки — «***». В <code>cache.json</code> оно остаётся.</p></div>
+  <div class="note idea"><h3><span class="num">5</span>Проверить способ без генерации <span class="tag ok">v56 · в карточке</span></h3>
+    <p>Новый способ (особенно код и секция) ищется при разборе: до следующей генерации результата нет, а с изменённым способом кэш разбирается заново (минуты на рабочем репозитории).</p>
+    <p class="fix">«Проверить способы» — быстрый проход только по конфигам и тексту файлов (без Roslyn и MSBuild) для этой записи: «совпало у N сервисов, где». То же — в Problems после «Описать в реестре».</p>
+<p class="fix">Сделано (v56): кнопка в карточке, ответ «✓ / ✕ / ?» под способом, поиск по всей папке профиля. Не сделано: проход из Problems. Способ «проект» проверяется только по имени проекта и папке фронта, id и fqn — «?».</p></div>
+  <div class="note"><h3>Ещё <span class="tag ok">v56</span></h3>
+    <p>Способы записи — «любой из»: это стоит сказать в заголовке, иначе непонятно, нужно ли совпадение всех. У способа «код» пробел во фрагменте означает «любые пробелы», а <code>*</code> не переходит строку — это не очевидно, нужна подсказка у поля. Смена способа перестраивает строку (путь есть только у секции, глубина — у пакета и кода), а значение остаётся: при переключении «код → секция» фрагмент кода превращается в маску значения — лучше очищать.</p>
+<p class="fix">Сделано (v56): заголовок «любой из способов», подсказка у «кода», значение очищается при смене способа.</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

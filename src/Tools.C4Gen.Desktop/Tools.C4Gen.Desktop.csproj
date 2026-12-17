@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>c4gen-desktop</AssemblyName>
+    <RootNamespace>Tools.C4Gen.Desktop</RootNamespace>
+    <Product>c4gen Desktop</Product>
+    <!-- вариант иконки: a — уровни C4, b — схема, c — монограмма C4, d — код → схема (см. макет «Иконка и шапка») -->
+    <C4GenIconVariant Condition="'$(C4GenIconVariant)' == ''">a</C4GenIconVariant>
+    <ApplicationIcon>Assets\icons\c4gen-$(C4GenIconVariant).ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      Core — только ради классов конфига (формы строятся по их атрибутам) и масок.
+      MSBuild/Roslyn в процесс Desktop не грузятся: анализ делает отдельный процесс «c4gen worker».
+    -->
+    <ProjectReference Include="..\Tools.C4Gen.Core\Tools.C4Gen.Core.csproj" />
+    <!-- Только порядок сборки: CLI копируется целиком в папка_приложения\worker (свои deps.json и runtimeconfig). -->
+    <ProjectReference Include="..\Tools.C4Gen.Cli\Tools.C4Gen.Cli.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <PackageReference Include="MaterialDesignThemes" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <!-- встроенный предпросмотр LikeC4 (вкладка «Схема»); нужен WebView2 Runtime — в Windows 10/11 он есть -->
+    <PackageReference Include="Microsoft.Web.WebView2" />
+    <!-- вкладка «Правила»: редактор Lua -->
+    <PackageReference Include="AvalonEdit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- иконка окна и шапки: выбранный вариант под постоянными именами -->
+    <Resource Include="Assets\icons\c4gen-$(C4GenIconVariant).ico" Link="Assets\app.ico" />
+    <Resource Include="Assets\icons\c4gen-$(C4GenIconVariant)-64.png" Link="Assets\app.png" />
+    <None Include="Assets\icons\*.svg" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Справка (Markdown) -->
+    <Content Include="Help\**\*.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="CopyWorker" AfterTargets="Build">
+    <PropertyGroup>
+      <WorkerSource>$(MSBuildThisFileDirectory)..\Tools.C4Gen.Cli\bin\$(Configuration)\net10.0\</WorkerSource>
+    </PropertyGroup>
+    <ItemGroup>
+      <WorkerFiles Include="$(WorkerSource)**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(WorkerFiles)" DestinationFiles="@(WorkerFiles->'$(OutDir)worker\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Warning Condition="'@(WorkerFiles)' == ''" Text="c4gen worker не найден в $(WorkerSource): соберите Tools.C4Gen.Cli или укажите путь к c4gen в настройках Desktop." />
+  </Target>
+
+</Project>

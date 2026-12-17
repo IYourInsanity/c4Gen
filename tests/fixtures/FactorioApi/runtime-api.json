@@ -1,0 +1,38 @@
+{
+  "application": "factorio",
+  "application_version": "2.0.72",
+  "api_version": 6,
+  "stage": "runtime",
+  "classes": [
+    { "name": "LuaGameScript", "order": 0, "description": "", "abstract": false,
+      "methods": [ { "name": "print", "order": 0, "description": "" }, { "name": "create_random_generator", "order": 1, "description": "" } ],
+      "attributes": [ { "name": "players", "order": 0, "description": "" }, { "name": "tick", "order": 1, "description": "" } ], "operators": [] },
+    { "name": "LuaBootstrap", "order": 1, "description": "", "abstract": false,
+      "methods": [ { "name": "on_event", "order": 0, "description": "" }, { "name": "on_init", "order": 1, "description": "" },
+                   { "name": "on_load", "order": 2, "description": "" }, { "name": "on_nth_tick", "order": 3, "description": "" },
+                   { "name": "on_configuration_changed", "order": 4, "description": "" }, { "name": "generate_event_name", "order": 5, "description": "" } ],
+      "attributes": [ { "name": "active_mods", "order": 0, "description": "" } ], "operators": [] },
+    { "name": "LuaHelpers", "order": 2, "description": "", "abstract": false,
+      "methods": [ { "name": "table_to_json", "order": 0, "description": "" } ], "attributes": [], "operators": [] }
+  ],
+  "events": [
+    { "name": "on_built_entity", "order": 0, "description": "",
+      "data": [ { "name": "entity", "order": 0, "description": "" }, { "name": "player_index", "order": 1, "description": "" },
+                { "name": "name", "order": 2, "description": "" }, { "name": "tick", "order": 3, "description": "" } ] },
+    { "name": "on_tick", "order": 1, "description": "",
+      "data": [ { "name": "name", "order": 0, "description": "" }, { "name": "tick", "order": 1, "description": "" } ] }
+  ],
+  "concepts": [],
+  "defines": [
+    { "name": "events", "order": 0, "description": "",
+      "values": [ { "name": "on_built_entity", "order": 0, "description": "" }, { "name": "on_tick", "order": 1, "description": "" } ] },
+    { "name": "inventory", "order": 1, "description": "",
+      "values": [ { "name": "chest", "order": 0, "description": "" } ] }
+  ],
+  "global_objects": [
+    { "name": "game", "order": 0, "description": "", "type": "LuaGameScript", "optional": false },
+    { "name": "script", "order": 1, "description": "", "type": "LuaBootstrap", "optional": false },
+    { "name": "helpers", "order": 2, "description": "", "type": "LuaHelpers", "optional": false }
+  ],
+  "global_functions": []
+}

@@ -1,0 +1,10 @@
+{
+  "mods": [
+    { "name": "base", "enabled": true },
+    { "name": "logistics-core", "enabled": true },
+    { "name": "logistics-addon", "enabled": true },
+    { "name": "ui-tweaks", "enabled": true },
+    { "name": "legacy-belts", "enabled": true },
+    { "name": "old-mod", "enabled": false }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "@shop/bff",
+  "private": true,
+  "scripts": { "start": "node dist/index.js" },
+  "dependencies": { "@shop/db": "workspace:*", "axios": "^1.7.0", "express": "^4.19.0", "ioredis": "^5.4.0" },
+  "devDependencies": { "typescript": "^5.6.0" }
+}

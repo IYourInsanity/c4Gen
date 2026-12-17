@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Tools.C4Gen</RootNamespace>
+    <AssemblyName>Tools.C4Gen.Core</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      MSBuild берётся из установленного .NET SDK через Microsoft.Build.Locator (регистрирует хост: CLI, тесты, worker).
+      ExcludeAssets=runtime — не копировать сборки MSBuild; PrivateAssets=all — не протаскивать их потребителям
+      (иначе Locator откажется работать).
+    -->
+    <PackageReference Include="Microsoft.Build" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="runtime" PrivateAssets="all" />
+    <!-- Только синтаксический разбор C#, без компиляции -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <!-- Правила проекта на Lua: песочница, лимит времени через сопрограммы -->
+    <PackageReference Include="MoonSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- API правил на Lua (выборки, link, show): выполняется перед каждым файлом правил -->
+    <EmbeddedResource Include="Rules\prelude.lua" LogicalName="Tools.C4Gen.Rules.prelude.lua" />
+    <!-- Примеры правил из справки — они же заготовки c4gen rules new -from (тест прогоняет их на фикстуре Acme) -->
+    <EmbeddedResource Include="..\..\docs\rules\examples\*.lua" LogicalName="Tools.C4Gen.Rules.examples.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Протокол анализаторов: оркестратор читает фрагменты и манифесты -->
+    <ProjectReference Include="..\Tools.C4Gen.Protocol\Tools.C4Gen.Protocol.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tools.C4Gen.Tests" />
+    <InternalsVisibleTo Include="c4gen" />
+    <InternalsVisibleTo Include="c4gen-desktop" />
+  </ItemGroup>
+
+</Project>

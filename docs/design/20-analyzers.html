@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Анализаторы</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .al { background: var(--card); border-radius:12px; padding:6px; }
+  .ar { display:grid; grid-template-columns:18px 1fr auto; gap:6px 10px; padding:10px 12px; border-radius:12px; }
+  .ar.on { background: var(--selected); }
+  .ar .nm { font-size:14px; font-weight:600; } .ar .id { font-family: "Cascadia Mono", Consolas, monospace; color: var(--primary); font-size:12px; margin-left:8px; }
+  .det { width:420px; flex:none; background: var(--card); border-radius:12px; padding:14px 16px; position:relative; overflow:hidden; }
+  .vscroll { position:absolute; right:3px; top:8px; width:5px; height:26%; border-radius:3px; background: var(--outline-hi); }
+  .ta { background:#24222A; border:1px solid var(--outline); border-radius:4px; padding:6px 10px; font-family: "Cascadia Mono", Consolas, monospace; font-size:12px; color: var(--text); white-space:pre; min-height:64px; }
+  .strip { width:420px; background: var(--card); border-radius:12px; padding:14px 16px; }
+</style></head>
+<body data-tab="analyzers" data-title="20 · Анализаторы" data-ver="как сейчас (v45)">
+<template id="main">
+  <div class="content" style="padding:16px 24px">
+    <div class="row"><h2 style="font-size:22px;font-weight:500;margin:0 14px 0 0">Анализаторы</h2>
+      <span class="pill outlined small">⟳ Обновить</span><span class="pill text small">Папка анализаторов</span></div>
+    <div class="hint">Каждая экосистема — свой анализатор: .NET встроен, остальные подключаются разделом analyzers в c4gen.json (готовым из поставки или своим, по протоколу из docs/protocol).</div>
+    <div class="row" style="align-items:stretch;gap:10px;flex:1;min-height:0">
+      <div class="al grow col" style="gap:2px" data-mark="1">
+        <div class="ar on"><span class="dot" style="background:#66BB6A;margin-top:6px"></span><div><span class="nm">.NET (MSBuild + Roslyn)</span><span class="id">dotnet</span> <span class="muted">1.0</span>
+          <div class="hint">работает · 11 ед. · 9 эл. · 14 св. · 6 контр. · 3 нах.</div></div><span class="hint">16.12.2026 14:32</span></div>
+        <div class="ar"><span class="dot" style="background:#66BB6A;margin-top:6px"></span><div><span class="nm">Node.js: фронты и сервисы</span><span class="id">node</span> <span class="muted">0.4</span>
+          <div class="hint">работает · 1 ед. · 1 эл. · 2 св. · 0 контр. · 0 нах.</div></div><span class="hint">16.12.2026 14:32</span></div>
+        <div class="ar"><span class="dot" style="background:var(--sev-info);margin-top:6px"></span><div><span class="nm">Factorio: сборки модов</span><span class="id">factorio</span> <span class="muted">0.3</span>
+          <div class="hint">в профиле нечего разбирать · —</div></div><span class="hint"></span></div>
+        <div class="ar"><span class="dot" style="background:var(--sev-error);margin-top:6px"></span><div><span class="nm">Go-сервисы</span><span class="id">go</span> <span class="muted">0.1</span>
+          <div class="hint">не доверен · —</div></div><span class="hint"></span></div>
+        <span class="grow"></span>
+      </div>
+      <div class="det col" style="gap:3px" data-mark="2">
+        <div class="vscroll"></div>
+        <div style="font-size:16px;font-weight:600">.NET (MSBuild + Roslyn)</div><div class="hint">работает</div>
+        <div style="font-weight:600;margin-top:8px">Источник</div><div class="mono soft">встроенный · Tools.C4Gen.Analyzer.Dotnet</div>
+        <div style="font-weight:600;margin-top:8px">Последний запуск</div><div class="soft">16.12.2026 14:32</div><div class="hint">11 ед. · 9 эл. · 14 св. · 6 контр. · 3 нах.</div>
+        <div style="font-weight:600;margin-top:10px">Настройки</div><div class="hint">analyzers.&lt;id&gt;.settings в c4gen.json этого профиля</div>
+        <div style="margin-top:6px">Конфиги сервисов</div>
+        <div class="ta">appsettings.json
+appsettings.*.json
+ocelot*.json
+yarp*.json
+reverseproxy*.json</div>
+        <div class="hint" style="font-size:11px">Маски относительно папки проекта: адреса, секции, HTTP-шаблоны, маршруты шлюзов (YARP, Ocelot).</div>
+        <div style="margin-top:6px">Основное окружение</div><div class="field mono"></div>
+        <div class="hint" style="font-size:11px">Часть имени файла после «appsettings.» (Staging, Production): его адреса приоритетнее.</div>
+        <div style="margin-top:6px">OpenAPI-спеки</div>
+        <div class="ta">openapi/*.json
+openapi.json
+swagger.json</div>
+        <div style="margin-top:6px">Выключенные виды</div>
+        <div class="ta"> </div>
+      </div>
+      <div class="col" style="width:0;position:relative"><div style="position:absolute;right:16px;bottom:8px;width:170px;padding:5px 8px;border:1px dashed var(--mark);border-radius:6px;background:rgba(28,27,31,.92);color:var(--error);font-size:11px" data-mark="3">ниже ещё ~1 700 px: 13 полей, «Сохранить настройки», действия, диагностика ↓</div></div>
+    </div>
+  </div>
+</template>
+
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Список занимает место, нужное настройкам</h3>
+    <p>Анализаторов 2–4, а их список растянут на всю ширину минус 420. Карточка выбранного, где вся работа, зажата в 420 px справа. Пропорции перевёрнуты.</p></div>
+  <div class="note"><h3><span class="num">2</span>Полотно в 420 px</h3>
+    <p>У .NET 17 настроек по схеме манифеста, из них 8 списков (многострочные поля от 64 px) и объект <code>events</code> как сырой JSON. Карточка — около 2 400 px высоты, видно ~700. Порядок — как в схеме: файлы, потом HTTP, потом события, потом настройки проверки кода (Sonar). Группировки нет, что по умолчанию — не видно, сбросить к умолчанию нельзя.</p></div>
+  <div class="note"><h3><span class="num">3</span>«Сохранить настройки» — в самом низу</h3>
+    <p>Поправил первую маску — листай 3 экрана до кнопки. Сохранение пишет прямо в <code>c4gen.json</code> мимо редактора «Настроек». Если в «Настройках» есть несохранённые правки, будет вопрос «отбросить?». Ответ «нет» оставляет в редакторе старую копию, и следующий Ctrl+S там затрёт то, что записали «Анализаторы».</p></div>
+  <div class="note"><h3>Ещё</h3>
+    <p>«Включить / выключить в профиле» — текстовая кнопка внизу карточки, хотя это главное действие. Настройки проверки кода (<code>codeAnalyzers</code>, <code>codeAnalysisRules</code>, <code>codeAnalysisExclude</code>, <code>codeAnalysisConfig</code>, <code>codeAnalysisTimeout</code>) живут здесь, а запускаются в «Качестве». Раздел «Анализаторы» есть и в «Настройках» — те же ключи в другом виде.</p></div>
+  <div class="note"><h3>Карточка целиком (для масштаба)</h3>
+    <div class="strip col" style="gap:3px;font-size:12px;width:100%">
+      <div class="soft">… Конфиги сервисов · Основное окружение · OpenAPI-спеки · Выключенные виды ·</div>
+      <div class="soft">Шаблоны HTTP-вызовов в конфигах (JSON-список) · Маска проекта-шлюза · Детализация связей между сервисами · Каталог API ·</div>
+      <div class="soft">Папки вертикальных слайсов (список) · Методы регистрации HTTP-клиентов (список) · Конфиги генераторов клиентов (список) ·</div>
+      <div class="soft">Интеграционные события (JSON: baseTypes, handlerMethods, publishMethods, publishers) ·</div>
+      <div class="soft">Анализаторы кода · Какие правила брать · Какие правила пропускать · .globalconfig · Таймаут сборки</div>
+      <div><span class="pill outlined small">Сохранить настройки</span> <span class="pill text small">Включить / выключить в профиле</span> <span class="pill text small">Открыть фрагмент</span> <span class="pill text small">Открыть манифест</span></div>
+      <div class="soft">Проверка фрагмента и диагностика · …</div>
+    </div></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

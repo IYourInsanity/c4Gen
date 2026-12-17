@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Tools.C4Gen.Protocol/Tools.C4Gen.Protocol.csproj" />
+    <Project Path="src/Tools.C4Gen.Core/Tools.C4Gen.Core.csproj" />
+    <Project Path="src/Tools.C4Gen.Analyzer.Dotnet/Tools.C4Gen.Analyzer.Dotnet.csproj" />
+    <Project Path="src/Tools.C4Gen.Analyzer.Factorio/Tools.C4Gen.Analyzer.Factorio.csproj" />
+    <Project Path="src/Tools.C4Gen.Analyzer.Node/Tools.C4Gen.Analyzer.Node.csproj" />
+    <Project Path="src/Tools.C4Gen.Cli/Tools.C4Gen.Cli.csproj" />
+    <Project Path="src/Tools.C4Gen.Desktop/Tools.C4Gen.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/adr/ADR-c4gen-orchestrator.md" />
+    <File Path="docs/protocol/README.md" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tools.C4Gen.Tests/Tools.C4Gen.Tests.csproj" />
+  </Folder>
+</Solution>

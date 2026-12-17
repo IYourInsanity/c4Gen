@@ -1,0 +1,42 @@
+{
+  "id": "dotnet",
+  "name": ".NET (MSBuild + Roslyn)",
+  "version": "3.0.0",
+  "protocol": "1",
+  "command": ["c4gen-dotnet.exe", "--stdio"],
+  "detect": { "files": ["*.slnx", "*.sln", "**/*.csproj"] },
+  "config": { "schema": "dotnet.config.schema.json", "category": ".NET" },
+  "elementKinds": [
+    { "id": "webapi", "c4": "container", "title": "Web API", "shape": "rectangle" },
+    { "id": "worker", "c4": "container", "title": "Фоновый сервис", "shape": "rectangle" },
+    { "id": "gateway", "c4": "container", "title": "Шлюз", "shape": "rectangle", "color": "secondary" },
+    { "id": "module", "c4": "component", "title": "Модуль" },
+    { "id": "library", "c4": "component", "title": "Библиотека" }
+  ],
+  "relationKinds": [
+    { "id": "http", "semantics": "sync", "line": "solid" },
+    { "id": "grpc", "semantics": "sync", "line": "solid" },
+    { "id": "proxy", "semantics": "proxy", "line": "dashed" },
+    { "id": "async", "semantics": "async", "line": "dotted" },
+    { "id": "uses", "semantics": "uses", "line": "solid" },
+    { "id": "db", "semantics": "data", "line": "solid" },
+    { "id": "hosts", "semantics": "hosts", "line": "dashed" },
+    { "id": "reference", "semantics": "dependency", "line": "dotted" }
+  ],
+  "contractKinds": [
+    { "id": "http.route", "match": "path-template", "direction": "requirer-to-provider" },
+    { "id": "grpc.method", "match": "exact", "direction": "requirer-to-provider" },
+    { "id": "message.topic", "match": "exact", "direction": "provider-to-requirer", "ambiguity": "all" },
+    { "id": "db.context", "match": "exact", "direction": "requirer-to-provider" },
+    { "id": "unit.path", "match": "case-insensitive", "direction": "requirer-to-provider" }
+  ],
+  "rules": [
+    { "id": "ARCH004", "category": "Архитектура", "title": "Зависимость от внутренностей другого сервиса", "defaultSeverity": "Warning" },
+    { "id": "ARCH005", "category": "Архитектура", "title": "Ссылка на запускаемый проект", "defaultSeverity": "Warning" },
+    { "id": "ARCH006", "category": "Архитектура", "title": "Нарушение слоёв", "defaultSeverity": "Warning" },
+    { "id": "ARCH007", "category": "Архитектура", "title": "Инфраструктура в доменном слое", "defaultSeverity": "Warning" },
+    { "id": "MSG001", "category": "События", "title": "Публикация событий без Outbox", "defaultSeverity": "Warning" },
+    { "id": "DEP001", "category": "Пакеты", "title": "Уязвимый NuGet-пакет", "defaultSeverity": "Warning" }
+  ],
+  "help": ["help/dotnet.md"]
+}

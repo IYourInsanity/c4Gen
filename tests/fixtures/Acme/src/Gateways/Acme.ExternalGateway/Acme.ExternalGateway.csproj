@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Ocelot" />
+    <!-- шлюз подключает доменный слой Payments (как в реальных проектах): его события — не события шлюза -->
+    <ProjectReference Include="..\..\Services\Payments\Acme.Payments.Application\Acme.Payments.Application.csproj" />
+  </ItemGroup>
+</Project>

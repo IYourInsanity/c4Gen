@@ -1,0 +1,145 @@
+{
+  "id": "factorio",
+  "name": "Factorio: сборки модов",
+  "version": "0.1.0",
+  "protocol": "1",
+  "command": [
+    "c4gen-factorio.exe",
+    "--stdio"
+  ],
+  "detect": {
+    "files": [
+      "mod-list.json",
+      "info.json"
+    ]
+  },
+  "config": {
+    "schema": "factorio.config.schema.json",
+    "category": "Factorio"
+  },
+  "elementKinds": [
+    {
+      "id": "modpack",
+      "c4": "system",
+      "title": "Сборка модов"
+    },
+    {
+      "id": "game",
+      "c4": "external",
+      "title": "Игра (base, DLC)"
+    },
+    {
+      "id": "mod",
+      "c4": "container",
+      "title": "Мод",
+      "shape": "component",
+      "color": "amber"
+    },
+    {
+      "id": "stage",
+      "c4": "component",
+      "title": "Этап загрузки (settings, data, control)"
+    },
+    {
+      "id": "lua-module",
+      "c4": "component",
+      "title": "Lua-модуль"
+    }
+  ],
+  "relationKinds": [
+    {
+      "id": "depends",
+      "title": "зависит",
+      "semantics": "dependency",
+      "line": "solid"
+    },
+    {
+      "id": "optional",
+      "title": "необязательно зависит",
+      "semantics": "dependency",
+      "line": "dashed"
+    },
+    {
+      "id": "incompatible",
+      "title": "несовместим",
+      "semantics": "conflict",
+      "line": "dotted",
+      "color": "red"
+    },
+    {
+      "id": "remote",
+      "title": "remote.call",
+      "semantics": "sync",
+      "line": "solid"
+    },
+    {
+      "id": "patches",
+      "title": "правит прототипы",
+      "semantics": "data",
+      "line": "dashed",
+      "color": "amber"
+    },
+    {
+      "id": "event",
+      "title": "подписка на событие",
+      "semantics": "async",
+      "line": "dotted"
+    },
+    {
+      "id": "require",
+      "title": "require",
+      "semantics": "dependency",
+      "line": "dotted"
+    }
+  ],
+  "contractKinds": [
+    {
+      "id": "factorio.remote",
+      "match": "exact",
+      "direction": "requirer-to-provider"
+    },
+    {
+      "id": "factorio.prototype",
+      "match": "exact",
+      "direction": "requirer-to-provider",
+      "ambiguity": "all"
+    },
+    {
+      "id": "factorio.event",
+      "match": "exact",
+      "direction": "provider-to-requirer",
+      "ambiguity": "all"
+    }
+  ],
+  "rules": [
+    {
+      "id": "FAC001",
+      "category": "Моды",
+      "title": "Правка прототипа мода, которого нет в зависимостях",
+      "defaultSeverity": "Warning",
+      "description": "Порядок загрузки не гарантирован: правка то применится, то нет.",
+      "fix": "Добавьте мод-владельца в dependencies (обязательную или «?»)."
+    },
+    {
+      "id": "FAC002",
+      "category": "Моды",
+      "title": "remote.call к моду без объявленной зависимости",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "FAC003",
+      "category": "Моды",
+      "title": "Необязательная зависимость без проверки script.active_mods",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "FAC004",
+      "category": "Моды",
+      "title": "Несовместимые моды включены вместе",
+      "defaultSeverity": "Error"
+    }
+  ],
+  "help": [
+    "help/factorio.md"
+  ]
+}

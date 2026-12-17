@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Предложение: навигация по группам</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .drawer { position:absolute; right:0; top:0; bottom:0; width:440px; background:#2B2930; border-left:1px solid var(--outline); box-shadow:-12px 0 30px rgba(0,0,0,.45);
+            padding:14px 18px; display:flex; flex-direction:column; gap:4px; z-index:3; }
+  .st { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .st.ok { background: var(--ok); } .st.miss { background: var(--sev-error); } .st.off { background: var(--outline-hi); } .st.new { border:2px solid var(--primary); }
+  .findrow { display:grid; grid-template-columns:96px 1fr 22px; gap:6px; align-items:center; }
+  .findrow .two { display:grid; grid-template-columns: 1fr 1fr; gap:6px; }
+  .bar { display:flex; align-items:center; gap:10px; background:#2A2340; border-top:1px solid var(--outline); padding:8px 20px; }
+</style></head>
+<body data-tab="settings" data-rail="grouped" data-title="16 · Предложение: группы навигации и реестр без прокрутки" data-ver="предложение · сводит заметки 01, 02, 04, 10">
+<template id="main">
+  <div class="content" style="padding:16px 24px">
+    <div class="row">
+      <h2 style="font-size:22px;font-weight:500;margin:0">Настройки</h2><span class="hint">c4gen.json · Acme</span>
+      <span class="grow"></span><span class="sw"></span><span class="soft">JSON</span>
+    </div>
+    <div class="row" style="align-items:stretch;gap:14px;flex:1;min-height:0">
+      <div class="sections" style="width:190px;flex:none">
+        <div class="s"><span class="ic">⚙</span>Общее</div><div class="s"><span class="ic">⌕</span>Источники</div>
+        <div class="s"><span class="ic">⌘</span>Системы</div>
+        <div class="s on"><span class="ic">◇</span>Элементы<span class="cnt" style="color:var(--primary)">●</span></div>
+        <div class="s"><span class="ic">☺</span>Акторы</div><div class="s"><span class="ic">▦</span>Схемы</div>
+        <div class="s"><span class="ic">{}</span>Шаблоны</div><div class="s"><span class="ic">Aa</span>Именование</div>
+        <div class="s"><span class="ic">≡</span>Дополнительно</div>
+        <div class="hint" style="padding:8px 10px" data-mark="1" data-mark-type="idea">Качество, Анализаторы, Правила — только в левой панели</div>
+      </div>
+      <div class="col grow" style="min-width:0;gap:8px;position:relative">
+        <div class="row"><b style="font-size:15px">Элементы</b>
+          <span class="hint">статусы по генерации 14:32 · <span style="color:var(--sev-warning)">после неё изменены 2 записи</span></span></div>
+        <div class="row">
+          <div class="field" style="width:120px">все типы<span class="dd">▾</span></div>
+          <div class="field" style="width:300px"><span class="ph">Поиск…</span></div>
+          <span class="pill outlined small">＋ Добавить</span>
+          <span class="grow"></span>
+          <span class="hint"><span class="st ok"></span> 7 &nbsp;<span class="st miss"></span> 2 &nbsp;<span class="st off"></span> 1 &nbsp;<span class="st new"></span> 1</span>
+        </div>
+        <table class="grid" data-mark="2" data-mark-type="idea">
+          <colgroup><col style="width:36px"><col style="width:30px"><col style="width:84px"><col style="width:150px"><col style="width:210px"><col></colgroup>
+          <tr><th></th><th></th><th>Тип</th><th>id</th><th>Название</th><th>Найти по</th></tr>
+          <tr class="sel"><td><span class="cb on"></span></td><td><span class="st ok"></span></td><td>service</td><td class="mono">payments <span style="color:var(--primary)">●</span></td><td>Платежи</td><td class="mono">проект Acme.Payments.Api · адрес payments-api</td></tr>
+          <tr><td><span class="cb on"></span></td><td><span class="st ok"></span></td><td>service</td><td class="mono">history</td><td>История изменений</td><td class="mono">проект Acme.History.Api</td></tr>
+          <tr><td><span class="cb on"></span></td><td><span class="st ok"></span></td><td>gateway</td><td class="mono">internal_gw</td><td>Внутренний шлюз</td><td class="mono">проект Acme.InternalGateway</td></tr>
+          <tr><td><span class="cb on"></span></td><td><span class="st ok"></span></td><td>frontend</td><td class="mono">acme_portal</td><td></td><td class="mono">проект acme-portal</td></tr>
+          <tr><td><span class="cb on"></span></td><td><span class="st ok"></span></td><td>library</td><td class="mono">contracts</td><td>Общие контракты</td><td class="mono">проект Acme.Shared.Contracts</td></tr>
+          <tr><td><span class="cb on"></span></td><td><span class="st ok"></span></td><td>resource</td><td class="mono">payments_db</td><td>БД платежей</td><td class="mono">секция ConnectionStrings:Payments</td></tr>
+          <tr><td><span class="cb on"></span></td><td><span class="st miss"></span></td><td>resource</td><td class="mono">redis</td><td>Redis</td><td class="mono">секция Redis:* = cache-*:6379</td></tr>
+          <tr><td><span class="cb on"></span></td><td><span class="st miss"></span></td><td>external</td><td class="mono">scoring</td><td>Скоринг партнёра</td><td class="mono">секция ExternalHttp:Routes:*:Address = *scoring…*</td></tr>
+          <tr class="off"><td><span class="cb"></span></td><td><span class="st off"></span></td><td>gateway</td><td class="mono">legacy_gw</td><td>Старый шлюз</td><td class="mono">проект Acme.LegacyGateway</td></tr>
+          <tr><td><span class="cb on"></span></td><td><span class="st new"></span></td><td>resource</td><td class="mono">kafka <span style="color:var(--primary)">●</span></td><td>Kafka</td><td class="muted">— встроенные признаки kafka</td></tr>
+        </table>
+        <div class="drawer" data-mark="3" data-mark-type="idea">
+          <div class="row"><b style="font-size:16px">payments</b><span class="tag">service</span><span class="grow"></span><span class="pill text small">Показать на схеме</span><span class="ib" style="color:var(--text-soft)">✕</span></div>
+          <div class="row" style="gap:10px"><div class="col grow" style="gap:2px"><div class="fname">id</div><div class="field mono">payments</div></div>
+            <div class="col" style="width:150px;gap:2px"><div class="fname">Тип</div><div class="field">service<span class="dd">▾</span></div></div></div>
+          <div class="fname">Название</div><div class="field">Платежи</div>
+          <div class="row" style="gap:10px"><div class="col grow" style="gap:2px"><div class="fname">Система</div><div class="field">internal<span class="dd">▾</span></div></div>
+            <div class="col grow" style="gap:2px"><div class="fname">Роль</div><div class="field"><span class="ph">сервис</span><span class="dd">▾</span></div></div></div>
+          <div class="fname">Найти по</div>
+          <div class="findrow"><div class="field">проект<span class="dd">▾</span></div><div class="field mono">Acme.Payments.Api</div><span class="st ok" title="сработал"></span></div>
+          <div class="findrow"><div class="field">секция<span class="dd">▾</span></div><div class="two"><div class="field mono">**</div><div class="field mono">*payments-api*</div></div><span class="st off" title="не встретился"></span></div>
+          <span class="pill text small" style="align-self:flex-start">＋ способ поиска</span>
+          <div class="fname">Описание</div><div class="field" style="min-height:44px"><span class="ph">—</span></div>
+          <div class="card flat" style="margin-top:8px;padding:8px 12px">
+            <div class="fname" style="margin:0">На запись ссылаются</div>
+            <div class="soft">актор staff · manual/flows.c4:8</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bar" data-mark="4" data-mark-type="idea">
+    <span style="color:var(--primary)">●</span><span>3 изменения не сохранены · c4gen.json</span>
+    <span class="tag err">1 ошибка</span><span class="tag warn">2 предупреждения</span><span class="pill text small">Показать</span>
+    <span class="grow"></span><span class="pill text">Что изменится</span><span class="pill outlined">Сохранить</span><span class="pill primary">Сохранить и сгенерировать</span>
+  </div>
+</template>
+<section class="notes">
+  <div class="note idea"><h3><span class="num">1</span>Левая панель: 3 группы вместо 13 пунктов</h3>
+    <p>«Настроить»: Профиль, Настройки, Справочники, Правила, Анализаторы. «Смотреть»: Схема, Модель (бывшие «Элементы», «Связи» и «Результат» — вкладками внутри), Изменения. «Чинить»: Проблемы, Качество, Журнал. «Качество», «Анализаторы» и «Правила» живут только в панели, а их ключи в конфиге правятся там же.</p></div>
+  <div class="note idea"><h3><span class="num">2</span>Таблица помещается</h3>
+    <p>6 колонок: флажок, статус-точка, тип, id, название, «Найти по» (тянется). «Система», «Вид / роль» — в карточке. Роль gateway показана как тип «gateway» (подтип service) — фильтр по шлюзам получается сам. Точка ● у id — запись изменена и не сохранена.</p></div>
+  <div class="note idea"><h3><span class="num">3</span>Карточка — выдвижная</h3>
+    <p>Открывается поверх таблицы по выбору строки, закрывается по Esc и ✕. Поля — в две колонки, где короткие. «Найти по» — строки «способ — значение — сработал ли». «На запись ссылаются» — для безопасной смены id.</p></div>
+  <div class="note idea"><h3><span class="num">4</span>Одна полоса состояния на всё окно</h3>
+    <p>Несохранённые изменения (из формы, «Проблем», мастера, справочников), результат проверки и действия — внизу окна на любой вкладке. «Сохранить и сгенерировать» закрывает цикл «решил → увидел» одним нажатием.</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

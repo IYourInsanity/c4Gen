@@ -1,0 +1,166 @@
+// c4gen v4 — пример конфигурации со всеми разделами (абстрактный ландшафт Acme).
+// Файл НЕОБЯЗАТЕЛЕН целиком и в любой части: без него генератор работает на соглашениях.
+// Всё ниже только уточняет и расширяет поиск. Значения по умолчанию указаны в комментариях.
+{
+  "$schema": "./c4gen.schema.json",          // генерируется из классов конфига: автоподстановка в VS Code/Rider
+
+  "name": "Acme",                             // название проекта; по умолчанию — Project
+  "output": "docs/c4",                        // для CLI и CI; по умолчанию — <корень>/docs/c4 (в Desktop — папка модели профиля)
+
+  // ─────────────────────────────────────────────────────────────── ИСТОЧНИКИ
+  // Реестр: что разбирать, каким анализатором и в какую систему. Пусто — анализаторы сами ищут свои файлы в папке.
+  // Виды источников (kind) и что предлагать — в манифесте анализатора: dotnet — solution | project,
+  // node — package, factorio — mods. path — относительно c4gen.json, маски разрешены.
+  // После генерации проверьте раздел «Что нашли источники» в c4gen-report.md. Все места совпадений — в разделе «Реестр».
+  "sources": [
+    { "analyzer": "dotnet", "kind": "solution", "path": "Acme.Backoffice.slnx", "system": "backoffice",
+      "exclude": ["*Seed*", "*Migrator*", "*.Migrations", "*Benchmark*"] },   // что не разбирать (маски имён проектов)
+    { "analyzer": "dotnet", "kind": "solution", "path": "../Portal/Acme.Portal.slnx", "system": "portal" },
+    { "analyzer": "node", "path": "../../Frontend/backoffice", "system": "backoffice" },
+    { "analyzer": "node", "path": "../../Frontend/portal*", "system": "portal" },
+    { "analyzer": "dotnet", "kind": "project", "path": "tools/Acme.Tool/Acme.Tool.csproj", "enabled": false }  // выключенный не разбирается
+  ],
+
+  // ─────────────────────────────────────────────────────────────── СИСТЕМЫ (КОНТУРЫ)
+  // Только id, заголовок, описание, теги. Что входит в систему — поле system у источника.
+  // Без раздела — одна система по названию проекта.
+  "systems": [
+    { "id": "backoffice", "title": "Acme · внутренний контур", "description": "Бэк-офис и интеграции" },
+    { "id": "portal", "title": "Acme · внешний контур" }
+  ],
+
+  // ─────────────────────────────────────────────────────────────── ЭЛЕМЕНТЫ (реестр)
+  // Один реестр: сервисы, фронты, библиотеки, ресурсы (база, кэш, брокер…) и внешние системы. Значение записи главнее
+  // найденного, пустое поле — из анализа. Встроенный каталог ресурсов (PostgreSQL, Redis, Kafka, RabbitMQ, Elasticsearch,
+  // Keycloak, MinIO/S3…) работает и без записей. Запись с id встроенного заменяет его поля, её find — его признаки.
+  //
+  //   type:    service | frontend | library | resource | external (пусто — из анализа)
+  //   find:    способы поиска:
+  //            { by: project, value }  — имя проекта, папка фронта, единица анализатора, id или fqn;
+  //            { by: package, value, deep } — пакет NuGet/npm; deep: true — и в подключённых проектах (библиотеках);
+  //            { by: code, value, deep }    — фрагмент кода с масками * и ? (AddKeycloakWebApi(, UseNpgsql(*Payments*));
+  //                                           deep: true — и в подключённых библиотеках (3 слоя, код не в Program.cs);
+  //            { by: section, path, value } — путь в конфиге (* — уровень или индекс массива, ** — любая глубина)
+  //                                           и, по желанию, маска значения. У сервиса section — адрес, под которым его вызывают.
+  //            (address, route, image, type убраны в v46: адрес → section, имя клиента и тип → code)
+  //   enabled: false — элемент не рисуется вместе со связями (сервис — как исключённый проект; Loki, Grafana, Seq…)
+  //   сервис:  role: module | gateway;  библиотека: owner — сервис-хозяин;  все: system, title, description, technology, tags
+  //   ресурс:  kind — вид из справочника (.c4gen/catalogs/resource-kinds.json): database | cache | queue | search | storage |
+  //            identity | external или свой; boundary: internal | external; scope: shared | perService (по умолчанию для database)
+  //   внешняя: calls — кого вызывает сама (callback): { to, title }
+  // Desktop: «＋ Добавить» при фильтре «все типы» открывает меню. Поля system и tags находятся в «Ещё».
+  "elements": [
+    { "type": "service", "id": "payments", "title": "Платежи",             // закреплённый id и заголовок
+      "find": [ { "by": "project", "value": "Acme.Payments.Api" },
+                { "by": "section", "path": "**", "value": "*payments-svc*" } ] },       // адрес в чужих конфигах и кластерах шлюза
+    { "type": "service", "role": "module", "find": [ { "by": "project", "value": "Acme.Reports" } ] },
+    { "type": "library", "owner": "payments", "find": [ { "by": "project", "value": "Acme.Common.Billing" } ] },
+    { "type": "frontend", "system": "portal", "find": [ { "by": "project", "value": "acme-portal" } ] },  // точечно, мимо системы источника
+    {
+      "type": "resource", "id": "postgres", "kind": "database", "title": "PostgreSQL",   // своя версия встроенного: наша обёртка над драйвером
+      "find": [
+        { "by": "package", "value": "Npgsql*" },
+        { "by": "package", "value": "Company.Database*", "deep": true },    // обёртка — в библиотеке инфраструктуры
+        { "by": "section", "path": "ConnectionStrings:*", "value": "*pg-*" }
+      ]
+    },
+    { "type": "resource", "id": "keycloak", "boundary": "internal" },     // только уточнение встроенного
+    {
+      "type": "external", "id": "acquiring", "title": "Платёжная система", "description": "Приём платежей",
+      "find": [
+        { "by": "code", "value": "IPaymentsApi" },                         // имя HTTP-клиента: фрагмент кода
+        { "by": "section", "path": "**", "value": "*.payments.example.com*" }
+      ],
+      "calls": [ { "to": "payments", "title": "callback" } ]
+    },
+    { "type": "resource", "id": "grafana", "kind": "monitoring", "title": "Grafana",   // свой вид из справочника
+      "find": [ { "by": "section", "path": "**", "value": "*grafana*:3000*" } ] },
+    { "type": "resource", "id": "sso", "kind": "identity", "title": "Keycloak (kuber)",
+      "find": [
+        { "by": "section", "path": "Configuration:Routes:*:Host", "value": "*keycloak.kuber*" },
+        { "by": "code", "value": "AddKeycloakWebApi(", "deep": true }
+      ] },
+    { "type": "external", "id": "loki", "enabled": false,                  // не рисовать
+      "find": [ { "by": "section", "path": "**", "value": "*loki*" }, { "by": "code", "value": "Loki*" } ] }
+  ],
+
+  // ─────────────────────────────────────────────────────────────── АКТОРЫ
+  // «Работает с» в карточке актора — список uses. Каждая строка задаёт одну связь.
+  "actors": [
+    { "id": "client", "title": "Клиент", "uses": [ { "to": "acme-portal", "title": "работает через" } ] }
+  ],
+
+  // ─────────────────────────────────────────────────────────────── ИМЕНОВАНИЕ (раздел «Общее»)
+  "naming": {
+    "stripPrefixes": ["Acme.Service.", "Acme."],  // по умолчанию — общий префикс основной группы проектов
+    "stripSuffixes": [".Api", ".WebApi", ".Host", ".Worker"]  // по умолчанию — этот список
+  },
+
+  // Разделов resources, httpConfigTemplates, exclude, advanced и словаря elements больше нет: ресурсы и правки элементов —
+  // реестр elements, шаблоны и соглашения — настройки .NET (analyzers.dotnet.settings, ниже), исключения — у источников и
+  // выключенными записями реестра. Старые поля не читаются: неизвестное поле — ошибка загрузки с путём к нему
+  // (все места сразу — c4gen check-config).
+
+  // ─────────────────────────────────────────────────────────────── КАЧЕСТВО
+  "quality": {
+    "rules": { "ARCH002": "off", "S2259": "error" },
+    "ignore": ["MSG002:*Audit*", "S*:*.Tests"],   // ID может быть маской: ничего Sonar в тестовых проектах
+    // находки чужих анализаторов из отчётов SARIF, которые пишет сборка (ErrorLog в Directory.Build.props)
+    "external": [
+      { "name": "sonar", "files": ["**/obj/roslyn.sarif"], "rules": ["S*"], "minSeverity": "warning" }
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────────────── ПРАВИЛА ПРОЕКТА
+  // Связи, которые c4gen сам не находит, — короткие файлы на Lua по фактам анализаторов (docs/rules/README.md).
+  // Проверка: c4gen rules test [--only grpc]. Ошибка в правиле не ломает генерацию — заметка во вкладке «Проблемы».
+  "rules": {
+    "enabled": true,
+    "files": [".c4gen/rules/*.lua"],   // от папки c4gen.json; *.d.lua (подсказки редактора) не выполняются
+    "disabled": [],                    // выключенные правила: имя файла, путь или маска
+    "timeoutSeconds": 10               // лимит на файл
+  },
+
+  // Анализаторы экосистем. Профиль — папка: найденное в ней участвует само (.NET — по *.slnx/*.sln,
+  // Node.js — по package.json, Factorio — по mod-list.json); раздел нужен, чтобы выключить найденное, подключить ненайденное или настроить.
+  // "detectAnalyzers": false — участвуют только записанные здесь.
+  "analyzers": {
+    "dotnet": {
+      "settings": {
+        // что сканировать в проектах (маски от папки проекта)
+        "configFiles": ["appsettings.json", "appsettings.*.json", "ocelot*.json", "yarp*.json"],
+        "environment": "Kube",                     // основное окружение: его адреса приоритетнее; пусто — все равноправны
+        "openApi": ["openapi/*.json"],             // спеки сервисов
+        "disabled": [],                            // не разбирать: frontend, openapi, events, grpc, gateways, code, config
+        // свои схемы внешних вызовов в конфигах сервисов: каждый ключ под «*» — одна зависимость
+        "httpConfigTemplates": [
+          { "section": "ExternalHttp:Routes:*", "address": "Address", "disabled": "IsDisabled",
+            "identityProvider": "Security:IdentityProviderAddress" }
+        ],
+        // технические соглашения (бывший advanced); обычно не трогаются
+        "events": { "baseTypes": ["IntegrationEvent"], "publishMethods": ["Publish", "Send", "Produce"] },
+        "httpClientMethods": ["AddRefitClient", "AddHttpClient"],
+        "featureFolders": ["Features", "Slices", "UseCases"],
+        "gatewayPattern": "*Gateway*",
+        "crossServiceDetail": "container",         // container | component — от кого рисовать связи между сервисами
+        "apiCatalog": true,
+        // проверка кода (c4gen sonar / «Проверить код»): пакеты анализаторов и правила; без раздела — Sonar, все правила
+        "codeAnalyzers": "SonarAnalyzer.CSharp", "codeAnalysisRules": "S*"
+      }
+    },
+    // фронты и Node-сервисы; пока включён, .NET фронты не ищет. Пути — источники node в реестре (дополняют paths)
+    "node": {
+      "settings": {
+        "endpointFiles": ["**/endpoints*.ts", "src/api/**/*.ts"],
+        "scanCode": true,                                    // fetch, axios, this.http.get… во всём коде
+        "services": true                                     // Express, NestJS… — контейнеры с маршрутами
+      }
+    },
+    "factorio": {
+      "fragment": "docs/factorio.fragment.json",           // готовый фрагмент (протокол v1) — анализатор не запускается
+      "manifest": "tools/factorio/c4gen-analyzer.json"      // виды связей, контракты, правила; без него — analyzers/factorio/ рядом с c4gen
+      // без fragment — процесс c4gen-factorio из поставки; ему уйдёт settings:
+      // "settings": { "mods": "%AppData%/Factorio/mods", "title": "Моя сборка", "includeDisabled": false }
+    }
+  }
+}

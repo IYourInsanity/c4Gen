@@ -1,0 +1,568 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://c4gen.dev/schema/fragment.v1.json",
+  "title": "c4gen fragment v1",
+  "description": "Результат одного анализатора: единицы, элементы, связи внутри экосистемы, контракты для связей через границу, ресурсы, находки.",
+  "type": "object",
+  "required": [
+    "protocol",
+    "analyzer",
+    "units"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "1"
+    },
+    "analyzer": {
+      "type": "object",
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "root": {
+      "type": "string",
+      "description": "Корень анализа; пути в фрагменте — относительно него, через /."
+    },
+    "fingerprint": {
+      "type": "string",
+      "description": "Отпечаток входа: совпал — оркестратор берёт фрагмент из кэша без запуска."
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/unit"
+      }
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/element"
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relation"
+      }
+    },
+    "provides": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/provide"
+      }
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/require"
+      }
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/resourceUse"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Данные для потребителей, которые знают анализатор: ключ «<id анализатора>.<что>». Оркестратор не обязан их понимать.",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(:[^\\s]+)?$",
+      "description": "Идентификатор. Для единиц и элементов — с префиксом анализатора: dotnet:Acme.Payments.Api."
+    },
+    "ref": {
+      "type": "string",
+      "description": "Ссылка на элемент или единицу этого фрагмента (их id) либо на ресурс каталога: resource:postgresql."
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "file"
+      ],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "what": {
+          "type": "string",
+          "description": "Что найдено: «PublishAsync(PaymentCreated)», «remote.call(...)»."
+        }
+      }
+    },
+    "evidenceList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "unit": {
+      "type": "object",
+      "description": "Единица анализа экосистемы: проект .NET, npm-пакет, мод Factorio.",
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "path"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "service | library | frontend | gateway | module | test | tool | mod — или свой вид из манифеста."
+        },
+        "path": {
+          "type": "string",
+          "description": "Манифест единицы: csproj, package.json, info.json."
+        },
+        "version": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string",
+          "description": "Солюшен, workspace, сборка модов — для размещения по системам."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "unit",
+              "kind"
+            ],
+            "properties": {
+              "unit": {
+                "type": "string",
+                "description": "id единицы или внешнее имя (base, NuGet-пакет)."
+              },
+              "kind": {
+                "enum": [
+                  "reference",
+                  "package",
+                  "required",
+                  "optional",
+                  "incompatible",
+                  "dev"
+                ]
+              },
+              "version": {
+                "type": "string"
+              },
+              "evidence": {
+                "$ref": "#/$defs/evidence"
+              }
+            }
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Все группы, если их несколько (проект в нескольких солюшенах); group — основная."
+        },
+        "facts": {
+          "type": "array",
+          "description": "Сырые наблюдения по единице (message.publish, resource.type, config.section, gateway.route…). Модель по ним строит оркестратор.",
+          "items": {
+            "$ref": "#/$defs/fact"
+          }
+        }
+      }
+    },
+    "element": {
+      "type": "object",
+      "description": "Предлагаемый элемент C4. Окончательные id, системы и названия задаёт оркестратор (конфиг systems/elements).",
+      "required": [
+        "id",
+        "c4",
+        "title"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "c4": {
+          "enum": [
+            "system",
+            "container",
+            "component",
+            "person",
+            "external"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "description": "Вид из манифеста: webapi, gateway, frontend, mod, stage…"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "technology": {
+          "type": "string"
+        },
+        "parent": {
+          "type": "string",
+          "description": "id родителя в этом фрагменте (компонент → контейнер)."
+        },
+        "units": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Единицы, из которых собран элемент."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Сетевые имена, под которыми элемент известен (для сопоставления адресов)."
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "relation": {
+      "type": "object",
+      "description": "Связь, в которой анализатор уверен сам (обе стороны в его экосистеме или ресурс).",
+      "required": [
+        "from",
+        "to",
+        "kind"
+      ],
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/ref"
+        },
+        "to": {
+          "$ref": "#/$defs/ref"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Вид связи из манифеста (несёт смысл: sync, async, data…)."
+        },
+        "title": {
+          "type": "string"
+        },
+        "technology": {
+          "type": "string"
+        },
+        "inferred": {
+          "type": "boolean",
+          "default": false
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidenceList"
+        },
+        "description": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "contract": {
+      "type": "object",
+      "required": [
+        "kind",
+        "key"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Вид контракта: http.route, message.topic, grpc.method, unit.path, factorio.remote…"
+        },
+        "key": {
+          "type": "string",
+          "description": "Нормализованный ключ: «GET /api/payments/{}», «PaymentCreated», «logistics.request_items»."
+        },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "provide": {
+      "type": "object",
+      "description": "Элемент предоставляет контракт: маршрут, топик, интерфейс.",
+      "required": [
+        "element",
+        "contract"
+      ],
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/ref"
+        },
+        "contract": {
+          "$ref": "#/$defs/contract"
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidenceList"
+        }
+      }
+    },
+    "require": {
+      "type": "object",
+      "description": "Элементу нужен чужой контракт. Оркестратор найдёт предоставляющего и создаст связь relation.",
+      "required": [
+        "element",
+        "contract",
+        "relation"
+      ],
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/ref"
+        },
+        "contract": {
+          "$ref": "#/$defs/contract"
+        },
+        "relation": {
+          "type": "string",
+          "description": "Вид создаваемой связи."
+        },
+        "title": {
+          "type": "string"
+        },
+        "inferred": {
+          "type": "boolean",
+          "default": false
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidenceList"
+        }
+      }
+    },
+    "resourceUse": {
+      "type": "object",
+      "description": "Признак ресурса (БД, брокер, IdP): оркестратор сопоставит с каталогом resources.",
+      "required": [
+        "element",
+        "signal"
+      ],
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/ref"
+        },
+        "signal": {
+          "type": "object",
+          "required": [
+            "kind",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "package",
+                "type",
+                "section",
+                "url",
+                "host",
+                "connectionString",
+                "route"
+              ]
+            },
+            "value": {
+              "type": "string"
+            }
+          }
+        },
+        "relation": {
+          "type": "string",
+          "default": "uses"
+        },
+        "title": {
+          "type": "string",
+          "description": "Например имя DbContext."
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidenceList"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "description": "Находка правила анализатора — тот же формат, что у правил оркестратора.",
+      "required": [
+        "ruleId",
+        "severity",
+        "message",
+        "subject",
+        "key"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "Info",
+            "Warning",
+            "Error"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "element": {
+          "$ref": "#/$defs/ref"
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "helpUrl": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string",
+          "description": "Стабильная часть отпечатка, без номеров строк."
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "description": "Что анализатор не понял или не смог — попадает во вкладку «Проблемы».",
+      "required": [
+        "level",
+        "message"
+      ],
+      "properties": {
+        "level": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "category": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "required": [
+        "kind",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Вид факта: общий (message.publish, http.client, config.section…) или свой «<анализатор>.<что>»."
+        },
+        "value": {
+          "type": "string"
+        },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      }
+    }
+  }
+}

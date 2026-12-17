@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Окно и «Результат»</title>
+<link rel="stylesheet" href="assets/app.css"></head>
+<body data-tab="result" data-title="01 · Окно и «Результат»" data-ver="как сейчас (v45)"
+      data-rail-marks="elements:1" data-top-marks="topscaffold:3">
+<template id="main">
+  <div class="card" style="margin:12px 24px 0;padding:10px 16px" data-mark="2">
+    <div class="row"><span style="color:var(--primary)">☰+</span>
+      <span class="grow">Найдено 3 новых элемента, которых нет в реестре «Элементы»: 1 сервис, 2 ресурса.</span>
+      <span class="pill primary">Посмотреть и добавить…</span><span class="pill text">Скрыть</span></div>
+  </div>
+  <div class="content" style="padding:20px 24px">
+    <div class="head"><h2>Результат</h2><span class="pill primary">Предпросмотр LikeC4</span>
+      <span class="pill outlined">Папка модели</span><span class="pill outlined">c4gen-report.md</span>
+      <span class="sp grow"></span><span class="hint">генерация 14:32 · 6,4 с · кэш 9 из 11 проектов</span></div>
+    <div class="row" style="gap:12px" data-mark="4">
+      <div class="card grow"><div style="font-size:28px;font-weight:600">2</div><div class="hint">систем</div></div>
+      <div class="card grow"><div style="font-size:28px;font-weight:600">5</div><div class="hint">контейнеров</div></div>
+      <div class="card grow"><div style="font-size:28px;font-weight:600">14</div><div class="hint">связей</div></div>
+      <div class="card grow"><div style="font-size:28px;font-weight:600">3</div><div class="hint">догадок</div></div>
+      <div class="card grow"><div style="font-size:28px;font-weight:600;color:var(--sev-warning)">4</div><div class="hint">предупреждений</div></div>
+    </div>
+    <div class="card mono" style="color:var(--text-soft);white-space:pre;flex:1;overflow:hidden;line-height:1.6" data-mark="5">Ландшафт Acme
+  internal  Acme · внутренний контур   Payments.Api, History.Api, InternalGateway
+  external  Acme · внешний контур      Payments.Api (ext), ExternalGateway, acme-portal
+
+Связи по видам
+  proxy 4 · http 3 · grpc 2 · async 3 · db 2
+
+Предупреждения
+  Шлюз InternalGateway: маршрут history-route — кластер history-cluster не сопоставлен (догадка по сегменту пути)
+  Acme.Shared.Contracts: событие PaymentCreated создаётся в общей библиотеке — издатель не определён
+  elements[scoring]: адрес scoring.partner.example не встретился в конфигах
+  acme-portal: 2 строки endpoints не сопоставлены (/api/v2/limits, /api/v2/offers)
+
+Файлы
+  docs/c4/model.c4 · docs/c4/views.c4 · docs/c4/c4gen-report.md · docs/c4/.c4gen/registry-state.json</div>
+  </div>
+</template>
+
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Два «Элемента» и 13 пунктов без групп</h3>
+    <p>В левой панели «Элементы» — найденная модель (fqn, вид, «почему такие связи»). В «Настройках» раздел «Элементы» — реестр, то есть то, что задал архитектор. Одно слово для двух разных вещей. Так же раздвоены «Анализаторы», «Правила» и «Качество»: это и пункт панели, и раздел настроек.</p>
+    <p class="fix">Пункт панели переименовать в «Модель». Пункты разбить на группы «Настроить / Смотреть / Чинить», см. <a href="16-shell-grouped.html">16</a>.</p></div>
+  <div class="note"><h3><span class="num">2</span>Две очереди дел</h3>
+    <p>Плашка «Найдено N новых» висит над всеми вкладками и отнимает высоту, а «Проблемы» — отдельная вкладка со счётчиком. Пользователь разбирает итоги генерации в двух местах, и после «Скрыть» плашку уже не вернуть.</p>
+    <p class="fix">«Найдено N новых» сделать категорией «Проблем» («Реестр», с действием «Посмотреть и добавить…»). Плашку оставить только на «Результате».</p></div>
+  <div class="note"><h3><span class="num">3</span>Верхняя панель: редкое — на главном месте</h3>
+    <p>«Конфиг из проекта» нужен один раз, при заведении профиля, но стоит рядом с «Сгенерировать». «⟳ без кэша» и «■ отменить» — иконки без подписей.</p>
+    <p class="fix">«Конфиг из проекта» перенести в мастер и в «Настройки» (кнопка в заголовке). «Без кэша» сделать пунктом меню у «Сгенерировать» (▾).</p></div>
+  <div class="note"><h3><span class="num">4</span>Цифры, по которым нельзя перейти</h3>
+    <p>«4 предупреждения» и «3 догадки» — просто числа. Чтобы их разобрать, нужно самому догадаться открыть «Проблемы» или «Связи» и поставить фильтр.</p>
+    <p class="fix">Сделать плитки ссылками: предупреждения → «Проблемы», догадки → «Связи» с фильтром «догадка», связи → «Связи».</p></div>
+  <div class="note"><h3><span class="num">5</span>Сводка — простыня текста</h3>
+    <p>Моноширинный текст повторяет <code>c4gen-report.md</code>. Предупреждения здесь те же, что в «Проблемах», но без действий.</p>
+    <p class="fix">Оставить список систем и файлов. Предупреждения убрать: их место — «Проблемы».</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

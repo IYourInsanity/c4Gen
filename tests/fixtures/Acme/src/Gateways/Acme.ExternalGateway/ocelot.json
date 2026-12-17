@@ -1,0 +1,9 @@
+{
+  "Routes": [
+    {
+      "UpstreamPathTemplate": "/api/payments/{everything}",
+      "DownstreamPathTemplate": "/api/payments/{everything}",
+      "ServiceName": "payments"
+    }
+  ]
+}

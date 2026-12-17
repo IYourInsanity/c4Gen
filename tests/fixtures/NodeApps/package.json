@@ -1,0 +1,6 @@
+{
+  "name": "shop",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*", "services/*"],
+  "devDependencies": { "prettier": "^3.3.0" }
+}

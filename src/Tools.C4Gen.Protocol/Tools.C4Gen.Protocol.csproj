@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Контракт между оркестратором c4gen и анализаторами экосистем (протокол v1).
+    Без зависимостей: анализатор на .NET подключает только эту сборку.
+    Источник истины — JSON Schema в docs/protocol/schema (вшиты сюда ресурсами).
+  -->
+  <PropertyGroup>
+    <RootNamespace>Tools.C4Gen.Protocol</RootNamespace>
+    <AssemblyName>Tools.C4Gen.Protocol</AssemblyName>
+    <Description>Протокол анализаторов c4gen: фрагмент, манифест, транспорт stdio, ключи контрактов.</Description>
+    <IsPackable>true</IsPackable>
+    <PackageId>Tools.C4Gen.Protocol</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\protocol\schema\fragment.v1.schema.json" LogicalName="fragment.v1.schema.json" />
+    <EmbeddedResource Include="..\..\docs\protocol\schema\analyzer-manifest.v1.schema.json" LogicalName="analyzer-manifest.v1.schema.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tools.C4Gen.Tests" />
+  </ItemGroup>
+
+</Project>

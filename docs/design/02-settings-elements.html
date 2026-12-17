@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Настройки › Элементы</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .settings-head { display:flex; align-items:center; gap:8px; }
+  .tbl-wrap { width: 610px; }
+  .tbl-inner { width: 992px; }
+  .card-pane { width: 460px; flex: none; background: var(--card); border-radius: 12px; padding: 14px 16px; overflow: hidden; }
+  .splitter { width: 12px; flex: none; display:flex; align-items:center; justify-content:center; color: var(--outline-hi); }
+  .sub { border:1px solid var(--outline); border-radius:8px; padding:8px; }
+  .sub .r { display:flex; gap:6px; align-items:center; padding:4px 6px; border-radius:14px; }
+  .sub .r.on { background: var(--selected); }
+</style></head>
+<body data-tab="settings" data-title="02 · Настройки › Элементы (реестр)" data-ver="как сейчас (v46: новые способы поиска) · окно 1440×900">
+<template id="main">
+  <div class="content" style="padding:16px 24px">
+    <div class="settings-head">
+      <h2 style="font-size:22px;font-weight:500;margin:0">Настройки</h2>
+      <span class="hint">c4gen.json · Acme</span>
+      <span class="grow"></span>
+      <span class="sw"></span><span class="soft" style="margin-right:8px">JSON</span>
+      <span class="ib" style="color:var(--text-soft)">?</span><span class="ib" style="color:var(--text-soft)">↗</span>
+      <span class="pill outlined">Перечитать</span><span class="pill primary" data-mark="6">Сохранить · Ctrl+S</span>
+    </div>
+    <div class="row" style="align-items:stretch;gap:14px;flex:1;min-height:0">
+      <div class="sections" style="width:210px;flex:none">
+        <div class="s"><span class="ic">⚙</span>Общее</div>
+        <div class="s"><span class="ic">⌕</span>Источники</div>
+        <div class="s"><span class="ic">⌘</span>Системы</div>
+        <div class="s"><span class="ic">⛁</span>Ресурсы</div>
+        <div class="s on"><span class="ic">◇</span>Элементы<span class="cnt">10</span></div>
+        <div class="s"><span class="ic">☺</span>Акторы</div>
+        <div class="s"><span class="ic">{}</span>Шаблоны</div>
+        <div class="s"><span class="ic">Aa</span>Именование</div>
+        <div class="s"><span class="ic">≡</span>Дополнительно</div>
+        <div class="s"><span class="ic">⛨</span>Качество</div>
+        <div class="s"><span class="ic">✣</span>Анализаторы</div>
+        <div class="s"><span class="ic">ƒ</span>Правила</div>
+      </div>
+      <div class="col grow" style="min-width:0;gap:8px">
+        <div class="panel-title">Элементы</div>
+        <div class="hint" style="max-width:760px">Реестр: сервисы, фронты, библиотеки, ресурсы и внешние системы. Значения реестра главнее найденного, пустые поля — из анализа. Пропавший элемент не удаляется: статус «не найден».</div>
+        <div class="row">
+          <div class="field" style="width:130px">все типы<span class="dd">▾</span></div>
+          <div class="field" style="width:280px"><span class="ph">Поиск: id, название, вид, проект, адрес, статус…</span></div>
+          <span class="ib" style="color:var(--primary)" data-mark="3">＋</span><span class="ib" style="color:var(--text-soft)">🗑</span>
+          <span class="grow"></span><span class="hint">записей: 10, выключено: 1</span>
+        </div>
+        <div class="row" style="align-items:stretch;flex:1;min-height:0;gap:0">
+          <div class="tbl-wrap scrollx" data-mark="1">
+            <div class="tbl-inner">
+            <table class="grid">
+              <colgroup><col style="width:52px"><col style="width:80px"><col style="width:150px"><col style="width:170px"><col style="width:100px"><col style="width:100px"><col style="width:240px"><col style="width:100px"></colgroup>
+              <tr><th>Вкл</th><th>Тип</th><th>id</th><th>Название</th><th>Вид / роль</th><th>Система</th><th>Найти по</th><th>Статус</th></tr>
+              <tr class="sel"><td><span class="cb on"></span></td><td>service</td><td class="mono">payments</td><td>Платежи</td><td></td><td>internal</td><td class="mono">Проект: Acme.Payments.Api</td><td>найден</td></tr>
+              <tr><td><span class="cb on"></span></td><td>service</td><td class="mono">history</td><td>История изменений</td><td></td><td>internal</td><td class="mono">Проект: Acme.History.Api</td><td>найден</td></tr>
+              <tr><td><span class="cb on"></span></td><td>service</td><td class="mono">internal_gw</td><td>Внутренний шлюз</td><td>gateway</td><td>internal</td><td class="mono">Проект: Acme.InternalGateway</td><td>найден</td></tr>
+              <tr><td><span class="cb on"></span></td><td>frontend</td><td class="mono">acme_portal</td><td></td><td></td><td>external</td><td class="mono">Проект: acme-portal</td><td>найден</td></tr>
+              <tr><td><span class="cb on"></span></td><td>library</td><td class="mono">contracts</td><td>Общие контракты</td><td></td><td></td><td class="mono">Проект: Acme.Shared.Contracts</td><td>найден</td></tr>
+              <tr><td><span class="cb on"></span></td><td>resource</td><td class="mono">payments_db</td><td>БД платежей</td><td>postgres</td><td>internal</td><td class="mono">Секция: ConnectionStrings:Payments</td><td>найден</td></tr>
+              <tr><td><span class="cb on"></span></td><td>resource</td><td class="mono">redis</td><td>Redis</td><td>redis</td><td></td><td class="mono">Секция: Redis:* = cache-*:6379</td><td>не найден</td></tr>
+              <tr><td><span class="cb on"></span></td><td>external</td><td class="mono">scoring</td><td>Скоринг партнёра</td><td>external</td><td></td><td class="mono">Секция: ExternalHttp:Routes:*:Address = *scoring.partner.example*</td><td>не найден</td></tr>
+              <tr class="off"><td><span class="cb"></span></td><td>service</td><td class="mono">legacy_gw</td><td>Старый шлюз</td><td>gateway</td><td>internal</td><td class="mono">Проект: Acme.LegacyGateway</td><td>выключен</td></tr>
+              <tr><td><span class="cb on"></span></td><td>resource</td><td class="mono">kafka</td><td>Kafka</td><td>kafka</td><td></td><td class="mono"></td><td></td></tr>
+            </table>
+            </div>
+          </div>
+          <div style="position:relative;width:0"><div data-mark="2" style="position:absolute;right:6px;top:34px;width:150px;padding:4px 8px;border:1px dashed var(--mark);border-radius:6px;background:rgba(28,27,31,.92);color:var(--error);font-size:11px;white-space:normal">за краем: Система, Найти по, <b>Статус</b> →</div></div>
+          <div class="splitter">⋮</div>
+          <div class="card-pane col" style="gap:4px">
+            <div class="row"><b style="font-size:15px">payments</b><span class="tag">service</span></div>
+            <div class="fname">Тип</div><div class="field" style="width:240px" data-mark="5">service<span class="dd">▾</span></div>
+            <div class="fname">id</div><div class="field mono">payments</div>
+            <div class="fname">Название</div><div class="field">Платежи</div>
+            <div class="fname">Роль</div><div class="fhint">module — модуль модульного монолита, gateway — шлюз</div>
+            <div class="field" style="width:240px"><span class="ph">—</span><span class="dd">▾</span></div>
+            <div class="fname">Система</div><div class="field" style="width:240px">internal<span class="dd">▾</span></div>
+            <div class="fname" data-mark="4">Найти по</div>
+            <div class="sub">
+              <div class="row" style="gap:10px;align-items:flex-start">
+                <div class="col" style="width:150px;gap:2px">
+                  <div class="r mono">Проект: Acme.Payments.Api</div>
+                  <div class="r on mono">Секция: ** = *payments-api*</div>
+                  <div class="row" style="margin-top:4px"><span class="ib" style="width:24px;height:24px;color:var(--primary)">＋</span><span class="ib" style="width:24px;height:24px;color:var(--text-soft)">🗑</span></div>
+                </div>
+                <div class="col grow" style="gap:2px">
+                  <div class="fname" style="margin:0">Способ</div><div class="field">section<span class="dd">▾</span></div>
+                  <div class="fname">Путь</div><div class="field mono">**</div>
+                  <div class="fname">Значение</div><div class="field mono">*payments-api*</div>
+                </div>
+              </div>
+            </div>
+            <div class="fname">Технология</div><div class="field"></div>
+            <div class="fname">Описание</div><div class="field" style="min-height:44px"><span class="ph">—</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Таблица уже окна: колонок 8, видно 5</h3>
+    <p>При окне 1440 на таблицу остаётся около 610 px: остальное занимают список разделов (210) и карточка (460 + разделитель). Колонки в сумме — 992 px. «Система», «Найти по» и «Статус» уходят за край, и до них нужно прокручивать вбок. При окне 1280 таблица ~450 px, и за край уходит даже «Название».</p>
+    <p class="fix">Убрать из таблицы «Систему» и «Вид / роль»: они есть в карточке. Статус сделать иконкой во второй колонке. «Найти по» растягивать (звёздочка), а не держать 240 px. Карточку сделать выдвижной справа, поверх таблицы: открыта только при выбранной записи и закрывается по Esc.</p></div>
+  <div class="note"><h3><span class="num">2</span>«Статус» — текст, у пустоты два смысла</h3>
+    <p>Пустая ячейка значит и «новая запись», и «генерации ещё не было». «выключен» перекрывает «не найден». Когда была генерация, по которой выставлен статус, не видно. После правок конфига статус может быть уже не про эту запись.</p>
+    <p class="fix">Точка-иконка (зелёная — найден, красная — не найден, серая — выключен, контур — новая) и подсказка «генерация 14:32». Над таблицей — «статусы по генерации 14:32; после неё конфиг менялся».</p></div>
+  <div class="note"><h3><span class="num">3</span>Добавление и удаление</h3>
+    <p>Заготовки (Postgres, Redis, Kafka…) <b>убираем</b> (решение 16.12): ресурс каталога и так находится по встроенным признакам, а «Найдено N новых» предлагает его по id. «🗑» удаляет выбранную запись без подтверждения, а выбранная запись может быть скрыта фильтром.</p>
+    <p class="fix">«＋» добавляет пустую запись типа из фильтра. Удаление — в карточке и по Del, с «Отменить» в тосте.</p></div>
+  <div class="note"><h3><span class="num">4</span>Карточка в карточке</h3>
+    <p>«Найти по» — список со своей карточкой внутри карточки записи: три уровня вложенности. Значение (адрес, проект) открывается только по клику на строку, а в узкой колонке строк не видно целиком.</p>
+    <p class="fix">Строки прямо в карточке: <code>[способ ▾] [значение] [×]</code>, ниже «＋ способ поиска». Для способа «проект» — выпадающий список найденных проектов.</p></div>
+  <div class="note"><h3><span class="num">5</span>Скрытые поля с данными</h3>
+    <p>Тип сменили с service на resource — поле «Роль» скрылось, а <code>role: gateway</code> осталось в JSON. В форме этого не видно, и движок молча игнорирует поле.</p>
+    <p class="fix">После смены типа в карточке строка «Скрытые поля со значениями: role = gateway [Очистить]». Проверка 0.7.7 предупреждает о таких полях.</p></div>
+  <div class="note"><h3><span class="num">6</span>Не видно, что не сохранено</h3>
+    <p>Сохранение — в шапке «Настроек», далеко от правки. Признак несохранённых изменений не показан ни в разделе, ни в записи. Генерация (F5) запускается по сохранённому файлу, а не по форме.</p>
+    <p class="fix">«● 3 изменения не сохранены» рядом с заголовком; точка у раздела в списке и у строки таблицы. «Сгенерировать» при несохранённом — диалог «Сохранить и сгенерировать?».</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

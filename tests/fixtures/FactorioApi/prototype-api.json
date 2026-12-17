@@ -1,0 +1,23 @@
+{
+  "application": "factorio",
+  "application_version": "2.0.72",
+  "api_version": 6,
+  "stage": "prototype",
+  "prototypes": [
+    { "name": "PrototypeBase", "order": 0, "description": "", "abstract": true, "deprecated": false,
+      "properties": [ { "name": "type", "order": 0, "description": "", "override": false, "type": "string", "optional": false },
+                      { "name": "name", "order": 1, "description": "", "override": false, "type": "string", "optional": false },
+                      { "name": "order", "order": 2, "description": "", "override": false, "type": "string", "optional": true },
+                      { "name": "localised_name", "order": 3, "description": "", "override": false, "type": "string", "optional": true } ] },
+    { "name": "ItemPrototype", "order": 1, "description": "", "parent": "PrototypeBase", "abstract": false, "typename": "item", "deprecated": false,
+      "properties": [ { "name": "stack_size", "order": 0, "description": "", "override": false, "type": "uint32", "optional": false },
+                      { "name": "icon", "order": 1, "description": "", "override": false, "type": "string", "optional": true } ] },
+    { "name": "RecipePrototype", "order": 2, "description": "", "parent": "PrototypeBase", "abstract": false, "typename": "recipe", "deprecated": false,
+      "properties": [ { "name": "ingredients", "order": 0, "description": "", "override": false, "type": "string", "optional": true },
+                      { "name": "results", "order": 1, "description": "", "override": false, "type": "string", "optional": true } ] },
+    { "name": "OldBeltPrototype", "order": 3, "description": "", "parent": "PrototypeBase", "abstract": false, "typename": "old-belt", "deprecated": true, "properties": [] },
+    { "name": "TransportBeltPrototype", "order": 4, "description": "", "parent": "PrototypeBase", "abstract": false, "typename": "transport-belt", "deprecated": false, "properties": [] }
+  ],
+  "types": [],
+  "defines": []
+}

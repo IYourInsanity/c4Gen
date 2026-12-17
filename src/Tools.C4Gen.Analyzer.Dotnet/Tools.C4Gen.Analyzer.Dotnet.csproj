@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Анализатор экосистемы .NET для оркестратора c4gen (протокол v1).
+    Этап 1: внутри — движок v2 (MSBuild + Roslyn), модель уходит фрагментом через FragmentBridge.
+    Запуск: оркестратор вызывает его в режиме stdio; для отладки есть файловый режим analyze (см. docs/protocol/README.md).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Tools.C4Gen.Analyzer.Dotnet</RootNamespace>
+    <AssemblyName>c4gen-dotnet</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tools.C4Gen.Core\Tools.C4Gen.Core.csproj" />
+    <PackageReference Include="Microsoft.Build.Locator" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="c4gen-analyzer.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="dotnet.config.schema.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

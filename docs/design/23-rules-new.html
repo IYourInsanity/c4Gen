@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Правила — предложение</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .code { background: var(--code); border-radius:8px; padding:10px 0; font-family: "Cascadia Mono", Consolas, monospace; font-size:12px; line-height:1.6; overflow:hidden; }
+  .code div { white-space:pre; padding:0 10px; } .code .ln { display:inline-block; width:26px; color:#5d5966; text-align:right; margin-right:12px; }
+  .code .err { background: rgba(239,83,80,.12); }
+  .k { color:#C792EA; } .s { color:#C3E88D; } .c { color:#6A737D; } .f { color:#82AAFF; }
+  .rl { width:300px; flex:none; background: var(--card); border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:2px; }
+  .rr { display:grid; grid-template-columns:auto 1fr auto; gap:3px 10px; padding:8px 10px; border-radius:12px; align-items:center; }
+  .rr.on { background: var(--selected); }
+  .rr .nm { font-family: "Cascadia Mono", Consolas, monospace; font-weight:600; }
+  .rr .ds { grid-column:2 / 4; font-size:11px; color: var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rr .st { grid-column:2 / 4; display:flex; gap:4px; flex-wrap:wrap; }
+  .panel { background:#221F28; border:1px solid var(--outline); border-radius:10px; }
+  .ptabs { display:flex; gap:2px; border-bottom:1px solid var(--outline); padding:0 8px; }
+  .ptabs span { padding:6px 12px; color: var(--text-soft); border-bottom:2px solid transparent; font-size:12px; }
+  .ptabs span.on { color: var(--primary); border-color: var(--primary); }
+  .res div { display:grid; grid-template-columns:16px 1fr auto; gap:8px; font-size:12px; padding:3px 12px; }
+  .menu { position:absolute; background:#2F2C36; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.5); padding:4px 0; width:210px; z-index:5; font-size:12px; }
+  .menu div { padding:6px 12px; } .menu .sep { height:1px; background: var(--outline); padding:0; margin:4px 0; }
+  .tpl { display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
+  .tpl div { border:1px solid var(--outline); border-radius:10px; padding:8px 10px; font-size:12px; color: var(--text-soft); }
+  .tpl div b { display:block; color: var(--text); font-family: "Cascadia Mono", Consolas, monospace; }
+  .tpl div.on { border-color: var(--primary); background: rgba(207,188,255,.08); }
+</style></head>
+<body data-tab="rules" data-title="23 · Правила — предложение (без фактов)" data-ver="предложение">
+<template id="main">
+  <div class="content" style="padding:16px 24px;position:relative">
+    <div class="row"><h2 style="font-size:22px;font-weight:500;margin:0 14px 0 0">Правила</h2>
+      <span class="hint">.c4gen/rules · 4 правила · последний прогон 14:32</span>
+      <span class="grow"></span><span class="pill outlined small">✓ Проверить все</span><span class="ib" style="color:var(--text-soft)">⋯</span></div>
+    <div class="row" style="align-items:stretch;gap:12px;flex:1;min-height:0">
+      <div class="rl" data-mark="1" data-mark-type="idea">
+        <span class="pill primary small" style="align-self:flex-start;margin:2px 2px 6px">＋ Новое правило</span>
+        <div class="rr on"><span class="sw on"></span><span class="nm">yarp ●</span><span class="ib" style="width:22px;height:22px;color:var(--text-soft)">⋯</span>
+          <span class="ds">YARP из своей секции (ReverseProxyConfiguration…)</span>
+          <span class="st"><span class="tag warn">override yarp</span><span class="tag err">∅ ничего не дало</span></span></div>
+        <div class="rr"><span class="sw on"></span><span class="nm">grpc</span><span></span>
+          <span class="ds">gRPC-клиенты ↔ серверы по имени сервиса</span>
+          <span class="st"><span class="tag warn">override grpc</span><span class="tag ok">+ 12 связей</span></span></div>
+        <div class="rr"><span class="sw on"></span><span class="nm">endpoints</span><span></span>
+          <span class="ds">Каталоги endpoints.ts фронтов</span>
+          <span class="st"><span class="tag ok">+ 5 связей</span></span></div>
+        <div class="rr"><span class="sw"></span><span class="nm" style="color:var(--text-muted)">events</span><span></span>
+          <span class="ds">Доменные события — не связи</span>
+          <span class="st"><span class="tag">выключено</span></span></div>
+        <span class="grow"></span>
+        <div class="hint" style="padding:6px 10px">Порядок выполнения — по имени файла</div>
+      </div>
+      <div class="menu" style="left:150px;top:300px">
+        <div>Переименовать… <span class="muted">F2</span></div><div>Дублировать</div><div>Открыть во внешнем редакторе</div><div>Показать в папке</div><div class="sep"></div><div style="color:var(--error)">Удалить…</div>
+      </div>
+      <div class="col grow" style="min-width:0;gap:8px">
+        <div class="row" data-mark="2" data-mark-type="idea"><b class="mono" style="font-size:15px">yarp.lua</b><span class="hint">не сохранено</span><span class="grow"></span>
+          <span class="pill outlined small">Сохранить · Ctrl+S</span><span class="pill primary small">▶ Проверить · Ctrl+Enter</span></div>
+        <div class="code grow">
+<div><span class="ln">1</span><span class="c">-- YARP из своей секции (ReverseProxyConfiguration, не в форме Routes + Clusters).</span></div>
+<div><span class="ln">2</span><span class="c">-- override — встроенный разбор маршрутов шлюзов выключен: шлюзы связывает только это правило.</span></div>
+<div><span class="ln">3</span><span class="k">override</span> <span class="s">"yarp"</span></div>
+<div><span class="ln">4</span></div>
+<div><span class="ln">5</span><span class="k">for</span> _, gw <span class="k">in</span> <span class="f">ipairs</span>(<span class="f">els</span> { kind = <span class="s">"gateway"</span> }) <span class="k">do</span></div>
+<div><span class="ln">6</span>  <span class="k">for</span> _, file <span class="k">in</span> <span class="f">ipairs</span>(gw:<span class="f">files</span> <span class="s">"appsettings*.json"</span>) <span class="k">do</span></div>
+<div class="err"><span class="ln">7</span>    <span class="k">local</span> proxy = <span class="f">json</span>(file).ReverseProxyConfiguration   <span class="c">← nil во всех 4 файлах</span></div>
+<div><span class="ln">8</span>    <span class="k">if</span> proxy <span class="k">then</span></div>
+<div><span class="ln">9</span>      <span class="k">for</span> name, cluster <span class="k">in</span> <span class="f">pairs</span>(proxy.Clusters <span class="k">or</span> {}) <span class="k">do</span></div>
+<div><span class="ln">10</span>        <span class="k">for</span> _, dest <span class="k">in</span> <span class="f">pairs</span>(cluster.Destinations <span class="k">or</span> {}) <span class="k">do</span></div>
+<div><span class="ln">11</span>          <span class="f">relate</span>(gw, <span class="f">host</span>(dest.Address), { kind = <span class="s">"proxy"</span>, title = name })</div>
+<div><span class="ln">12</span>        <span class="k">end</span></div>
+<div><span class="ln">13</span>      <span class="k">end</span></div>
+<div><span class="ln">14</span>    <span class="k">end</span></div>
+<div><span class="ln">15</span>  <span class="k">end</span></div>
+<div><span class="ln">16</span><span class="k">end</span></div>
+        </div>
+        <div class="panel" data-mark="3" data-mark-type="idea">
+          <div class="ptabs"><span class="on">Результат · ∅</span><span>Разница модели · −7 связей</span><span>Вывод show() · 0</span><span class="grow"></span><span class="muted" style="padding:6px">▾</span></div>
+          <div class="res" style="padding:6px 0">
+            <div><span style="color:var(--sev-warning)">§</span><span><b>override yarp</b> — встроенные маршруты шлюзов выключены: было 7 связей proxy, стало 0</span><span class="hint">:3</span></div>
+            <div><span style="color:var(--sev-warning)">∅</span><span>Правило ничего не дало. Шлюзов: 2, файлов appsettings*.json: 4, секция ReverseProxyConfiguration — ни в одном</span><span class="hint">:7</span></div>
+            <div><span style="color:var(--primary)">›</span><span>Похоже, секция называется <code>ReverseProxy</code> — встроенный разбор её читает сам. Убрать override?</span><span></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note idea"><h3><span class="num">1</span>Список правил — с тем, что они делают</h3>
+    <p>Строка: переключатель (<code>rules.disabled</code>, через модель конфига, а не записью файла), имя, первая строка комментария как описание, итог последнего прогона: «+ N связей», «∅ ничего не дало», «✗ строка 14». Метка <b>override</b> — жёлтая: правило выключает встроенную связку. Меню ⋯: переименовать (F2), дублировать, внешний редактор, показать в папке, удалить с подтверждением и «Отменить».</p></div>
+  <div class="note idea"><h3><span class="num">2</span>Над редактором — два действия</h3>
+    <p>«Сохранить» и «Проверить» (Ctrl+Enter). Остальное — в меню правила. «Проверять при сохранении» — настройка приложения, а не флажок над каждым правилом. Факты убраны: колонка справа освобождается под код.</p></div>
+  <div class="note idea"><h3><span class="num">3</span>Результат — под кодом, и про override отдельно</h3>
+    <p>Панель под редактором, сворачивается. «Результат» — строки со ссылкой на строку кода, ошибка подсвечивается прямо в редакторе. «Разница модели» — что правило добавило и убрало по сравнению с прогоном без него; у override — сколько связей встроенной связки исчезло. Если правило с override ничего не дало — это ошибка, а не заметка: с ним схема хуже, чем без него.</p></div>
+  <div class="note idea"><h3>Новое правило — диалог с заготовками</h3>
+    <div class="card" style="margin-top:6px;padding:12px">
+      <div style="font-size:16px;margin-bottom:6px">Новое правило</div>
+      <div class="field mono" style="margin-bottom:8px">gateway-routes<span class="dd" style="color:var(--ok)">✓ свободно</span></div>
+      <div class="tpl">
+        <div class="on"><b>yarp</b>маршруты из своей секции конфига; выключает встроенный разбор</div>
+        <div><b>grpc</b>клиенты ↔ серверы по имени сервиса</div>
+        <div><b>endpoints</b>каталоги вызовов фронтов</div>
+        <div><b>пустое</b>show(facts.all:group("kind")) — посмотреть сырьё</div>
+      </div>
+      <div class="row" style="justify-content:flex-end;margin-top:10px"><span class="pill text">Отмена</span><span class="pill primary">Создать и открыть</span></div>
+    </div></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>

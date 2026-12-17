@@ -1,0 +1,61 @@
+{
+  "protocol": "1",
+  "analyzer": { "id": "factorio", "version": "0.1.0" },
+  "root": "%AppData%/Factorio/mods",
+  "fingerprint": "sha256:c0de…(mod-list.json + версии модов из info.json)",
+  "units": [
+    { "id": "factorio:logistics-core", "name": "logistics-core", "kind": "mod", "version": "1.4.2", "path": "logistics-core_1.4.2.zip/logistics-core/info.json", "group": "mod-list.json",
+      "dependsOn": [ { "unit": "base", "kind": "required", "version": ">= 2.0" } ] },
+    { "id": "factorio:logistics-addon", "name": "logistics-addon", "kind": "mod", "version": "0.9.0", "path": "logistics-addon/info.json", "group": "mod-list.json",
+      "dependsOn": [
+        { "unit": "base", "kind": "required" },
+        { "unit": "factorio:logistics-core", "kind": "optional", "evidence": { "file": "logistics-addon/info.json", "line": 8, "what": "\"? logistics-core >= 1.4\"" } },
+        { "unit": "factorio:legacy-belts", "kind": "incompatible", "evidence": { "file": "logistics-addon/info.json", "line": 9, "what": "\"! legacy-belts\"" } }
+      ] },
+    { "id": "factorio:ui-tweaks", "name": "ui-tweaks", "kind": "mod", "version": "2.1.0", "path": "ui-tweaks_2.1.0.zip/ui-tweaks/info.json", "group": "mod-list.json",
+      "dependsOn": [ { "unit": "base", "kind": "required" } ] }
+  ],
+  "elements": [
+    { "id": "factorio:modpack", "c4": "system", "kind": "modpack", "title": "Моя сборка", "metadata": { "enabledMods": "3", "source": "mod-list.json" } },
+    { "id": "factorio:base", "c4": "external", "kind": "game", "title": "Factorio (base)", "technology": "2.0" },
+    { "id": "factorio:logistics-core", "c4": "container", "kind": "mod", "title": "Logistics Core", "technology": "Lua", "parent": "factorio:modpack", "units": ["factorio:logistics-core"] },
+    { "id": "factorio:logistics-core.data", "c4": "component", "kind": "stage", "title": "data", "parent": "factorio:logistics-core" },
+    { "id": "factorio:logistics-core.control", "c4": "component", "kind": "stage", "title": "control", "parent": "factorio:logistics-core" },
+    { "id": "factorio:logistics-addon", "c4": "container", "kind": "mod", "title": "Logistics Addon", "technology": "Lua", "parent": "factorio:modpack", "units": ["factorio:logistics-addon"] },
+    { "id": "factorio:logistics-addon.data-updates", "c4": "component", "kind": "stage", "title": "data-updates", "parent": "factorio:logistics-addon" },
+    { "id": "factorio:logistics-addon.control", "c4": "component", "kind": "stage", "title": "control", "parent": "factorio:logistics-addon" },
+    { "id": "factorio:ui-tweaks", "c4": "container", "kind": "mod", "title": "UI Tweaks", "technology": "Lua", "parent": "factorio:modpack", "units": ["factorio:ui-tweaks"] }
+  ],
+  "relations": [
+    { "from": "factorio:logistics-core", "to": "factorio:base", "kind": "depends", "title": ">= 2.0" },
+    { "from": "factorio:logistics-addon", "to": "factorio:base", "kind": "depends" },
+    { "from": "factorio:ui-tweaks", "to": "factorio:base", "kind": "depends" },
+    { "from": "factorio:logistics-addon", "to": "factorio:logistics-core", "kind": "optional", "title": ">= 1.4" },
+    { "from": "factorio:logistics-addon", "to": "factorio:logistics-core", "kind": "remote", "title": "logistics.request_items",
+      "evidence": [ { "file": "logistics-addon/control.lua", "line": 42, "what": "remote.call(\"logistics\", \"request_items\", …)" } ] },
+    { "from": "factorio:logistics-addon", "to": "factorio:logistics-core", "kind": "patches", "title": "item/logistic-crate",
+      "evidence": [ { "file": "logistics-addon/data-updates.lua", "line": 7, "what": "data.raw[\"item\"][\"logistic-crate\"].stack_size = 100" } ] },
+    { "from": "factorio:ui-tweaks", "to": "factorio:logistics-core", "kind": "patches", "title": "recipe/logistic-crate",
+      "evidence": [ { "file": "ui-tweaks/data-final-fixes.lua", "line": 15, "what": "data.raw.recipe[\"logistic-crate\"].hidden = false" } ] },
+    { "from": "factorio:base", "to": "factorio:logistics-core.control", "kind": "event", "title": "on_built_entity, on_tick",
+      "evidence": [ { "file": "logistics-core/control.lua", "line": 120, "what": "script.on_event(defines.events.on_built_entity, …)" } ] },
+    { "from": "factorio:logistics-addon.control", "to": "factorio:logistics-addon.data-updates", "kind": "require", "title": "shared/constants" }
+  ],
+  "provides": [
+    { "element": "factorio:logistics-core", "contract": { "kind": "factorio.remote", "key": "logistics.request_items" },
+      "evidence": [ { "file": "logistics-core/control.lua", "line": 18, "what": "remote.add_interface(\"logistics\", { request_items = … })" } ] },
+    { "element": "factorio:logistics-core", "contract": { "kind": "factorio.event", "key": "logistics-crate-filled" },
+      "evidence": [ { "file": "logistics-core/control.lua", "line": 9, "what": "script.generate_event_name()" } ] }
+  ],
+  "findings": [
+    { "ruleId": "FAC001", "severity": "Warning", "subject": "ui-tweaks", "element": "factorio:ui-tweaks",
+      "message": "ui-tweaks правит recipe/logistic-crate мода logistics-core, но logistics-core нет в его dependencies: порядок загрузки не гарантирован.",
+      "file": "ui-tweaks/data-final-fixes.lua", "line": 15, "key": "ui-tweaks|recipe/logistic-crate" },
+    { "ruleId": "FAC003", "severity": "Warning", "subject": "logistics-addon", "element": "factorio:logistics-addon",
+      "message": "logistics-addon вызывает remote.call(\"logistics\", …) без проверки script.active_mods[\"logistics-core\"], а зависимость необязательная.",
+      "file": "logistics-addon/control.lua", "line": 42, "key": "logistics-addon|logistics.request_items" }
+  ],
+  "diagnostics": [
+    { "level": "info", "category": "mods", "message": "legacy-belts выключен в mod-list.json — несовместимость logistics-addon с ним не мешает.", "file": "mod-list.json" }
+  ]
+}

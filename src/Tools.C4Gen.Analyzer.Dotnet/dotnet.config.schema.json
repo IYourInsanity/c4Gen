@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Настройки анализатора .NET (analyzers.dotnet.settings)",
+  "type": "object",
+  "properties": {
+    "configFiles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Конфиги сервисов",
+      "description": "Маски относительно папки проекта: адреса, секции, HTTP-шаблоны, маршруты шлюзов (YARP, Ocelot).",
+      "default": [
+        "appsettings.json",
+        "appsettings.*.json",
+        "ocelot*.json",
+        "yarp*.json",
+        "reverseproxy*.json"
+      ]
+    },
+    "environment": {
+      "type": "string",
+      "title": "Основное окружение",
+      "description": "Часть имени файла после «appsettings.» (Staging, Production): его адреса приоритетнее. Пусто — все равноправны."
+    },
+    "openApi": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "OpenAPI-спеки",
+      "description": "Маски относительно папки проекта: по спекам сопоставляются маршруты шлюзов и вызовы фронтов.",
+      "default": [
+        "openapi/*.json",
+        "openapi.json",
+        "swagger.json"
+      ]
+    },
+    "disabled": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "frontend",
+          "openapi",
+          "events",
+          "grpc",
+          "gateways",
+          "code",
+          "config"
+        ]
+      },
+      "title": "Выключенные виды",
+      "description": "Что не разбирать: frontend, openapi, events, grpc, gateways, code, config."
+    },
+    "httpConfigTemplates": {
+      "type": "array",
+      "title": "Шаблоны HTTP-вызовов в конфигах",
+      "description": "Как описаны исходящие HTTP-зависимости в конфигах сервисов: section — путь секции через «:», «*» — любой ключ (имя зависимости); address — поле с адресом; disabled — поле-флаг отключения; identityProvider — поле с адресом IdP. Пример: [{ \"section\": \"ExternalHttp:Routes:*\", \"address\": \"Address\", \"disabled\": \"IsDisabled\" }].",
+      "items": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "default": "Address"
+          },
+          "disabled": {
+            "type": "string"
+          },
+          "identityProvider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "section"
+        ]
+      }
+    },
+    "gatewayPattern": {
+      "type": "string",
+      "title": "Маска проекта-шлюза",
+      "default": "*Gateway*"
+    },
+    "crossServiceDetail": {
+      "enum": [
+        "container",
+        "component"
+      ],
+      "title": "Детализация связей между сервисами",
+      "description": "container — от контейнера; component — от компонента или слайса.",
+      "default": "container"
+    },
+    "apiCatalog": {
+      "type": "boolean",
+      "title": "Каталог API",
+      "description": "Писать каталог API и отслеживать изменения эндпоинтов.",
+      "default": true
+    },
+    "featureFolders": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Папки вертикальных слайсов",
+      "default": [
+        "Features",
+        "Slices",
+        "UseCases"
+      ]
+    },
+    "httpClientMethods": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Методы регистрации HTTP-клиентов",
+      "description": "Первый generic-аргумент или строковый аргумент — имя клиента.",
+      "default": [
+        "AddRefitClient",
+        "AddHttpClient"
+      ]
+    },
+    "apiClientConfigs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Конфиги генераторов клиентов",
+      "description": "Где ищутся ссылки на чужие спеки (маски от папки проекта).",
+      "default": [
+        "*.nswag",
+        "*/*.nswag",
+        "orval.config.*",
+        "openapi-ts.config.*",
+        "openapitools.json",
+        "kiota-lock.json",
+        "*/kiota-lock.json",
+        "package.json",
+        "codegen.*"
+      ]
+    },
+    "events": {
+      "type": "object",
+      "title": "Интеграционные события",
+      "description": "baseTypes — базовые типы событий; handlerMethods — методы-обработчики; publishMethods — методы публикации; publishers — явные издатели: событие → проекты.",
+      "properties": {
+        "baseTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "handlerMethods": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "publishMethods": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "publishers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "codeAnalyzers": {
+      "type": "string",
+      "title": "Анализаторы кода (проверка кода)",
+      "description": "Пакеты Roslyn-анализаторов для «Проверить код» / c4gen sonar, через запятую: Id или Id@версия. Скачиваются в NuGet-кэш, в репозиторий не попадают. Можно и массивом в c4gen.json.",
+      "default": "SonarAnalyzer.CSharp",
+      "examples": [
+        "SonarAnalyzer.CSharp",
+        "SonarAnalyzer.CSharp@10.4.0, Roslynator.Analyzers"
+      ]
+    },
+    "codeAnalysisRules": {
+      "type": "string",
+      "title": "Какие правила брать",
+      "description": "Маски id через запятую: S*, RCS1*. Пусто — все, кроме исключённых."
+    },
+    "codeAnalysisExclude": {
+      "type": "string",
+      "title": "Какие правила пропускать",
+      "description": "Маски id через запятую. По умолчанию — предупреждения компилятора, сбои анализаторов, стиль и встроенные CA: их и так видно в IDE.",
+      "default": "CS*, AD*, IDE*, CA*"
+    },
+    "codeAnalysisConfig": {
+      "type": "string",
+      "title": ".globalconfig с уровнями правил",
+      "description": "Путь от папки c4gen.json: dotnet_diagnostic.S1135.severity = none и т.п. Подключается только на время проверки кода."
+    },
+    "codeAnalysisTimeout": {
+      "type": "integer",
+      "title": "Таймаут сборки, мин",
+      "description": "Сколько ждать сборку одного солюшена при проверке кода.",
+      "default": 30
+    }
+  }
+}

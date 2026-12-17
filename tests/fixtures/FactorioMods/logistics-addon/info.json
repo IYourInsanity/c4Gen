@@ -1,0 +1,10 @@
+{
+  "name": "logistics-addon",
+  "version": "0.9.0",
+  "title": "Logistics Addon",
+  "dependencies": [
+    "base",
+    "? logistics-core >= 1.4",
+    "! legacy-belts"
+  ]
+}

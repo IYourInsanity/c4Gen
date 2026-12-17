@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://c4gen.dev/schema/analyzer-manifest.v1.json",
+  "title": "c4gen analyzer manifest v1",
+  "description": "c4gen-analyzer.json рядом с исполняемым файлом анализатора: кто он, как запускать, что умеет и что означают его виды.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "version",
+    "protocol",
+    "command"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Он же имя раздела конфига: analyzers.<id>."
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "description": "Что анализатор разбирает и что даёт — показывается во вкладке «Анализаторы» и подсказках."
+    },
+    "version": {
+      "type": "string"
+    },
+    "protocol": {
+      "type": "string",
+      "description": "Поддерживаемые версии протокола: «1» или «1-2»."
+    },
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "Запуск в режиме stdio, путь — относительно манифеста. Пример: [\"c4gen-factorio.exe\", \"--stdio\"]."
+    },
+    "detect": {
+      "type": "object",
+      "description": "По каким файлам анализатор узнаёт свой репозиторий (для автовключения и мастера).",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "type": "string",
+          "description": "JSON Schema раздела analyzers.<id>: по ней Desktop строит форму."
+        },
+        "category": {
+          "type": "string",
+          "description": "Название раздела в Desktop."
+        }
+      }
+    },
+    "elementKinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "c4"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "c4": {
+            "enum": [
+              "system",
+              "container",
+              "component",
+              "person",
+              "external"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "shape": {
+            "enum": [
+              "rectangle",
+              "person",
+              "browser",
+              "mobile",
+              "cylinder",
+              "storage",
+              "queue",
+              "component"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "relationKinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "semantics"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "semantics": {
+            "enum": [
+              "sync",
+              "async",
+              "data",
+              "dependency",
+              "conflict",
+              "proxy",
+              "hosts",
+              "uses"
+            ],
+            "description": "Смысл связи для общих правил: sync — циклы и цепочки (ARCH001–003), data — общие данные (DATA001), dependency/conflict — граф зависимостей."
+          },
+          "line": {
+            "enum": [
+              "solid",
+              "dashed",
+              "dotted"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "head": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "contractKinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "match",
+          "direction"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "match": {
+            "enum": [
+              "exact",
+              "path-template",
+              "glob",
+              "case-insensitive"
+            ]
+          },
+          "direction": {
+            "enum": [
+              "requirer-to-provider",
+              "provider-to-requirer"
+            ],
+            "description": "Куда смотрит стрелка: вызов → сервису (requirer-to-provider) или издатель → подписчику (provider-to-requirer)."
+          },
+          "ambiguity": {
+            "enum": [
+              "all",
+              "inferred",
+              "skip"
+            ],
+            "default": "inferred",
+            "description": "Несколько предоставляющих: связь со всеми, догадка с кандидатами или пропуск."
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "category",
+          "title",
+          "defaultSeverity"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "defaultSeverity": {
+            "enum": [
+              "Info",
+              "Warning",
+              "Error"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "help": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Markdown-темы справки Desktop."
+    },
+    "replaces": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*:[a-z0-9-]+$"
+      },
+      "description": "Источники других анализаторов, которые этот берёт на себя («dotnet:frontend»): пока он включён, тот анализатор их не разбирает."
+    },
+    "sources": {
+      "type": "array",
+      "description": "Виды источников, которые разбирает анализатор: заготовки записей sources[] в c4gen.json. Desktop предлагает по ним найденные файлы, оркестратор передаёт пути источников в настройку setting.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "Вид источника (sources[].kind)."
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "find": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Маски файлов-кандидатов от папки профиля."
+          },
+          "target": {
+            "enum": [
+              "file",
+              "folder"
+            ],
+            "default": "file",
+            "description": "В path источника пишется найденный файл или его папка."
+          },
+          "setting": {
+            "type": "string",
+            "description": "Ключ настроек анализатора, куда передаются абсолютные пути источников. Нет — анализатор встроен и читает реестр сам."
+          },
+          "multiple": {
+            "type": "boolean",
+            "default": true,
+            "description": "Настройка — список путей или один путь."
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Исключения по умолчанию для нового источника."
+          }
+        }
+      }
+    }
+  }
+}

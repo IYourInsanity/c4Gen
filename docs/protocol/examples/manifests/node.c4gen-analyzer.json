@@ -1,0 +1,103 @@
+{
+  "id": "node",
+  "name": "Node.js: фронты и сервисы",
+  "version": "0.1.0",
+  "protocol": "1",
+  "command": [
+    "c4gen-node.dll",
+    "--stdio"
+  ],
+  "detect": {
+    "files": [
+      "package.json",
+      "**/package.json"
+    ],
+    "exclude": [
+      "**/node_modules/**"
+    ]
+  },
+  "config": {
+    "schema": "node.config.schema.json",
+    "category": "Node.js"
+  },
+  "replaces": [
+    "dotnet:frontend"
+  ],
+  "elementKinds": [
+    {
+      "id": "spa",
+      "c4": "container",
+      "title": "Веб-приложение",
+      "shape": "browser"
+    },
+    {
+      "id": "ssr",
+      "c4": "container",
+      "title": "Веб-приложение с серверным рендерингом",
+      "shape": "browser"
+    },
+    {
+      "id": "mobile",
+      "c4": "container",
+      "title": "Мобильное приложение",
+      "shape": "mobile"
+    },
+    {
+      "id": "node-service",
+      "c4": "container",
+      "title": "Node-сервис"
+    }
+  ],
+  "relationKinds": [
+    {
+      "id": "http",
+      "title": "HTTP",
+      "semantics": "sync",
+      "line": "solid"
+    },
+    {
+      "id": "uses",
+      "title": "использует",
+      "semantics": "uses"
+    }
+  ],
+  "contractKinds": [
+    {
+      "id": "http.route",
+      "match": "path-template",
+      "direction": "requirer-to-provider"
+    }
+  ],
+  "rules": [
+    {
+      "id": "NODE001",
+      "category": "Node.js",
+      "title": "Адрес бэкенда зашит в код фронта",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "NODE002",
+      "category": "Node.js",
+      "title": "Нет lock-файла",
+      "defaultSeverity": "Info"
+    },
+    {
+      "id": "NODE003",
+      "category": "Node.js",
+      "title": "Lock-файлы разных менеджеров",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "NODE004",
+      "category": "Node.js",
+      "title": "Секрет в публичной переменной фронта",
+      "defaultSeverity": "Warning"
+    },
+    {
+      "id": "NODE005",
+      "category": "Node.js",
+      "title": "Разные версии пакета в рабочей области",
+      "defaultSeverity": "Info"
+    }
+  ]
+}

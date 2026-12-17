@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>v47 · Точечное сохранение</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .pop { position:absolute; right:24px; top:56px; width:620px; background:#2F2C36; border-radius:16px; box-shadow:0 12px 40px rgba(0,0,0,.6); padding:14px 16px; z-index:6; }
+  .diff { overflow: hidden; background: var(--code); border-radius:8px; padding:8px 0; font-family: "Cascadia Mono", Consolas, monospace; font-size:12px; line-height:1.65; }
+  .diff div { padding:0 12px; white-space:pre; }
+  .diff .add { background: rgba(38,166,154,.16); color:#A7F3EC; }
+  .diff .del { background: rgba(239,83,80,.14); color:#FFB4AB; }
+  .diff .cm { color:#8A8590; }
+  .diff .ctx { color: var(--text-muted); }
+</style></head>
+<body data-tab="settings" data-title="12 · v47 · Точечное сохранение JSONC (0.7.9)" data-ver="предложение">
+<template id="main">
+  <div class="content" style="padding:16px 24px;position:relative">
+    <div class="row">
+      <h2 style="font-size:22px;font-weight:500;margin:0">Настройки</h2><span class="hint">c4gen.json · Acme</span>
+      <span class="tag new" style="margin-left:8px">● 3 изменения</span>
+      <span class="grow"></span><span class="sw"></span><span class="soft" style="margin-right:8px" data-mark="4">JSON</span>
+      <span class="pill outlined">Перечитать</span><span class="pill primary">Сохранить · Ctrl+S ▾</span>
+    </div>
+    <div class="pop">
+      <div class="row"><b style="font-size:15px">Что изменится в c4gen.json</b><span class="grow"></span><span class="hint">3 ключа · комментарии и порядок сохранятся</span></div>
+      <div class="diff" style="margin-top:8px" data-mark="1">
+        <div class="ctx">  "elements": [</div>
+        <div class="cm">    // платёжный контур — согласовать с владельцем</div>
+        <div class="ctx">    { "type": "service", "id": "payments", "find": [{ "by": "project", "value": "Acme.Payments.Api" }] },</div>
+        <div class="del">    { "type": "resource", "id": "redis", "find": [{ "by": "section", "path": "Redis:*", "value": "redis:6379" }] },</div>
+        <div class="add">    { "type": "resource", "id": "redis", "kind": "redis", "find": [{ "by": "section", "path": "Redis:*", "value": "redis:6379" }] },</div>
+        <div class="ctx">    …</div>
+        <div class="add">    { "type": "resource", "id": "kafka", "title": "Kafka", "kind": "kafka" }</div>
+        <div class="ctx">  ],</div>
+        <div class="ctx">  "actors": [</div>
+        <div class="del">    { "id": "client", "title": "Клиент", "uses": [{ "to": "acme-portal" }] }</div>
+        <div class="add">    { "id": "client", "title": "Клиент", "uses": [{ "to": "acme_portal" }] }</div>
+      </div>
+      <div class="row" style="margin-top:10px"><span class="hint">Файл не менялся снаружи с открытия (14:05)</span><span class="grow"></span>
+        <span class="pill text">Отменить все</span><span class="pill primary">Сохранить</span></div>
+    </div>
+    <div class="row" style="align-items:stretch;gap:14px;flex:1;min-height:0">
+      <div class="sections" style="width:210px;flex:none">
+        <div class="s"><span class="ic">⚙</span>Общее</div><div class="s"><span class="ic">⌕</span>Источники</div>
+        <div class="s"><span class="ic">⌘</span>Системы</div><div class="s"><span class="ic">⛁</span>Ресурсы</div>
+        <div class="s on"><span class="ic">◇</span>Элементы<span class="cnt">● 2</span></div><div class="s"><span class="ic">☺</span>Акторы<span class="cnt">● 1</span></div>
+        <div class="s"><span class="ic">{}</span>Шаблоны</div><div class="s"><span class="ic">Aa</span>Именование</div>
+        <div class="s"><span class="ic">≡</span>Дополнительно</div><div class="s"><span class="ic">⛨</span>Качество</div>
+        <div class="s"><span class="ic">✣</span>Анализаторы</div><div class="s"><span class="ic">ƒ</span>Правила</div>
+      </div>
+      <div class="card grow" style="opacity:.35"><div class="panel-title">Элементы</div><div class="hint">таблица реестра…</div></div>
+    </div>
+  </div>
+  <div class="scrim" style="background:transparent;align-items:flex-end;justify-content:center;padding-bottom:28px;pointer-events:none">
+    <div class="dialog" style="width:640px" data-mark="2">
+      <h3>c4gen.json изменён снаружи</h3>
+      <p class="soft">После открытия файл поменяли (VS Code, git pull). Ваши правки касаются 3 ключей; снаружи изменены 2 других ключа — конфликтов нет.</p>
+      <div class="acts"><span class="pill text">Показать оба изменения</span><span class="pill outlined">Перечитать, мои правки — потерять</span><span class="pill primary">Сохранить поверх их изменений</span></div>
+    </div>
+  </div>
+</template>
+<section class="notes">
+  <div class="note"><h3><span class="num">1</span>Показать, что изменится, — до записи</h3>
+    <p>Сейчас <code>SerializeMinimal</code> переписывает файл целиком: пропадают комментарии, меняется порядок, и в git виден diff на весь файл. Даже после точечного сохранения пользователь не знает, что именно запишется.</p>
+    <p class="fix">«Сохранить ▾» → «Что изменится»: список ключей и строки до/после, с контекстом и комментариями. Ctrl+S сохраняет без вопроса.</p></div>
+  <div class="note"><h3><span class="num">2</span>Файл меняют снаружи</h3>
+    <p>Конфиг лежит в репозитории: его правят руками, приносит <code>git pull</code>, открыт в VS Code. Desktop держит копию в памяти и при сохранении молча затирает чужие правки.</p>
+    <p class="fix">Следить за файлом. При сохранении — трёхсторонне сравнить (открытый, текущий на диске, форма). Если затронуты разные ключи — слить; если одни и те же — диалог.</p></div>
+  <div class="note"><h3><span class="num">3</span>Удалили запись — а комментарий над ней?</h3>
+    <p>Комментарий «платёжный контур — согласовать…» относится к следующей строке. Удалили запись — комментарий должен уйти с ней. Добавили запись — куда её вставлять: в конец массива или рядом с записями того же типа?</p>
+    <p class="fix">Правило: комментарий над элементом массива принадлежит элементу. Новые записи — в конец массива (предсказуемо для diff).</p></div>
+  <div class="note"><h3><span class="num">4</span>Переключатель «JSON» — второй редактор того же файла</h3>
+    <p>Правка в сыром JSON и правка в форме — два источника изменений. Непонятно, что выиграет, если поправить оба до сохранения.</p>
+    <p class="fix">Переключение в JSON при несохранённой форме — сначала «Что изменится». Сырой JSON показывать с выделением изменённых строк.</p></div>
+</section>
+<script src="assets/shell.js"></script>
+</body></html>
