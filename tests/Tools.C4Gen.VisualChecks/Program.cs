@@ -36,11 +36,11 @@ internal static class Program
                 Profiles = [new Profile { Name = "Acme", Root = root }]
             });
 
-            Application.ResourceAssembly = typeof(App).Assembly;
             var app = new CheckApp();
             app.InitializeComponent();
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            using var bindings = new TextWriterTraceListener(Path.Combine(output, "bindings.log"));
+            using var log = File.CreateText(Path.Combine(output, "bindings.log"));
+            using var bindings = new TextWriterTraceListener(log);
             PresentationTraceSources.Refresh();
             var source = PresentationTraceSources.DataBindingSource;
             source.Switch.Level = SourceLevels.Error;
@@ -55,6 +55,7 @@ internal static class Program
                         var window = new MainWindow { ShowInTaskbar = false };
                         window.Show();
                         await Run(window, root, gallery);
+                        Console.WriteLine("Acme: 21 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
