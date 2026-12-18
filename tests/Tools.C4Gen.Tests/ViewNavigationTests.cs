@@ -4,6 +4,25 @@ namespace Tools.C4Gen.Tests;
 
 public class ViewNavigationTests
 {
+    [Fact]
+    public void Manual_examples_in_comments_are_not_views()
+    {
+        const string text = """
+            // view registration_flow { title 'Пример' }
+            /* view disabled { } */
+            views {
+              view no_title { }
+              dynamic view payment {
+                // title 'Старый заголовок'
+                title 'Оплата'
+              }
+            }
+            """;
+        var entries = LikeC4View.FromSource(text, "manual/pay.c4").ToArray();
+        Assert.Equal(new[] { "no_title", "payment" }, entries.Select(v => v.Id));
+        Assert.Equal(new[] { "no_title", "Оплата" }, entries.Select(v => v.Title));
+    }
+
     [Theory]
     [InlineData("http://localhost:5137/", false, "http://localhost:5137/view/system_internal/")]
     [InlineData("https://c4gen.preview/index.html", true, "https://c4gen.preview/index.html#/view/system_internal/")]

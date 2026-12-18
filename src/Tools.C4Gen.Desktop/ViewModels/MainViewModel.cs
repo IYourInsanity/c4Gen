@@ -608,6 +608,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Result = r;
         foreach (var relation in r.Relations.OrderBy(x => x.Source).ThenBy(x => x.Target)) Relations.Add(relation);
         Preview.SetModel(r.OutputDir, changed: !check);
+        if (Editor.SelectedSection?.Nodes is [Tools.C4Gen.Desktop.Editor.ViewsNode views]) views.Attach(r, Preview.Views);
         Quality.Show(r.Quality);
         if (Nav.Current == NavPage.Changes) _ = Changes.LoadCommand.ExecuteAsync(null);
         if (Nav.Current == NavPage.Analyzers) _ = Analyzers.RefreshCommand.ExecuteAsync(null);

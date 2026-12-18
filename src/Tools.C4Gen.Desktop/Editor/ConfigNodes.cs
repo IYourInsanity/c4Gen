@@ -1393,7 +1393,7 @@ public sealed class SectionNode(string title, string icon, IReadOnlyList<ConfigN
     public string Page { get; } = page;
     public string Icon { get; } = icon;
     public IReadOnlyList<ConfigNode> Nodes { get; } = nodes;
-    public bool HasOwnScroll => Nodes is [SourceListNode or ObjectTableNode];
+    public bool HasOwnScroll => Nodes is [SourceListNode or ObjectTableNode or ViewsNode];
 
     private bool hasChanges;
 
@@ -1458,6 +1458,7 @@ public static class NodeFactory
         ["Ресурсы"] = "Database",
         ["Элементы"] = "ShapeOutline",
         ["Акторы"] = "AccountGroupOutline",
+        ["Схемы"] = "ViewGridOutline",
         ["Шаблоны"] = "CodeJson",
         ["Именование"] = "FormatLetterCase",
         ["Дополнительно"] = "Tune",
@@ -1562,6 +1563,8 @@ public static class NodeFactory
     private static ConfigNode? BuildProperty(object owner, PropertyInfo p, EditorContext ctx)
     {
         var type = p.PropertyType;
+        if (owner is Tools.C4Gen.Config.C4GenConfig root && type == typeof(Tools.C4Gen.Config.ViewsConfig))
+            return new ViewsNode(root.Views, ctx.Changed);
         var name = DisplayName(p);
         var description = DescriptionOf(p);
 

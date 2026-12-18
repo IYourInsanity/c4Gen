@@ -180,12 +180,6 @@ public sealed partial class LikeC4Server : IDisposable
     [GeneratedRegex(@"https?://(?:localhost|127\.0\.0\.1|\[::1\]):\d+/?[^\s]*", RegexOptions.IgnoreCase)]
     private static partial Regex UrlPattern();
 
-    [GeneratedRegex(@"\bview\s+([A-Za-z_][\w-]*)(?:\s+of\s+[\w.]+)?\s*\{", RegexOptions.Multiline)]
-    private static partial Regex ViewPattern();
-
-    [GeneratedRegex(@"\btitle\s+'((?:\\'|[^'])*)'")]
-    private static partial Regex TitlePattern();
-
     /// <summary>Вью из .c4 модели (сгенерированные и manual/): id и заголовок (по нему строится дерево).</summary>
     public static List<LikeC4View> ReadViews(string outDir)
     {
@@ -194,13 +188,7 @@ public sealed partial class LikeC4Server : IDisposable
         foreach (var file in System.IO.Directory.EnumerateFiles(outDir, "*.c4", SearchOption.AllDirectories))
         {
             if (file.Contains(Path.DirectorySeparatorChar + ".c4gen" + Path.DirectorySeparatorChar)) continue;
-            var text = File.ReadAllText(file);
-            foreach (Match match in ViewPattern().Matches(text))
-            {
-                var body = text.Substring(match.Index + match.Length, Math.Min(400, text.Length - match.Index - match.Length));
-                var title = TitlePattern().Match(body) is { Success: true } t ? t.Groups[1].Value.Replace("\\'", "'") : match.Groups[1].Value;
-                result.Add(new LikeC4View(match.Groups[1].Value, title, Path.GetRelativePath(outDir, file)));
-            }
+            result.AddRange(LikeC4View.FromSource(File.ReadAllText(file), Path.GetRelativePath(outDir, file)));
         }
         return result.GroupBy(v => v.Id).Select(g => g.First()).OrderBy(v => v.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
     }

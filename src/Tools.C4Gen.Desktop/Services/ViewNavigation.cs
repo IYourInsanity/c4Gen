@@ -1,9 +1,33 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using Tools.C4Gen.Output;
 
 namespace Tools.C4Gen.Desktop.Services;
 
-public sealed record LikeC4View(string Id, string Title, string Source = "", string[]? Elements = null)
+public sealed partial record LikeC4View(string Id, string Title, string Source = "", string[]? Elements = null)
 {
+    [GeneratedRegex(@"\bview\s+([A-Za-z_][\w-]*)(?:\s+of\s+[\w.]+)?\s*\{", RegexOptions.Multiline)]
+    private static partial Regex ViewPattern();
+
+    [GeneratedRegex(@"\btitle\s+'((?:\\'|[^'])*)'")]
+    private static partial Regex TitlePattern();
+
+    // До экспорта читаем только объявления в коде. Позиции строк сохраняет ManualRefs.
+    public static IEnumerable<LikeC4View> FromSource(string text, string source)
+    {
+        var code = ManualRefs.Code(text);
+        foreach (Match match in ViewPattern().Matches(code))
+        {
+            var id = match.Groups[1].Value;
+            var start = match.Index + match.Length;
+            var end = code.IndexOf('}', start);
+            var body = text[start..(end < 0 ? text.Length : end)];
+            var title = TitlePattern().Matches(body).Cast<Match>()
+                .FirstOrDefault(t => code[start + t.Index] == 't');
+            yield return new LikeC4View(id, title?.Groups[1].Value.Replace("\\'", "'") ?? id, source);
+        }
+    }
+
     public static LikeC4View[] FromExport(string json)
     {
         using var document = JsonDocument.Parse(json);

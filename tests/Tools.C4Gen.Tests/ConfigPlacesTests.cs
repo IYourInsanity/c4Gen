@@ -8,7 +8,7 @@ public class ConfigPlacesTests
     [Fact]
     public void Settings_have_no_sections_edited_elsewhere()
     {
-        Assert.Equal(new[] { "Общее", "Источники", "Системы", "Элементы", "Акторы" }, ConfigPlaces.SettingsSections().ToArray());
+        Assert.Equal(new[] { "Общее", "Источники", "Системы", "Элементы", "Акторы", "Схемы" }, ConfigPlaces.SettingsSections().ToArray());
     }
 
     [Theory]
@@ -22,6 +22,7 @@ public class ConfigPlacesTests
     [InlineData("analyzers.node", "analyzers/node")]
     [InlineData("elements[3].find[0].value", "settings/Элементы")]
     [InlineData("actors", "settings/Акторы")]
+    [InlineData("views.custom[0].tags", "settings/Схемы")]
     [InlineData("sources[0].system", "settings/Источники")]
     [InlineData("systems", "settings/Системы")]
     [InlineData("name", "settings/Общее")]

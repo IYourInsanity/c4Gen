@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><title>v49 · Схемы</title>
+<html lang="ru"><head><meta charset="utf-8"><title>v68 · Схемы</title>
 <link rel="stylesheet" href="assets/app.css">
 <style>
-  .vl { width:300px; flex:none; background: var(--card); border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:1px; }
+  .vl { width:274px; flex:none; background: var(--card); border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:1px; }
   .vl .g { font-size:11px; color: var(--text-muted); text-transform:uppercase; letter-spacing:.06em; margin:8px 8px 2px; }
   .vl .v { display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:16px; color: var(--text-soft); }
   .vl .v.on { background: var(--selected); color: var(--text); }
@@ -12,40 +12,43 @@
   .ch.x::after { content:"✕"; font-size:10px; color: var(--text-muted); margin-left:4px; }
   .ch.add { background:transparent; border:1px dashed var(--outline-hi); color: var(--primary); }
   .ch.neg { background: rgba(239,83,80,.14); color:#FF8A80; }
+.vl .v {font-size:13px}
+  .card.col.grow {padding:20px;align-self:start}
+  .card.flat {background:var(--code);padding:16px}
+  .field {max-width:100%}
+  .card .row {flex-wrap:wrap}
+  .fname {margin-top:8px}
+  .vl .v.on {margin:4px 0}
 </style></head>
-<body data-tab="settings" data-title="14 · v49 · Раздел «Схемы» (0.7.13)" data-ver="предложение">
+<body data-rail="grouped" data-tab="settings" data-title="14 · v68 · Раздел «Схемы» (0.7.13)" data-ver="согласовано">
 <template id="main">
   <div class="content" style="padding:16px 24px">
     <div class="row">
       <h2 style="font-size:22px;font-weight:500;margin:0">Настройки</h2><span class="hint">c4gen.json · Acme</span>
-      <span class="grow"></span><span class="pill outlined">Перечитать</span><span class="pill primary">Сохранить · Ctrl+S</span>
+      <span class="grow"></span><span class="pill outlined">Конфиг из проекта</span>
     </div>
     <div class="row" style="align-items:stretch;gap:14px;flex:1;min-height:0">
-      <div class="sections" style="width:210px;flex:none">
+      <div class="sections" style="width:180px;flex:none">
         <div class="s"><span class="ic">⚙</span>Общее</div><div class="s"><span class="ic">⌕</span>Источники</div>
-        <div class="s"><span class="ic">⌘</span>Системы</div><div class="s"><span class="ic">⛁</span>Ресурсы</div>
-        <div class="s"><span class="ic">◇</span>Элементы<span class="cnt">10</span></div><div class="s"><span class="ic">☺</span>Акторы</div>
-        <div class="s on"><span class="ic">▦</span>Схемы<span class="cnt">5</span></div>
-        <div class="s"><span class="ic">{}</span>Шаблоны</div><div class="s"><span class="ic">Aa</span>Именование</div>
-        <div class="s"><span class="ic">≡</span>Дополнительно</div><div class="s"><span class="ic">⛨</span>Качество</div>
-        <div class="s"><span class="ic">✣</span>Анализаторы</div><div class="s"><span class="ic">ƒ</span>Правила</div>
-      </div>
+        <div class="s"><span class="ic">⌘</span>Системы</div><div class="s"><span class="ic">◇</span>Элементы</div><div class="s"><span class="ic">☺</span>Акторы</div>
+        <div class="s on"><span class="ic">▦</span>Схемы</div>
+        </div>
       <div class="vl" data-mark="1">
         <div class="row" style="padding:2px 4px"><span class="pill outlined small">＋ Схема ▾</span><span class="grow"></span></div>
         <div class="g">Авто</div>
         <div class="v"><span class="sw on"></span>Ландшафт<span class="n">1</span></div>
-        <div class="v"><span class="sw on"></span>Система — для каждой<span class="n">2</span></div>
-        <div class="v"><span class="sw on"></span>Контейнер — для каждого<span class="n">5 · кроме 1</span></div>
+        <div class="v"><span class="sw on"></span>Системы и контексты<span class="n">2</span></div>
+        <div class="v"><span class="sw on"></span>Компоненты<span class="n">кроме 1</span></div>
         <div class="g">Домены</div>
         <div class="v on"><span class="sw on"></span>Платежи<span class="n">тег payments</span></div>
         <div class="g">Фокус</div>
         <div class="v"><span class="sw on"></span>Внешний шлюз ±1<span class="n">7 элементов</span></div>
         <div class="v"><span class="sw"></span>История ±2<span class="n">выкл.</span></div>
         <div class="g">Ручные (manual/*.c4)</div>
-        <div class="v muted">Оплата полиса — динамическая<span class="n">только чтение</span></div>
+        <div class="v muted">Оплата полиса<span class="n">только чтение</span></div>
       </div>
-      <div class="card col grow" style="min-width:0;gap:6px">
-        <div class="row"><b style="font-size:16px">Платежи</b><span class="tag">домен</span><span class="grow"></span><span class="pill text small">Открыть на схеме</span><span class="pill text small danger">Удалить</span></div>
+      <div class="card col grow" style="min-width:0;gap:6px;overflow:auto">
+        <div class="row"><b style="font-size:16px">Платежи — домен</b><span class="tag">домен</span><span class="grow"></span><span class="pill text small">Открыть на схеме ↗</span><span class="pill text small danger">Удалить</span></div>
         <div class="fname">Заголовок</div><div class="field" style="width:420px">Платежи — домен</div>
         <div class="fname">id схемы</div><div class="field mono" style="width:420px">domain_payments</div><div class="fhint">На него ссылаются manual/*.c4 и ссылки из Obsidian — меняйте осторожно.</div>
         <div class="fname" style="margin-top:12px">Что показывать</div>
@@ -57,7 +60,7 @@
           <span>и соседей на</span><span class="ch">0 ▾</span><span>шагов</span>
         </div>
         <div class="card flat col" style="gap:6px;margin-top:10px" data-mark="3">
-          <div class="row"><b>Войдёт: 6 элементов, 9 связей</b><span class="hint">по модели генерации 14:32</span></div>
+          <div class="row"><b>Войдёт: 6 элементов, 9 связей</b><span class="hint">пример · модель Acme</span></div>
           <div class="row" style="flex-wrap:wrap;gap:6px">
             <span class="tag">Платежи</span><span class="tag">БД платежей</span><span class="tag">Скоринг партнёра</span><span class="tag">Внешний шлюз</span><span class="tag">Внутренний шлюз</span><span class="tag">Kafka</span>
           </div>
@@ -72,7 +75,7 @@
 <section class="notes">
   <div class="note"><h3><span class="num">1</span>Автосхемы — правила, а не список</h3>
     <p>На рабочем репозитории контейнеров десятки. Если каждая автосхема — отдельная строка с флажком, раздел превращается в простыню, и новый сервис надо не забыть включить.</p>
-    <p class="fix">Одна строка «Контейнер — для каждого» с исключениями (кроме 1). Отдельная строка появляется только у схемы с правкой.</p></div>
+    <p class="fix">Одна строка «Компоненты» с исключениями (кроме 1). Отдельная строка появляется только у схемы с правкой.</p></div>
   <div class="note"><h3><span class="num">2</span>Фильтр — фразой, а не таблицей условий</h3>
     <p>Включить/исключить по типу, тегу и системе, плюс соседи на N шагов — это И/ИЛИ, которые в таблице условий никто не прочтёт.</p>
     <p class="fix">Одна фраза с чипами: внутри чипов одной группы — ИЛИ, между группами — И, «кроме» — НЕ. Для «фокуса» — та же фраза, начиная с «элемент X и соседи на N шагов».</p></div>
@@ -80,7 +83,7 @@
     <p>Ошибка в теге даёт пустую схему, и узнаёшь об этом только после генерации и открытия «Схемы».</p>
     <p class="fix">Счётчик и список «войдёт» по модели последней генерации — сразу при правке. «Не вошли» — ближайшие промахи (есть тег, но отсечены «кроме»). Пусто — красным.</p></div>
   <div class="note"><h3>Где смотреть</h3>
-    <p>«Открыть на схеме» ведёт в «Схему» на этот вид. В «Схеме» у автосхемы — обратная ссылка «настроить» сюда (см. <a href="17-schema-tree.html">17</a>: группы дерева).</p></div>
+    <p>«Открыть на схеме ↗» ведёт в «Схему» на этот вид. В «Схеме» у автосхемы — обратная ссылка «настроить» сюда (см. <a href="17-schema-tree.html">17</a>: группы дерева).</p></div>
 </section>
 <script src="assets/shell.js"></script>
 </body></html>

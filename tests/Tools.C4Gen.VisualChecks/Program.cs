@@ -56,7 +56,7 @@ internal static class Program
                         window.Show();
                         await Run(window, root, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 36 PNG");
+                        Console.WriteLine("Acme: 42 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -103,6 +103,17 @@ internal static class Program
             throw new InvalidOperationException("После проверки сводка не обновилась");
         vm.Nav.OpenModel(ModelView.Summary);
         await gallery.Capture(window, "summary-check", summary: true);
+        vm.RevealConfig("Схемы", "domain_gateways");
+        await gallery.Capture(window, "views");
+        var views = vm.Editor.SelectedSection!.Nodes.OfType<ViewsNode>().Single();
+        var excluded = views.Terms.Single(t => t.Label == "Кроме тегов");
+        excluded.Add("gateway");
+        vm.Editor.Refresh();
+        if (views.Selected?.Dirty != true) throw new InvalidOperationException("Правка схемы не отмечена");
+        await gallery.Capture(window, "views-empty");
+        excluded.Remove("gateway");
+        vm.Editor.Refresh();
+        if (views.Empty || views.Selected?.Dirty != false) throw new InvalidOperationException("Фильтр не восстановился");
         vm.Nav.Open(NavPage.Settings);
         foreach (var (title, name) in new[] { ("Источники", "sources"), ("Системы", "systems"), ("Элементы", "elements"), ("Акторы", "actors") })
         {

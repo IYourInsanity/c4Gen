@@ -48,6 +48,21 @@ internal sealed class Gallery(string output)
             using (var stream = File.Create(Path.Combine(output, id + ".png"))) encoder.Save(stream);
             pages.Add(id);
             var controls = Descendants(surface).OfType<FrameworkElement>().Where(x => x.IsVisible).ToArray();
+            if (name.StartsWith("views", StringComparison.Ordinal))
+            {
+                var node = controls.OfType<ListBox>().Select(l => l.DataContext).OfType<ViewsNode>().FirstOrDefault();
+                if (node is null || node.Id != "domain_gateways" || !node.CanOpen
+                    || !controls.OfType<TextBlock>().Any(t => t.Text == node.Summary))
+                    throw new InvalidOperationException(id + " · нет схемы или предпросмотра");
+                if (node.Empty != (name == "views-empty"))
+                    throw new InvalidOperationException(id + " · неверный результат фильтра");
+                // Поля этой карточки привязаны к ViewsNode напрямую, без ScalarNode.
+                foreach (var value in new[] { node.Title, node.Id })
+                    if (!controls.OfType<TextBox>().Any(t => ReferenceEquals(t.DataContext, node)
+                        && t.Text == value && t.ActualWidth >= 120 && t.ActualHeight >= 24))
+                        LayoutError($"{id} · нет видимого поля схемы «{value}»");
+                continue;
+            }
             if (name.StartsWith("sources", StringComparison.Ordinal))
             {
                 var list = controls.OfType<Tools.C4Gen.Desktop.Views.SourceListBox>().Single();

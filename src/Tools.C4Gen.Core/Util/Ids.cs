@@ -29,6 +29,8 @@ public static class Ids
         "nodes", "edge", "edges", "participant", "default",
     };
 
+    internal static bool IsReserved(string id) => Reserved.Contains(id);
+
     public static string ToId(string raw)
     {
         var s = WordBoundary.Replace(raw.Trim(), "_");

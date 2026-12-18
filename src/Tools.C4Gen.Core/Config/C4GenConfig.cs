@@ -58,6 +58,10 @@ public sealed class C4GenConfig
     [Description("Кто работает с системой (клиент, оператор) и с какими элементами реестра.")]
     public List<ActorConfig> Actors { get; set; } = [];
 
+    [Category("Схемы")]
+    [Description("Автоматические схемы, домены и фокус на элементе.")]
+    public ViewsConfig Views { get; set; } = new();
+
     /// <summary>Справочник видов ресурсов: встроенные + .c4gen/catalogs/resource-kinds.json (читает <see cref="Normalize"/>).</summary>
     [JsonIgnore]
     public List<ResourceKindDef> ResourceKinds { get; set; } = global::Tools.C4Gen.Config.ResourceKinds.BuiltIn.ToList();
@@ -158,6 +162,8 @@ public sealed class C4GenConfig
             throw new JsonException($"c4gen.json{where}: {ex.Message} Старые форматы не читаются: поле, которого нет в формате c4gen, " +
                                     "уберите или перенесите по c4gen.example.jsonc и справке.", ex.Path, ex.LineNumber, ex.BytePositionInLine, ex);
         }
+        if (config.Views is null) throw new JsonException("$.views: нужен объект.", "$.views", null, null);
+        config.Views.Validate();
         config.ValidateFinds();
         config.Normalize(baseDirectory, keepEmpty);
         return config;

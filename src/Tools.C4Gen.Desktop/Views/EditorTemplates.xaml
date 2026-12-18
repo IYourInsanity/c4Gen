@@ -4,6 +4,10 @@
                     xmlns:ed="clr-namespace:Tools.C4Gen.Desktop.Editor"
                     xmlns:v="clr-namespace:Tools.C4Gen.Desktop.Views">
 
+  <DataTemplate DataType="{x:Type ed:ViewsNode}">
+    <v:ViewsEditor />
+  </DataTemplate>
+
   <DataTemplate DataType="{x:Type ed:GatewayDetails}">
     <Expander Header="{Binding Heading}" HorizontalContentAlignment="Stretch" Margin="0,6" Padding="0">
       <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

@@ -58,6 +58,8 @@ public class ConfigTests
         var props = doc.RootElement.GetProperty("properties");
         Assert.True(props.TryGetProperty("elements", out _));
         Assert.True(props.TryGetProperty("actors", out _));
+        Assert.True(props.TryGetProperty("views", out _));
+        Assert.Contains("groupBySystems", schema);
         Assert.True(props.GetProperty("name").TryGetProperty("description", out _));
         Assert.Contains("x-category", schema);
     }

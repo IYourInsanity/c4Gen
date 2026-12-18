@@ -598,6 +598,11 @@ public sealed partial class ConfigEditorViewModel : ObservableObject, IUnsavedSo
             : null;
         var linksBefore = LinkProblems;
         CheckLinks(problems);
+        if (!IsRawMode)
+        {
+            try { Config.Views.Validate(); }
+            catch (JsonException ex) { problems.Add(new UnsavedProblem(ex.Message, NavPage.Settings, "Схемы")); }
+        }
         Problems = problems;
         IsDirty = Changes.Count > 0;
         ApplyDots();
@@ -623,7 +628,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject, IUnsavedSo
             NavPage.Analyzers => place?.Section is { } id ? "Анализаторы › " + id : "Анализаторы",
             _ => "Настройки › " + (place?.Section ?? "Общее"),
         };
-        var key = change.Segments.Count > 1 && change.Segments[1].IsItem ? change.Segments[1].Name : null;
+        var key = change.Segments.Count > 1 && change.Segments[1].IsItem ? change.Segments[1].Name
+            : change.KeyUnder("views.custom") ?? change.KeyUnder("views.auto");
         // кусок файла — у первого изменения, которое его дало (запись переписана одной правкой — кусок один)
         var edit = fragments?.EditFor(change.Path);
         if (edit is not null && !shown.Add(edit)) edit = null;
@@ -858,6 +864,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject, IUnsavedSo
         {
             section.HasChanges = KeyChanges.Any(c => c.Place is { } p && p.Page == section.Page
                                                      && (p.Page != ConfigPlace.Settings || p.Section == section.Title));
+            foreach (var views in section.Nodes.OfType<ViewsNode>()) views.ApplyDots(KeyChanges);
             foreach (var list in section.Nodes.OfType<ObjectListNode>())
             {
                 if (list.JsonPath is not { } path) continue;
@@ -897,6 +904,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject, IUnsavedSo
     {
         saveNote = null;
         if (IsRawMode && !TryParseRaw()) return false;
+        try { Config.Views.Validate(); }
+        catch (JsonException ex) { saveNote = ex.Message; return false; }
         saving = true;
         try
         {
@@ -1304,6 +1313,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject, IUnsavedSo
         if (key is null || SelectedSection is null) return;
         foreach (var node in SelectedSection.Nodes)
         {
+            if (node is ViewsNode views) views.Select(key);
             if (node is DictionaryNode dict) dict.Select(key);
             if (node is ObjectTableNode table)
             {
