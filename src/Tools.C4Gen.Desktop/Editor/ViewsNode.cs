@@ -175,7 +175,7 @@ public sealed class ViewsNode : ConfigNode
             var tags = elements.SelectMany(e => e.Tags).Distinct().Order().ToArray();
             if (v.Focus is null)
             {
-                Terms.Add(new("Показывать", v.Types, ElementEntry.Types.Concat(elements.Select(e => e.Kind)).Distinct().ToArray(), Changed));
+                Terms.Add(new("Типы элементов", v.Types, ElementEntry.Types.Concat(elements.Select(e => e.Kind)).Distinct().ToArray(), Changed));
                 Terms.Add(new("Из систем", v.Systems, elements.Where(e => e.Kind == "system").Select(e => e.Id).ToArray(), Changed));
                 Terms.Add(new("С тегом", v.Tags, tags, Changed));
             }
@@ -216,7 +216,7 @@ public sealed class ViewsNode : ConfigNode
             var result = graph.Select(v);
             Empty = result.Elements.Count == 0;
             Summary = Empty ? "Ничего не войдёт. Проверьте условия и исключения."
-                : $"Войдёт · элементов {result.Elements.Count} · связей {result.Relations.Count}";
+                : $"Войдёт элементов — {result.Elements.Count}   ·   Связей — {result.Relations.Count}";
             Included = string.Join("  ·  ", result.Elements.Take(24).Select(e => e.Title))
                 + (result.Elements.Count > 24 ? $"  +{result.Elements.Count - 24}" : "");
             if (result.Excluded.Count > 0) Excluded = "Не вошли · " + string.Join(", ", result.Excluded.Take(24).Select(e => e.Fqn));
