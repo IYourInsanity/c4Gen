@@ -48,7 +48,16 @@ internal sealed class Gallery(string output)
             using (var stream = File.Create(Path.Combine(output, id + ".png"))) encoder.Save(stream);
             pages.Add(id);
             var controls = Descendants(surface).OfType<FrameworkElement>().Where(x => x.IsVisible).ToArray();
-            if (name.StartsWith("sources", StringComparison.Ordinal))
+            if (name.StartsWith("views", StringComparison.Ordinal))
+            {
+                var node = controls.OfType<ListBox>().Select(l => l.DataContext).OfType<ViewsNode>().FirstOrDefault();
+                if (node is null || node.Id != "domain_gateways" || !node.CanOpen
+                    || !controls.OfType<TextBlock>().Any(t => t.Text == node.Summary))
+                    throw new InvalidOperationException(id + " · нет схемы или предпросмотра");
+                if (node.Empty != (name == "views-empty"))
+                    throw new InvalidOperationException(id + " · неверный результат фильтра");
+            }
+            else if (name.StartsWith("sources", StringComparison.Ordinal))
             {
                 var list = controls.OfType<Tools.C4Gen.Desktop.Views.SourceListBox>().Single();
                 var sources = (SourceListNode)list.DataContext;

@@ -7,6 +7,7 @@
 - [sources](c4gen:help/05-sources) — где искать: солюшены, конфиги, фронты, спеки.
 - [systems](c4gen:help/06-systems) — что в какой системе (контуре).
 - [elements](c4gen:help/08-elements) — реестр элементов: сервисы, фронты, библиотеки, ресурсы и внешние системы; акторы — отдельно.
+- [views](c4gen:help/21-views) — автоматические схемы, домены и фокус.
 - [ресурсы в реестре](c4gen:help/07-resources) — базы, брокеры, IdP, внешние системы: способы поиска.
 - [httpConfigTemplates](c4gen:help/09-templates) — ваша схема описания внешних вызовов в appsettings.
 - [naming, exclude, advanced](c4gen:help/10-exclude) — имена, исключения, тонкие настройки.

@@ -81,10 +81,10 @@ public static class LikeC4Writer
         RenderLandscape(model, layout);
         RenderSolutions(model, layout);
         RenderRelations(model, layout);
-        RenderViews(model, layout);
+        RenderViews(model, layout, config.Views);
 
         var files = new List<GeneratedFile> { new("_spec/spec.c4", header + RenderSpec(model)) };
-        foreach (var file in layout.ModelParts.Keys.Concat(layout.ViewParts.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        foreach (var file in layout.ModelParts.Keys.Concat(layout.ViewParts.Where(p => p.Value.Length > 0).Select(p => p.Key)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             var sb = new StringBuilder(header);
             if (layout.ModelParts.TryGetValue(file, out var modelPart) && modelPart.Length > 0)
@@ -225,21 +225,30 @@ public static class LikeC4Writer
     private static string TreeTitle(params string[] segments) =>
         string.Join(" / ", segments.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim().Replace("/", "∕")));
 
-    private static void RenderViews(C4Model model, Layout layout)
+    private static void RenderViews(C4Model model, Layout layout, ViewsConfig views)
     {
+        var auto = views.Auto;
+        var overridden = views.Custom.Select(v => v.Id).ToHashSet(StringComparer.Ordinal);
+        bool Emit(string id) => !overridden.Contains(id);
+
         // Корень дерева: общий ландшафт.
         var landscape = layout.Views($"{LandscapeDir}/views.c4");
-        landscape.Append("  view index {\n");
-        landscape.Append($"    title {Str("Ландшафт · " + model.Title)}\n");
-        landscape.Append("    include *\n");
-        foreach (var libs in model.Roots.Where(r => r.Kind == "libraries")) landscape.Append($"    exclude {libs.Fqn}\n");
-        landscape.Append("    autoLayout TopBottom\n  }\n");
+        if (auto.Landscape && Emit("index"))
+        {
+            landscape.Append("  view index {\n");
+            landscape.Append($"    title {Str("Ландшафт · " + model.Title)}\n");
+            landscape.Append("    include *\n");
+            foreach (var libs in model.Roots.Where(r => r.Kind == "libraries")) landscape.Append($"    exclude {libs.Fqn}\n");
+            landscape.Append("    autoLayout TopBottom\n  }\n");
+        }
 
         foreach (var system in model.Roots.Where(r => r.Kind == "system" && r.Children.Count > 0).OrderBy(r => r.Id, StringComparer.Ordinal))
-            AppendView(landscape, $"system_{system.Id}", system.Fqn, TreeTitle(LandscapeDir, "systems", system.Title), ["*"]);
+            if (auto.System && Emit($"system_{system.Id}"))
+                AppendView(landscape, $"system_{system.Id}", system.Fqn, TreeTitle(LandscapeDir, "systems", system.Title), ["*"]);
 
         foreach (var libs in model.Roots.Where(r => r.Kind == "libraries"))
-            AppendView(landscape, $"libs_{libs.Id}", libs.Fqn, TreeTitle(LandscapeDir, "shared-libs", libs.Title), ["*"]);
+            if (Emit($"libs_{libs.Id}"))
+                AppendView(landscape, $"libs_{libs.Id}", libs.Fqn, TreeTitle(LandscapeDir, "shared-libs", libs.Title), ["*"]);
 
         var byFqn = model.AllElements().ToDictionary(e => e.Fqn, StringComparer.Ordinal);
         foreach (var (solution, systems) in model.Solutions)
@@ -252,6 +261,7 @@ public static class LikeC4Writer
             foreach (var fqn in systems)
             {
                 var system = byFqn[fqn];
+                if (!auto.System || !Emit($"context_{viewPrefix}_{system.Id}")) continue;
                 if (context.Length > 0) context.Append('\n');
                 context.Append($"  view context_{viewPrefix}_{system.Id} {{\n");
                 context.Append($"    title {Str(TreeTitle(dir, "1-context", system.Title))}\n");
@@ -272,12 +282,14 @@ public static class LikeC4Writer
                 if (own.Count == 0) continue;
 
                 var includes = own.Select(c => c.Fqn).Concat(own.Select(c => $"-> {c.Fqn} ->")).ToArray();
-                AppendView(containersViews, $"containers_{viewPrefix}_{system.Id}", fqn, TreeTitle(dir, "2-containers", system.Title), includes);
+                if (auto.System && Emit($"containers_{viewPrefix}_{system.Id}"))
+                    AppendView(containersViews, $"containers_{viewPrefix}_{system.Id}", fqn, TreeTitle(dir, "2-containers", system.Title), includes);
 
                 // Окружение элемента с тегом focus (его ставит анализатор: основной мод, сервис в фокусе…):
                 // всё в его системе и все связи с ним, сам он выделен цветом.
                 foreach (var focus in own.Where(c => c.Tags.Contains("focus")))
                 {
+                    if (!Emit("focus_" + focus.Fqn.Replace('.', '_'))) continue;
                     containersViews.Append('\n');
                     containersViews.Append($"  view focus_{focus.Fqn.Replace('.', '_')} of {fqn} {{\n");
                     containersViews.Append($"    title {Str(TreeTitle(dir, "2-containers", "Окружение · " + focus.Title))}\n");
@@ -295,6 +307,9 @@ public static class LikeC4Writer
                          .Where(x => string.Equals(x.Key.OwningSolution, solution, StringComparison.OrdinalIgnoreCase))
                          .OrderBy(x => x.Key.Title, StringComparer.OrdinalIgnoreCase))
             {
+                if (!auto.Container.Enabled || auto.Container.Except.Contains(container.Id)
+                    || auto.Container.Except.Contains(container.Fqn)
+                    || !Emit("components_" + container.Fqn.Replace('.', '_'))) continue;
                 var includes = new List<string> { "*" };
                 includes.AddRange(container.DescendantsAndSelf()
                     .Where(e => e != container && e.Children.Count > 0)
@@ -302,6 +317,26 @@ public static class LikeC4Writer
                 AppendView(layout.Views(file), "components_" + container.Fqn.Replace('.', '_'), container.Fqn,
                     TreeTitle(dir, "3-components", container.Title), includes);
             }
+        }
+
+        if (!views.Custom.Any(v => v.Enabled)) return;
+        var filter = new ViewFilter(model);
+        var custom = layout.Views("views/custom.c4");
+        foreach (var view in views.Custom.Where(v => v.Enabled))
+        {
+            var selection = filter.Select(view);
+            var rules = selection.Elements.Select(e => e.Fqn).ToList();
+            if (!view.Technology)
+                rules.AddRange(selection.Relations.Select(r => $"{r.Source} -> {r.Target} with {{ technology '' }}")
+                    .Distinct().Order(StringComparer.Ordinal));
+            if (custom.Length > 0) custom.Append('\n');
+            custom.Append($"  view {view.Id} {{\n    title {Str(view.Title)}\n");
+            foreach (var rule in rules) custom.Append($"    include {rule}\n");
+            // LikeC4 автоматически добавляет общих предков. Явно выбранные системы оставляем.
+            if (!view.GroupBySystems)
+                foreach (var root in selection.Elements.Select(e => e.Root).Distinct())
+                    if (byFqn[root].Kind == "system" && !rules.Contains(root)) custom.Append($"    exclude {root}\n");
+            custom.Append("    autoLayout TopBottom\n  }\n");
         }
     }
 

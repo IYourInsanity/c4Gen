@@ -946,7 +946,9 @@
                 </DockPanel>
               </Border>
               <DockPanel Grid.Column="1">
-                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Preview.Crumbs}" Margin="12,0,0,6">
+                <DockPanel DockPanel.Dock="Top">
+                  <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Настроить" Click="ConfigureView"/>
+                  <ItemsControl ItemsSource="{Binding Preview.Crumbs}" Margin="12,0,0,6">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -958,7 +960,8 @@
                       </Button>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                  </ItemsControl>
+                </DockPanel>
               <Border Margin="12,0,0,0" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource C.CardHi}"
                       Background="{StaticResource C.Code}" ClipToBounds="True">
                 <Grid>

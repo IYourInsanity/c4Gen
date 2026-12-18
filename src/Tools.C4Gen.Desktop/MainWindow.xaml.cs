@@ -126,6 +126,13 @@ public partial class MainWindow : Window
             element.Dispatcher.BeginInvoke(new Action(() => element.BringIntoView()));
     }
 
+    private void ConfigureView(object sender, RoutedEventArgs e)
+    {
+        if (vm.Preview.SelectedView is not { } view) return;
+        var id = Editor.ViewsNode.AutomaticKey(view) ?? view.Id;
+        vm.RevealConfig("Схемы", id);
+    }
+
     private void OpenCrumb(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: ViewBranch branch }) return;

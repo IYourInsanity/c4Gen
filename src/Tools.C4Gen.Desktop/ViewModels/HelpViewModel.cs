@@ -20,7 +20,7 @@ public sealed partial class HelpViewModel : ObservableObject
     private static readonly (string Id, int Level)[] Order =
     [
         ("01-start", 0), ("02-c4", 0), ("03-profiles", 0), ("04-config", 0),
-        ("05-sources", 1), ("06-systems", 1), ("07-resources", 1), ("08-elements", 1), ("09-templates", 1), ("10-exclude", 1),
+        ("05-sources", 1), ("06-systems", 1), ("07-resources", 1), ("08-elements", 1), ("21-views", 1), ("09-templates", 1), ("10-exclude", 1),
         ("20-catalogs", 0), ("11-problems", 0), ("16-quality", 0), ("17-analyzers", 0), ("18-rules", 0), ("19-rules-functions", 0), ("15-changes", 0), ("12-manual", 0), ("13-ci", 0), ("14-faq", 0),
     ];
 
@@ -29,6 +29,7 @@ public sealed partial class HelpViewModel : ObservableObject
     {
         "Источники" => "05-sources",
         "Системы" => "06-systems",
+        "Схемы" => "21-views",
         "Ресурсы" => "07-resources",
         "Элементы" or "Акторы" => "08-elements",
         "Шаблоны" => "09-templates",

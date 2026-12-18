@@ -6,6 +6,24 @@
 
   "name": "Acme",                             // название проекта; по умолчанию — Project
   "output": "docs/c4",                        // для CLI и CI; по умолчанию — <корень>/docs/c4 (в Desktop — папка модели профиля)
+  // Схемы. Раздел необязателен. Без него все автоматические виды сохранены.
+  "views": {
+    "auto": {
+      "landscape": true,
+      "system": true,                          // системы, контексты и виды контейнеров солюшенов
+      "container": { "enabled": true, "except": [] }  // схемы компонентов, кроме указанных id
+    },
+    "custom": [
+      {
+        "id": "domain_gateways", "title": "Шлюзы", "enabled": true,
+        "types": ["service"], "systems": [], "tags": ["gateway"],
+        "except": { "tags": ["legacy"], "elements": [] },
+        "neighbors": 0, "groupBySystems": true, "technology": true
+      },
+      { "id": "focus_payments", "title": "Платежи", "focus": "internal.payments", "neighbors": 1 }
+    ]
+  },
+
 
   // ─────────────────────────────────────────────────────────────── ИСТОЧНИКИ
   // Реестр: что разбирать, каким анализатором и в какую систему. Пусто — анализаторы сами ищут свои файлы в папке.

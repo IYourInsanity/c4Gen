@@ -1,6 +1,9 @@
 {
   "$schema": "./c4gen.schema.json",
   "name": "Acme",
+  "views": {
+    "custom": [ { "id": "domain_gateways", "title": "Шлюзы", "tags": ["gateway"] } ]
+  },
 
   // ── источники: два солюшена — два контура
   // В отчёте проверьте Acme.Payments.Api в обоих солюшенах и совпадение scoring в appsettings.json.
