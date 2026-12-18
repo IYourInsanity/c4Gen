@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Абсолютные пути /Assets в XAML разрешаются относительно исполняемой сборки. -->
+    <Resource Include="../../src/Tools.C4Gen.Desktop/Assets/icons/c4gen-a.ico" Link="Assets/app.ico" />
+    <Resource Include="../../src/Tools.C4Gen.Desktop/Assets/icons/c4gen-a-64.png" Link="Assets/app.png" />
+    <ProjectReference Include="../../src/Tools.C4Gen.Desktop/Tools.C4Gen.Desktop.csproj" />
+  </ItemGroup>
+</Project>

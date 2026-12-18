@@ -38,3 +38,17 @@ jobs:
           path: check.log
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Проверить WPF на Acme
+        shell: pwsh
+        timeout-minutes: 8
+        run: dotnet run --no-build --project tests/Tools.C4Gen.VisualChecks
+
+      - name: Сохранить галерею WPF и диагностику
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: c4gen-desktop
+          path: artifacts/desktop/
+          if-no-files-found: warn
+          retention-days: 7

@@ -65,7 +65,7 @@ public static class ProfileStore
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "c4gen");
+    public static string Folder { get; internal set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "c4gen");
     private static string FilePath => Path.Combine(Folder, "settings.json");
 
     public static AppSettings Load()

@@ -36,6 +36,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Tools.C4Gen.VisualChecks" />
     <!-- Справка (Markdown) -->
     <Content Include="Help\**\*.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
