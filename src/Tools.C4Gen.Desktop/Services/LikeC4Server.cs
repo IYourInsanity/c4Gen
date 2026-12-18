@@ -6,12 +6,6 @@ using System.Text.RegularExpressions;
 
 namespace Tools.C4Gen.Desktop.Services;
 
-public sealed record LikeC4View(string Id, string Title)
-{
-    /// <summary>«LeaseCore / 2-containers / Контейнеры» → глубина 2, подпись — последний сегмент.</summary>
-    public int Depth => Title.Split(" / ").Length - 1;
-    public string Label => new string(' ', Depth * 4) + Title.Split(" / ")[^1];
-}
 
 /// <summary>Что запускать: свой LikeC4 (node + bin) или команда пользователя (через cmd).</summary>
 public sealed record LikeC4Launch(string FileName, string Arguments, string WorkingDirectory);
@@ -205,7 +199,7 @@ public sealed partial class LikeC4Server : IDisposable
             {
                 var body = text.Substring(match.Index + match.Length, Math.Min(400, text.Length - match.Index - match.Length));
                 var title = TitlePattern().Match(body) is { Success: true } t ? t.Groups[1].Value.Replace("\\'", "'") : match.Groups[1].Value;
-                result.Add(new LikeC4View(match.Groups[1].Value, title));
+                result.Add(new LikeC4View(match.Groups[1].Value, title, Path.GetRelativePath(outDir, file)));
             }
         }
         return result.GroupBy(v => v.Id).Select(g => g.First()).OrderBy(v => v.Title, StringComparer.CurrentCultureIgnoreCase).ToList();

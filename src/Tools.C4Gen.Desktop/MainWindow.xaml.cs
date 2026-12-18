@@ -31,6 +31,11 @@ public partial class MainWindow : Window
         webView.NavigationCompleted += OnNavigationCompleted;
         SetupRuleEditor();
         vm.Editor.RevealLineRequested += RevealRawLine;
+        vm.Preview.NavigateRequested += uri =>
+        {
+            if (webView.CoreWebView2 is { } core) core.Navigate(uri.AbsoluteUri);
+            else webView.Source = uri;
+        };
         vm.Preview.ReloadRequested += ReloadPage;
         vm.Preview.MapFolder = MapStaticFolderAsync;
         // приветствие — когда главное окно уже нарисовано
@@ -110,6 +115,45 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void ViewSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (e.NewValue is ViewBranch { View: { } view }) vm.Preview.Select(view);
+    }
+
+    private void RevealSelection(object sender, RoutedEventArgs e)
+    {
+        if (sender == e.OriginalSource && sender is FrameworkElement element)
+            element.Dispatcher.BeginInvoke(new Action(() => element.BringIntoView()));
+    }
+
+    private void OpenCrumb(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ViewBranch branch }) return;
+        var depth = Array.IndexOf(vm.Preview.Crumbs, branch);
+        vm.Preview.Search = "";
+        if (depth >= 0 && depth < vm.Preview.Crumbs.Length) vm.Preview.Crumbs[depth].Reveal();
+    }
+
+    // LikeC4 1.62.0. В /embed нет переходов. Оставляем интерактивный /view и его штатную кнопку.
+    private const string DiagramScript = """
+        (() => {
+            if (window.__c4genTree) return;
+            window.__c4genTree = true;
+            const style = document.createElement('style');
+            style.textContent = '.likec4-navigation-panel__root { display: none !important }';
+            document.head.append(style);
+            document.addEventListener('dblclick', event => {
+                if (event.target.closest('button,a,input')) return;
+                const node = event.target.closest('.react-flow__node');
+                const nav = node?.querySelector('button[aria-label="Navigate to view"]');
+                if (!nav) return;
+                event.stopPropagation();
+                event.preventDefault();
+                nav.click();
+            }, true);
+        })()
+        """;
+
     private void OnWebViewReady(object? sender, CoreWebView2InitializationCompletedEventArgs e)
     {
         if (!e.IsSuccess)
@@ -123,6 +167,21 @@ public partial class MainWindow : Window
             MapFolder(webView.CoreWebView2, folder);
             pendingStaticFolder = null;
         }
+        var browser = webView.CoreWebView2;
+        browser.Settings.AreDefaultContextMenusEnabled = false;
+        browser.SourceChanged += (_, _) =>
+        {
+            if (Uri.TryCreate(browser.Source, UriKind.Absolute, out var page)) vm.Preview.AcceptPage(page);
+        };
+        browser.DOMContentLoaded += async (_, _) =>
+        {
+            if (!Uri.TryCreate(browser.Source, UriKind.Absolute, out var page) || !vm.Preview.AcceptPage(page)) return;
+            try { await browser.ExecuteScriptAsync(DiagramScript); }
+            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+            {
+                vm.AddLog("Навигация LikeC4. " + ex.Message);
+            }
+        };
         // упал процесс страницы/рендера — просто перезагрузить
         webView.CoreWebView2.ProcessFailed += (_, args) =>
         {
