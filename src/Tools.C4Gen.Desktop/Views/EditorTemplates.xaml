@@ -628,7 +628,21 @@
                       GridLinesVisibility="Horizontal" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       v:TableColumns.Source="{Binding Columns}">
               <DataGrid.RowStyle>
-                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                <!-- Только ячейки. Анимация строки MaterialDesign перекрашивает неактивный выбор в серый. -->
+                <Style TargetType="DataGridRow">
+                  <Setter Property="MinHeight" Value="36" />
+                  <Setter Property="Background" Value="Transparent" />
+                  <Setter Property="Template">
+                    <Setter.Value>
+                      <ControlTemplate TargetType="DataGridRow">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{StaticResource C.Outline}"
+                                BorderThickness="0,0,0,1">
+                          <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}"
+                                                  SnapsToDevicePixels="True" />
+                        </Border>
+                      </ControlTemplate>
+                    </Setter.Value>
+                  </Setter>
                   <Style.Triggers>
                     <Trigger Property="IsSelected" Value="True">
                       <Setter Property="Background" Value="{StaticResource C.Selected}" />

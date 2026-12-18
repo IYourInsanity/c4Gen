@@ -76,6 +76,19 @@ internal sealed class Gallery(string output)
                 var grid = controls.OfType<DataGrid>().Single(g => g.DataContext is ObjectTableNode);
                 var table = (ObjectTableNode)grid.DataContext;
                 var entry = table.SelectedItem ?? throw new InvalidOperationException(id + " · запись не выбрана");
+                var rowVisual = (DataGridRow)grid.ItemContainerGenerator.ContainerFromItem(entry);
+                var origin = rowVisual.TranslatePoint(new Point(), surface);
+                var rect = new Int32Rect((int)origin.X + 2, (int)origin.Y + 2,
+                    (int)rowVisual.ActualWidth - 4, (int)rowVisual.ActualHeight - 4);
+                var pixels = new byte[rect.Width * rect.Height * 4];
+                bitmap.CopyPixels(rect, pixels, rect.Width * 4, 0);
+                var selectedColor = ((SolidColorBrush)grid.FindResource("C.Selected")).Color;
+                var matching = 0;
+                for (var offset = 0; offset < pixels.Length; offset += 4)
+                    if (pixels[offset] == selectedColor.B && pixels[offset + 1] == selectedColor.G &&
+                        pixels[offset + 2] == selectedColor.R) matching++;
+                if (matching < rect.Width * rect.Height / 4)
+                    LayoutError($"{id} · не виден цвет выделения строки");
                 var right = grid.TranslatePoint(new Point(grid.ActualWidth, 0), surface).X;
                 var card = controls.OfType<ScrollViewer>().Single(v =>
                     ReferenceEquals(Tools.C4Gen.Desktop.Views.CardDrawer.GetScrollFor(v), entry));
