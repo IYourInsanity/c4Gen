@@ -48,6 +48,29 @@ internal sealed class Gallery(string output)
             using (var stream = File.Create(Path.Combine(output, id + ".png"))) encoder.Save(stream);
             pages.Add(id);
             var controls = Descendants(surface).OfType<FrameworkElement>().Where(x => x.IsVisible).ToArray();
+            if (name.StartsWith("sources", StringComparison.Ordinal))
+            {
+                var list = controls.OfType<Tools.C4Gen.Desktop.Views.SourceListBox>().Single();
+                var sources = (SourceListNode)list.DataContext;
+                var entry = sources.SelectedItem ?? throw new InvalidOperationException("Нет выбранного источника");
+                var right = list.TranslatePoint(new Point(list.ActualWidth, 0), surface).X;
+                if (name == "sources-result")
+                {
+                    var units = entry.SourceResult?.Units;
+                    if (string.IsNullOrWhiteSpace(units) || !controls.OfType<TextBlock>().Any(t =>
+                        t.Text == units && t.TranslatePoint(new Point(), surface).X >= right && t.ActualHeight > 0))
+                        LayoutError($"{id} · нет результатов справа от списка");
+                    continue;
+                }
+                foreach (var key in new[] { "analyzer", "kind", "path", "system", "id" })
+                {
+                    var field = controls.FirstOrDefault(c => (c is TextBox or ComboBox) &&
+                        c.DataContext is ScalarNode node && node.Name == key);
+                    if (field is null || field.TranslatePoint(new Point(), surface).X < right ||
+                        field.TranslatePoint(new Point(0, field.ActualHeight), surface).Y > height - 40)
+                        LayoutError($"{id} · поле {key} вне видимой части карточки");
+                }
+            }
             if (summary)
             {
                 var tiles = controls.OfType<Button>().Where(b => b.DataContext is ResultTile).ToList();
@@ -89,7 +112,7 @@ internal sealed class Gallery(string output)
             Warn("Ошибки привязок WPF — см. bindings.log");
         var html = "<!doctype html><meta charset=utf-8><title>c4gen · Acme</title>" +
             "<style>body{background:#1c1b20;color:white;font:16px system-ui;margin:2em}img{max-width:100%}a{color:#cbbaff}</style>" +
-            $"<h1>Acme · {pages.Count} из 21 снимков</h1>" +
+            $"<h1>Acme · {pages.Count} из 24 снимков</h1>" +
             string.Join(" · ", pages.Select(id => $"<a href='#{id}'>{id}</a>")) +
             "<ul>" + string.Concat(warnings.Select(w => $"<li>{WebUtility.HtmlEncode(w)}</li>")) + "</ul>" +
             string.Concat(pages.Select(id => $"<h2 id='{id}'>{id}</h2><a href='{id}.png'><img loading='lazy' src='{id}.png' alt='{id}'></a>"));

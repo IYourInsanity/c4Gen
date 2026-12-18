@@ -485,10 +485,34 @@
                 </ListBox>
               </Border>
 
-              <ScrollViewer Grid.Column="1" Margin="20,0,0,0" VerticalScrollBarVisibility="Auto"
+              <!-- У источников две собственные области прокрутки. Передаём им конечную высоту окна. -->
+              <ItemsControl Grid.Column="1" Margin="20,0,0,0" Focusable="False"
+                            ItemsSource="{Binding Editor.SelectedSection.Nodes}"
                             Visibility="{Binding Editor.IsRawMode, Converter={StaticResource InverseBoolToVis}}">
-                <ItemsControl ItemsSource="{Binding Editor.SelectedSection.Nodes}" Margin="0,0,16,24" Focusable="False" />
-              </ScrollViewer>
+                <ItemsControl.Style>
+                  <Style TargetType="ItemsControl">
+                    <Setter Property="Template">
+                      <Setter.Value>
+                        <ControlTemplate TargetType="ItemsControl">
+                          <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsPresenter Margin="0,0,16,24" />
+                          </ScrollViewer>
+                        </ControlTemplate>
+                      </Setter.Value>
+                    </Setter>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Editor.SelectedSection.IsSourceList}" Value="True">
+                        <Setter Property="ItemsPanel">
+                          <Setter.Value><ItemsPanelTemplate><Grid /></ItemsPanelTemplate></Setter.Value>
+                        </Setter>
+                        <Setter Property="Template">
+                          <Setter.Value><ControlTemplate TargetType="ItemsControl"><ItemsPresenter /></ControlTemplate></Setter.Value>
+                        </Setter>
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </ItemsControl.Style>
+              </ItemsControl>
 
               <TextBox x:Name="rawJson" Grid.Column="1" Margin="20,0,0,0" Style="{StaticResource FieldArea}" AcceptsTab="True"
                        Text="{Binding Editor.RawJson, UpdateSourceTrigger=PropertyChanged, Delay=300}"
