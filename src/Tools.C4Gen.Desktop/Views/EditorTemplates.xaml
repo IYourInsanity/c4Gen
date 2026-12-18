@@ -158,7 +158,18 @@
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="12" />
-        <ColumnDefinition Width="*" />
+        <ColumnDefinition>
+          <ColumnDefinition.Style>
+            <Style TargetType="ColumnDefinition">
+              <Setter Property="Width" Value="*" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Left.Name}" Value="id">
+                  <Setter Property="Width" Value="1.45*" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ColumnDefinition.Style>
+        </ColumnDefinition>
       </Grid.ColumnDefinitions>
       <!-- Контекст ContentPresenter меняется на поле. Ширину берём у строки Grid. -->
       <ContentPresenter Content="{Binding Left}"
@@ -433,7 +444,18 @@
           <DataTemplate DataType="{x:Type ed:FindRowNode}">
             <Grid x:Name="rowGrid" Margin="0,4,0,0">
               <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="128" />
+                <ColumnDefinition>
+                  <ColumnDefinition.Style>
+                    <Style TargetType="ColumnDefinition">
+                      <Setter Property="Width" Value="128" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSection}" Value="True">
+                          <Setter Property="Width" Value="178" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </ColumnDefinition.Style>
+                </ColumnDefinition>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -605,11 +627,6 @@
                       CanUserResizeColumns="True" SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       v:TableColumns.Source="{Binding Columns}">
-              <DataGrid.Resources>
-                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}"
-                                 Color="{Binding Color, Source={StaticResource C.Selected}}" />
-                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="White" />
-              </DataGrid.Resources>
               <DataGrid.RowStyle>
                 <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                   <Style.Triggers>
