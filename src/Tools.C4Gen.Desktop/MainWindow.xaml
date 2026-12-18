@@ -874,50 +874,92 @@
           <DockPanel Margin="18,14">
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
               <TextBlock Text="Схема" Style="{StaticResource H1}" Margin="0,0,14,0" VerticalAlignment="Center" />
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0" MaxWidth="620">
-                <Ellipse Width="8" Height="8" Fill="#66BB6A" Margin="0,0,6,0" VerticalAlignment="Center"
-                         Visibility="{Binding Preview.IsRunning, Converter={StaticResource BoolToVis}}" />
-                <md:PackIcon Kind="AlertCircleOutline" Foreground="{StaticResource C.Error}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"
-                             Visibility="{Binding Preview.HasError, Converter={StaticResource BoolToVis}}" />
-                <ProgressBar Style="{DynamicResource MaterialDesignCircularProgressBar}" IsIndeterminate="True" Width="14" Height="14" Margin="0,0,6,0"
-                             Visibility="{Binding Preview.IsStarting, Converter={StaticResource BoolToVis}}" />
-                <TextBlock Text="{Binding Preview.State}" FontSize="13" Foreground="{StaticResource C.TextSoft}" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Preview.State}" />
-              </StackPanel>
+              <md:PopupBox StaysOpen="False" PlacementMode="BottomAndAlignLeftEdges" VerticalAlignment="Center"
+                           Margin="0,0,10,0" ToolTip="{Binding Preview.State}">
+                <md:PopupBox.ToggleContent>
+                  <Border Background="{StaticResource C.CardHi}" CornerRadius="16" Padding="12,6">
+                    <StackPanel Orientation="Horizontal">
+                      <Ellipse Width="8" Height="8" Fill="#66BB6A" Margin="0,0,6,0"
+                               Visibility="{Binding Preview.IsRunning, Converter={StaticResource BoolToVis}}" />
+                      <md:PackIcon Kind="AlertCircleOutline" Foreground="{StaticResource C.Error}" Margin="0,0,6,0"
+                                   Visibility="{Binding Preview.HasError, Converter={StaticResource BoolToVis}}" />
+                      <TextBlock Text="{Binding Preview.State}" TextTrimming="CharacterEllipsis" MaxWidth="190" Foreground="{StaticResource C.Text}" />
+                      <md:PackIcon Kind="ChevronDown" Margin="6,0,0,0" Foreground="{StaticResource C.Primary}" />
+                    </StackPanel>
+                  </Border>
+                </md:PopupBox.ToggleContent>
+                <StackPanel Margin="6">
+                  <Button Style="{StaticResource TextButton}" Command="{Binding Preview.RestartCommand}" Content="Перезапустить" />
+                  <Button Style="{StaticResource TextButton}" Command="{Binding Preview.ToggleModeCommand}">
+                    <TextBlock>
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Text" Value="Статическая сборка" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Preview.IsStatic}" Value="True">
+                              <Setter Property="Text" Value="Живой сервер" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </Button>
+                  <Button Style="{StaticResource TextButton}" Command="{Binding Preview.UpdateLikeC4Command}" Content="Обновить LikeC4" />
+                  <Button Style="{StaticResource TextButton}" Command="{Binding Preview.StopCommand}" Content="Остановить"
+                          Foreground="{StaticResource C.Error}" IsEnabled="{Binding Preview.IsRunning}" />
+                </StackPanel>
+              </md:PopupBox>
               <Button Style="{StaticResource OutlinedPill}" Command="{Binding Preview.StartCommand}" Content="Запустить" Margin="0,0,8,0"
                       Visibility="{Binding Preview.IsRunning, Converter={StaticResource InverseBoolToVis}}" />
-              <Button Style="{StaticResource OutlinedPill}" Command="{Binding Preview.RestartCommand}" Content="Перезапустить" Margin="0,0,8,0"
-                      Visibility="{Binding Preview.IsRunning, Converter={StaticResource BoolToVis}}" />
               <Button Style="{StaticResource OutlinedPill}" Command="{Binding Preview.ReloadCommand}" Content="Обновить" Margin="0,0,8,0" />
               <Button Style="{StaticResource OutlinedPill}" Command="{Binding Preview.OpenInBrowserCommand}" Content="В браузере" Margin="0,0,8,0" />
-              <Button Style="{StaticResource OutlinedPill}" Command="{Binding Preview.ExportPngCommand}" Content="Экспорт PNG" Margin="0,0,8,0" />
-              <Button Style="{StaticResource TextButton}" Command="{Binding Preview.ToggleModeCommand}" Margin="0,0,8,0"
-                      ToolTip="Живой сервер обновляется сам; статическая сборка — без сервера и портов, пересобирается после генерации">
-                <StackPanel Orientation="Horizontal">
-                  <md:PackIcon Kind="SwapHorizontal" Margin="0,0,6,0" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Preview.ModeLabel, StringFormat=Режим: {0}}" />
-                </StackPanel>
-              </Button>
-              <Button Style="{StaticResource TextButton}" Command="{Binding Preview.UpdateLikeC4Command}" Content="Обновить LikeC4" Margin="0,0,8,0"
-                      ToolTip="Переустановить LikeC4 версии из настроек «Приложение»" />
-              <Button Style="{StaticResource TextButton}" Foreground="{StaticResource C.Error}" Command="{Binding Preview.StopCommand}" Content="Остановить"
-                      Visibility="{Binding Preview.IsRunning, Converter={StaticResource BoolToVis}}" />
+              <Button Style="{StaticResource OutlinedPill}" Command="{Binding Preview.ExportPngCommand}" Content="Экспорт PNG" />
             </WrapPanel>
             <Grid>
               <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="240" />
+                <ColumnDefinition Width="282" />
                 <ColumnDefinition Width="*" />
               </Grid.ColumnDefinitions>
-              <Border Style="{StaticResource Panel}">
-                <ListBox Style="{StaticResource NavList}" ItemsSource="{Binding Preview.Views}" SelectedItem="{Binding Preview.SelectedView}" FontSize="13">
-                  <ListBox.ItemTemplate>
-                    <DataTemplate>
-                      <TextBlock Text="{Binding Label}" ToolTip="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                    </DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
+              <Border Style="{StaticResource Panel}" DataContext="{Binding Preview}">
+                <DockPanel>
+                  <TextBox DockPanel.Dock="Top" Style="{StaticResource Field}" Margin="0,0,0,8"
+                           md:HintAssist.Hint="{Binding SearchHint}" md:TextFieldAssist.HasClearButton="True"
+                           Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=160}" />
+                  <TextBlock DockPanel.Dock="Top" Text="Нет подходящих видов" Style="{StaticResource Hint}"
+                             Visibility="{Binding NoMatches, Converter={StaticResource BoolToVis}}" />
+                  <TreeView ItemsSource="{Binding Roots}" BorderThickness="0" Background="Transparent"
+                            ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectedItemChanged="ViewSelected">
+                    <TreeView.ItemContainerStyle>
+                      <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                        <Setter Property="IsExpanded" Value="{Binding Expanded, Mode=TwoWay}" />
+                        <Setter Property="IsSelected" Value="{Binding Selected, Mode=TwoWay}" />
+                        <Setter Property="Foreground" Value="{StaticResource C.Text}" />
+                        <EventSetter Event="Selected" Handler="RevealSelection" />
+                      </Style>
+                    </TreeView.ItemContainerStyle>
+                    <TreeView.ItemTemplate>
+                      <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Hint}" TextTrimming="CharacterEllipsis" FontSize="13" Padding="2,4" />
+                      </HierarchicalDataTemplate>
+                    </TreeView.ItemTemplate>
+                  </TreeView>
+                </DockPanel>
               </Border>
-              <Border Grid.Column="1" Margin="12,0,0,0" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource C.CardHi}"
+              <DockPanel Grid.Column="1">
+                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Preview.Crumbs}" Margin="12,0,0,6">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Button Style="{StaticResource TextButton}" Click="OpenCrumb" Padding="5,2" ToolTip="{Binding Hint}">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Text="{Binding Name}" MaxWidth="230" TextTrimming="CharacterEllipsis" />
+                          <md:PackIcon Kind="ChevronRight" Visibility="{Binding IsFolder, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              <Border Margin="12,0,0,0" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource C.CardHi}"
                       Background="{StaticResource C.Code}" ClipToBounds="True">
                 <Grid>
                   <!-- этапы запуска: видно, на чём остановились -->
@@ -983,10 +1025,11 @@
                     </StackPanel>
                     <TextBlock Text="{Binding Preview.State}" Style="{StaticResource Hint}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
                   </StackPanel>
-                  <wv2:WebView2 x:Name="webView" Source="{Binding Preview.Address}"
+                  <wv2:WebView2 x:Name="webView"
                                 Visibility="{Binding Preview.IsRunning, Converter={StaticResource BoolToVis}}" />
                 </Grid>
               </Border>
+              </DockPanel>
             </Grid>
           </DockPanel>
         </TabItem>

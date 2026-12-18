@@ -14,7 +14,7 @@
   .menu { position:absolute; background:#2F2C36; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.5); padding:4px 0; width:250px; z-index:5; font-size:12px; }
   .menu div { padding:6px 12px; } .menu .sep { height:1px; background: var(--outline); padding:0; margin:4px 0; }
 </style></head>
-<body data-tab="schema" data-title="17 · Схема: дерево видов вместо гамбургера" data-ver="предложение (решение 16.12)">
+<body data-tab="schema" data-title="17 · Схема: дерево видов вместо гамбургера" data-ver="v67 · уточнение 18.12">
 <template id="main">
   <div class="content" style="padding:16px 24px;position:relative">
     <div class="row">
@@ -66,7 +66,7 @@
 </template>
 <section class="notes">
   <div class="note idea"><h3><span class="num">1</span>Дерево вместо плоского списка и гамбургера</h3>
-    <p>Узлы — сегменты заголовков видов (« / »), та же группировка, что в навигации сайта LikeC4. Ландшафт первым, дальше системы → «Контейнеры» → контейнеры. Ветки сворачиваются, развёрнутость запоминается. Отдельные группы для доменов, фокуса (0.7.13) и ручных из <code>manual/*.c4</code>. Поиск — по названию вида и по элементам на нём.</p></div>
+    <p>Узлы — сегменты заголовков видов (« / »), та же группировка, что в навигации сайта LikeC4. Ландшафт первым. Уточнение v67 для Acme — сохраняем солюшены из заголовков, например «Авто → Acme.Internal → Компоненты → Payments». Ветки сворачиваются, развёрнутость запоминается. Отдельные группы для доменов, фокуса (0.7.13) и ручных из <code>manual/*.c4</code>. Поиск — по названию вида и по элементам на нём.</p></div>
   <div class="note idea"><h3><span class="num">2</span>Крошки и синхронизация</h3>
     <p>Внутри схемы по-прежнему работает переход LikeC4: двойной клик по системе открывает её вид. Desktop следит за адресом страницы (событие WebView2 о смене адреса), выделяет вид в дереве и обновляет крошки. Крошки кликабельны.</p></div>
   <div class="note idea"><h3><span class="num">3</span>Только схема, без интерфейса LikeC4</h3>

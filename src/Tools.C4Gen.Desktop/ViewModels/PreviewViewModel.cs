@@ -82,8 +82,15 @@ public sealed partial class PreviewViewModel : ObservableObject, IDisposable
     public void SetModel(string? outDir, bool changed = true)
     {
         var sameDir = outDir is not null && string.Equals(ModelDir, outDir, StringComparison.OrdinalIgnoreCase);
+        if (!sameDir)
+        {
+            Views.Clear();
+            tree = new();
+            SelectedView = null;
+            Search = "";
+        }
         ModelDir = outDir;
-        ReadViews();
+        if (!sameDir || changed || Views.Count == 0) ReadViews();
         if (outDir is null)
         {
             Stop();
@@ -97,34 +104,128 @@ public sealed partial class PreviewViewModel : ObservableObject, IDisposable
         else _ = StartAsync();
     }
 
+    private ViewTree tree = new();
+    private CancellationTokenSource? indexing;
+    public event Action<Uri>? NavigateRequested;
+    public List<ViewBranch> Roots => tree.Roots;
+    public bool NoMatches => Roots.Count == 0;
+    [ObservableProperty] private string search = "";
+    [ObservableProperty] private ViewBranch[] crumbs = [];
+    [ObservableProperty] private string searchHint = "Поиск по названию и id";
+    private Uri Root => IsStatic ? new Uri($"https://{StaticHost}/index.html") : server.Url ?? new Uri("http://localhost/");
+
+    private void RefreshPage()
+    {
+        if (Address is not null && ViewNavigation.Read(Root, Address, IsStatic) == SelectedView?.Id) ReloadRequested?.Invoke();
+        else Navigate(ViewUri(SelectedView?.Id));
+        _ = IndexAsync();
+    }
+
     private void ReadViews()
+    {
+        indexing?.Cancel();
+        ReplaceViews(ModelDir is null ? [] : LikeC4Server.ReadViews(ModelDir));
+        SearchHint = "Поиск по названию и id";
+    }
+
+    private void ReplaceViews(IEnumerable<LikeC4View> items)
     {
         var previous = SelectedView?.Id;
         Views.Clear();
-        if (ModelDir is null) return;
-        foreach (var view in LikeC4Server.ReadViews(ModelDir)) Views.Add(view);
+        foreach (var view in items) Views.Add(view);
         SelectedView = Views.FirstOrDefault(v => v.Id == previous) ?? Views.FirstOrDefault(v => v.Id == "index") ?? Views.FirstOrDefault();
+        BuildTree();
     }
 
-    partial void OnSelectedViewChanged(LikeC4View? value)
+    partial void OnSearchChanged(string value) => BuildTree();
+
+    private void BuildTree()
     {
-        if (value is not null && IsRunning && !IsStarting) Address = ViewUri(value.Id);
+        tree.Build(Views, Search);
+        if (tree.Find(SelectedView?.Id) is { } node)
+        {
+            node.Reveal();
+            Crumbs = node.Path.ToArray();
+        }
+        else if (SelectedView is null) Crumbs = [];
+        else if (Crumbs.LastOrDefault()?.View?.Id != SelectedView.Id)
+        {
+            var path = new ViewTree();
+            path.Build([SelectedView], "");
+            Crumbs = path.Find(SelectedView.Id)!.Path.ToArray();
+        }
+        OnPropertyChanged(nameof(Roots));
+        OnPropertyChanged(nameof(NoMatches));
     }
 
-    private Uri ViewUri(string? id)
+    public void Select(LikeC4View view, bool fromPage = false)
     {
-        if (IsStatic)
-            return new Uri(id is null ? $"https://{StaticHost}/index.html" : $"https://{StaticHost}/index.html#/view/{Uri.EscapeDataString(id)}/");
-        var baseUrl = server.Url ?? new Uri("http://localhost/");
-        return id is null ? baseUrl : new Uri(baseUrl, $"view/{Uri.EscapeDataString(id)}/");
+        var changed = SelectedView?.Id != view.Id;
+        SelectedView = view;
+        if (tree.Find(view.Id) is null) Search = "";
+        if (tree.Find(view.Id) is { } node)
+        {
+            node.Reveal();
+            Crumbs = node.Path.ToArray();
+        }
+        if (changed && !fromPage && IsRunning && !IsStarting) Navigate(ViewUri(view.Id));
+    }
+
+    private Uri ViewUri(string? id) => ViewNavigation.Open(Root, id, IsStatic);
+
+    private void Navigate(Uri page)
+    {
+        Address = page;
+        NavigateRequested?.Invoke(page);
+    }
+
+    public bool AcceptPage(Uri page)
+    {
+        if (!IsRunning || ViewNavigation.Read(Root, page, IsStatic) is not { } id) return false;
+        if (Views.FirstOrDefault(v => v.Id == id) is not { } view) return true;
+        Address = page;
+        Select(view, fromPage: true);
+        return true;
+    }
+
+    // Состав вида определяет LikeC4. При своей команде или старом CLI остаётся каталог из .c4.
+    private async Task IndexAsync()
+    {
+        if (ModelDir is not { } directory || !string.IsNullOrWhiteSpace(settings.LikeC4Command)
+            || LikeC4Runtime.BinScript is not { } script) return;
+        indexing?.Cancel();
+        using var source = new CancellationTokenSource();
+        indexing = source;
+        var file = Path.Combine(Path.GetTempPath(), $"c4gen-{Guid.NewGuid():N}.json");
+        try
+        {
+            var (code, _) = await LikeC4Runtime.RunAsync("node",
+                $"\"{script}\" export json --skip-layout -o \"{file}\" \"{directory}\"",
+                directory, TimeSpan.FromMinutes(1), _ => { }, source.Token);
+            if (code != 0) throw new InvalidOperationException($"likec4 export json ({code})");
+            var items = await Task.Run(() => LikeC4View.FromExport(File.ReadAllText(file)), source.Token);
+            if (source.IsCancellationRequested) return;
+            var oldId = SelectedView?.Id;
+            ReplaceViews(items);
+            SearchHint = "Поиск по виду и элементам";
+            if (SelectedView?.Id != oldId && IsRunning) Navigate(ViewUri(SelectedView?.Id));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { log("Поиск по элементам недоступен. " + ex.Message); }
+        finally
+        {
+            if (indexing == source) indexing = null;
+            try { File.Delete(file); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log(e.Message); }
+        }
     }
 
     /// <summary>Открыть конкретный view (тепловая карта качества и т.п.): поднять предпросмотр и выбрать его.</summary>
     public async Task ShowViewAsync(params string[] ids)
     {
-        ReadViews();
+        if (Views.Count == 0) ReadViews();
         await EnsureStartedAsync();
-        if (ids.Select(id => Views.FirstOrDefault(v => v.Id == id)).FirstOrDefault(v => v is not null) is { } view) SelectedView = view;
+        if (ids.Select(id => Views.FirstOrDefault(v => v.Id == id)).FirstOrDefault(v => v is not null) is { } view) Select(view);
     }
 
     /// <summary>Открыли вкладку — поднять сервер/сборку, если ещё нет (после ошибки — только кнопкой).</summary>
@@ -151,7 +252,8 @@ public sealed partial class PreviewViewModel : ObservableObject, IDisposable
             Stage = 4;
             settings.FirstSteps.PreviewOpened = true;
             ProfileStore.Save(settings);
-            Address = ViewUri(SelectedView?.Id);
+            Navigate(ViewUri(SelectedView?.Id));
+            _ = IndexAsync();
         }
         catch (OperationCanceledException)
         {
@@ -268,7 +370,7 @@ public sealed partial class PreviewViewModel : ObservableObject, IDisposable
                 return;
             }
             State = $"Живой сервер · {server.Url?.Authority} · обновлено {DateTime.Now:HH:mm:ss}";
-            ReloadRequested?.Invoke();
+            RefreshPage();
         }
         catch (OperationCanceledException)
         {
@@ -284,7 +386,8 @@ public sealed partial class PreviewViewModel : ObservableObject, IDisposable
         HasError = false;
         Stage = 0;
         // WebView2 не принимает null в Source — показываем пустую страницу
-        if (Address is not null) Address = new Uri("about:blank");
+        indexing?.Cancel();
+        if (Address is not null) Navigate(new Uri("about:blank"));
         State = "Сервер остановлен";
         OnPropertyChanged(nameof(IsRunning));
     }
@@ -300,7 +403,9 @@ public sealed partial class PreviewViewModel : ObservableObject, IDisposable
     private void Reload()
     {
         ReadViews();
-        if (IsRunning) ReloadRequested?.Invoke();
+        if (!IsRunning) return;
+        if (IsStatic) _ = RestartAsync();
+        else RefreshPage();
     }
 
     /// <summary>Переключить live/static и перезапустить.</summary>
@@ -384,6 +489,7 @@ public sealed partial class PreviewViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         work?.Cancel();
+        indexing?.Cancel();
         server.Dispose();
     }
 }
