@@ -56,8 +56,14 @@ internal sealed class Gallery(string output)
                     throw new InvalidOperationException(id + " · нет схемы или предпросмотра");
                 if (node.Empty != (name == "views-empty"))
                     throw new InvalidOperationException(id + " · неверный результат фильтра");
+                // Поля этой карточки привязаны к ViewsNode напрямую, без ScalarNode.
+                foreach (var value in new[] { node.Title, node.Id })
+                    if (!controls.OfType<TextBox>().Any(t => ReferenceEquals(t.DataContext, node)
+                        && t.Text == value && t.ActualWidth >= 120 && t.ActualHeight >= 24))
+                        LayoutError($"{id} · нет видимого поля схемы «{value}»");
+                continue;
             }
-            else if (name.StartsWith("sources", StringComparison.Ordinal))
+            if (name.StartsWith("sources", StringComparison.Ordinal))
             {
                 var list = controls.OfType<Tools.C4Gen.Desktop.Views.SourceListBox>().Single();
                 var sources = (SourceListNode)list.DataContext;
