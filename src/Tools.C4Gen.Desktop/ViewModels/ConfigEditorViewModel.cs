@@ -1311,6 +1311,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject, IUnsavedSo
                 table.TypeFilter = ObjectTableNode.AllTypes;
                 table.Filter = "";
             }
+            // Переход к ошибке той же записи не меняет SelectedItem.
+            if (node is SourceListNode sources) sources.SelectedTab = 0;
             if (node is ObjectListNode list) list.Select(key);
         }
     }

@@ -155,7 +155,7 @@ function draw(){
  `<h3 class="mono">${n||'Новый источник'}</h3>
  <div class="tabs"><button aria-pressed="${!result}">Параметры</button><button aria-pressed="${result}">Что дал источник</button></div>
  ${result?`<p>${stale(selected)?'<span class="warn">Результат устарел. Источник изменён после генерации.</span><br>':''}${status(selected)}</p>${action}${units}`:
- `<div class="pair">${field('analyzer',n?'dotnet':'',!n)}${field('kind',n?'solution':'')}</div>
+ `<div class="pair">${field('analyzer',n?'dotnet':'')}${field('kind',n?'solution':'')}</div>
  ${field('path',n)}<div class="pair">${field('system',n?sys(selected):'')}${field('id','')}</div>
  ${field('exclude',stale(selected)?'**/Tests/**':'')}<small>Если id пуст, используется имя файла или папки.</small>`}`
  card.scrollTop=0

@@ -107,8 +107,12 @@ public sealed class HiddenField
 public abstract class ConfigNode(string name, string? description) : ObservableObject
 {
     public string Name { get; } = name;
-    public string CardLabel => this is ScalarNode { Owner: Tools.C4Gen.Config.ElementLink } && Name == "title"
-        ? "Подпись связи" : CardLayout.Label(Name);
+    public string CardLabel => this switch
+    {
+        ScalarNode { Owner: Tools.C4Gen.Config.SourceConfig } => Name,
+        ScalarNode { Owner: Tools.C4Gen.Config.ElementLink, Name: "title" } => "Подпись связи",
+        _ => CardLayout.Label(Name),
+    };
     public string CardTip => HasDescription ? $"{Name} · {Description}" : Name;
     public string? Description { get; } = description;
     public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
@@ -797,6 +801,15 @@ public sealed class ListItemNode : ObservableObject
     internal Func<string?, GatewayDetails?>? GatewaySource { get; set; }
     public GatewayDetails? Gateway => GatewaySource?.Invoke(RowStatus?.Element);
     public SourceDetails? SourceResult { get; internal set; }
+    public string SourceTitle => Item switch
+    {
+        Tools.C4Gen.Config.SourceConfig source when !string.IsNullOrWhiteSpace(source.Path) => source.Path,
+        Tools.C4Gen.Config.SourceConfig source when !string.IsNullOrWhiteSpace(source.Id) => source.Id,
+        _ => "Новый источник",
+    };
+    public string SourceSubtitle => Item is Tools.C4Gen.Config.SourceConfig source
+        ? string.Join(" · ", new[] { source.Analyzer, source.Kind, source.System }.Where(s => !string.IsNullOrWhiteSpace(s)))
+        : "";
     public RowStatus? RowStatus => StatusSource?.Invoke();
     /// <summary>Текст статуса — для поиска по таблице («не найден»).</summary>
     public string Status => RowStatus?.Text ?? "";
