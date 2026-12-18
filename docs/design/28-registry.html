@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>28 · Системы, элементы и акторы</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+body{padding:14px 20px}
+button,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer;background:var(--card);border:0;border-radius:8px;padding:8px 13px;color:var(--primary)}
+button:hover,summary:hover{background:var(--hover)}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{background:var(--selected);color:white}
+.toggle{display:none}
+#demo,header,.bar,footer,.pair{display:flex;align-items:center;gap:12px}
+#demo{margin:0 auto 12px;max-width:1440px;flex-wrap:wrap}
+#demo strong{color:#8eddd1;font-weight:500}
+.push{margin-left:auto}.pair{align-items:flex-start}
+.layout{overflow:hidden}
+.window{grid-template-rows:56px minmax(0,1fr);transform-origin:top left}
+.body{grid-template-columns:112px 1fr}
+.rail{overflow-y:auto}
+.main{padding:16px 20px 0;gap:14px}
+header{height:40px}
+small,.muted{color:var(--text-soft);font-size:12px}
+h2,h3{margin:0;font-weight:500;font-size:20px}
+h3{font-size:16px}
+.workspace{display:grid;grid-template-columns:186px minmax(0,1fr);gap:20px;flex:1;min-height:0}
+.sections{background:var(--rail);border-radius:12px;padding:6px;align-self:start}
+
+.sections button{display:block;width:100%;text-align:left;background:transparent;color:inherit;padding:12px}
+.sections button[aria-pressed=true],.line[aria-pressed=true]{background:var(--selected);box-shadow:inset 3px 0 var(--primary)}
+section,article,#list{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px}
+.columns{display:grid;grid-template-columns: minmax(0,1.12fr) minmax(0,1fr);gap:14px;min-height:0;flex:1}
+.columns.single{grid-template-columns:1fr}
+#rows,.fields{overflow:auto;scrollbar-color:#786f84 transparent;min-height:0}
+#rows,article{border:1px solid var(--outline);border-radius:12px;background:var(--card)}
+#rows{background:var(--rail)}
+.line{display:grid;width:100%;gap:10px;align-items:center;text-align:left;background:transparent;padding:12px;color:inherit;border-radius:0;border-bottom:1px solid var(--outline);grid-template-columns:1fr 1.4fr 1.1fr}
+.line span,.line b,h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.line small{display:block;overflow:hidden;text-overflow:ellipsis}
+.line.head{position:sticky;top:0;background:var(--card-hi);color:var(--text-soft);font-size:12px}
+.sys .line{grid-template-columns:1fr 1.65fr}
+.el .line{grid-template-columns:34px 1.15fr 1fr 1.12fr}
+article{padding:14px 16px;align-self:start;max-height:100%;overflow:hidden}
+.fields{padding-right:5px}
+label{display:block;color:var(--text-soft);font-size:12px;margin-bottom:12px;flex:1;min-width:0}
+input,textarea{display:block;background:var(--bg);border:1px solid #736d7c;border-radius:7px;padding:9px;width:100%;color:var(--text);font:13px monospace;min-width:0}
+label input,textarea{margin-top:5px}
+textarea{resize:vertical}
+details,.box{padding:12px;border:1px solid var(--outline);border-radius:10px;margin:9px 0}
+summary{cursor:pointer}details label{margin-top:10px}
+.err{color:var(--error)}.invalid{border-color:var(--error)}
+footer{min-height:34px;background:var(--rail);padding:7px 18px;margin:0 -20px}
+#before{display:block;width:100%}
+[hidden]{display:none!important}
+.bar>*{flex-shrink:0}.bar input,h3{flex-shrink:1}
+h3{font-size:17px}
+.legacy .columns{grid-template-columns:minmax(0,1fr) 360px}
+.legacy .line{grid-template-columns:22px 1fr 1fr 1fr 1fr}
+.legacy .line[aria-pressed=true]{background:#696969;box-shadow:none}
+.legacy .columns.single{grid-template-columns:1fr}
+.empty{padding:24px}
+#demo{margin-top:12px}
+</style></head>
+<body data-title="28 · Системы, элементы и акторы" data-tab="settings" data-rail="grouped" data-badge="2">
+<div id="demo">
+<button id="old">v63</button><button id="proposed">v64 · макет</button>
+<select aria-label="Сценарий" id="scenario">
+<option>Системы · internal</option><option>Новая система</option>
+<option>Элементы · scoring</option><option>Элементы · acme_portal</option>
+<option>Акторы · client</option><option>Новый актор</option>
+<option>40 элементов · длинные значения</option><option>Актор · две связи</option><option>Системы · пустой список</option><option>Элемент · ошибка системы</option>
+</select>
+<strong id="mode"></strong>
+<select class="push" id="size" aria-label="Размер окна"><option>1280×720</option><option>1440×900</option></select>
+</div>
+<template id="main">
+<header><div><h2>c4gen.json</h2><small class="mono">Acme / c4gen.json</small></div>
+<span class="push">◯　JSON　　ⓘ　 ↗</span><span class="pill text">✦ Конфиг из проекта</span><span class="pill outlined">Перечитать</span></header>
+<div class="workspace">
+
+<div class="sections"><div style="padding:12px">⚙　Общее</div><div style="padding:12px">⌕　Источники</div>
+<button onclick="go(0)">◫　Системы</button><button onclick="go(2)">◇　Элементы</button><button onclick="go(4)">♧　Акторы</button></div>
+<section><div class="bar" id="tools"></div>
+<div class="columns"><div id="list"><div id="rows"></div></div><article></article></div>
+</section></div><footer></footer>
+</template>
+<div class="notes">
+<div class="note"><h3>v63 · исходное состояние</h3><p>Системы и акторы показаны на снимках Windows CI из сборки 50222040122. Для элементов доступна реконструкция по XAML и макету 26. Для сравнения в репозитории распакуйте c4gen-desktop в artifacts/desktop. В автономном файле снимки уже встроены. Статусы условные.</p></div>
+<div class="note idea"><h3>v64 · предложение</h3><p>У систем рядом с id видно название. В таблице элементов тип расположен под id. У актора цель и подпись связи стоят рядом. Список и поля прокручиваются отдельно, заголовок карточки остаётся на месте.</p></div>
+<div class="note idea"><h3>Как сравнить</h3><p>Выберите сценарий и переключайте версию при одной ширине. В макете работают разделы, поиск, выбор строки, Esc и раскрытие «Ещё». Правки полей демонстрационные и не сохраняются.</p></div>
+</div>
+<script src="assets/shell.js"></script>
+<script>
+const $=s=>document.querySelector(s), frame=$('.window'), layout=$('.layout')
+const scenario=$('#scenario'),size=$('#size'),old=$('#old'),proposed=$('#proposed')
+$('.page-head').after($('#demo'))
+
+layout.insertAdjacentHTML('beforeend','<img id="before" alt="Снимок Windows CI v63" hidden>')
+const embedded={}
+let previous=false,selected=0,data=[],kind,scene
+function fit(){
+ const [w,h]=size.value.split('×').map(Number)
+ layout.style.maxWidth=w+'px'
+ const scale=layout.clientWidth/w
+ frame.style.cssText='width:'+w+'px;height:'+h+'px;transform:scale('+scale+')'
+ layout.style.height=frame.hidden?'auto':h*scale+'px'
+}
+
+const rows=$('#rows'),card=$('article'),before=$('#before')
+const shots=['systems','systems-new','','','actors','actors-new']
+function go(i){
+ scenario.selectedIndex=scene=i
+ kind=[0,0,1,1,2,2,1,2,0,1][i]
+ data=[
+ [['internal','Acme · внутренний контур'],['external','Acme · внешний контур']],
+ [['acme_portal','—','frontend','проект acme-portal'],['scoring','Скоринг партнёра','external','секция ExternalHttp:Routes:*:Address = *scoring.partner.example*']],
+ [['client','Клиент',i===7?'acme_portal, scoring':'acme_portal']]
+ ][kind]
+ if(i===1||i===5)data.push(['','',''])
+ if(i===8)data=[]
+ if(i===6) data=Array.from({length:40},(_,k)=>['acme_payments_processing_service_'+(k+1),'Сервис обработки входящих переводов № '+(k+1),'service','проект Acme.Payments.Processing.Api.'+(k+1)])
+ selected=i===1||i===5?data.length-1:i===2?1:i===8?-1:0
+ compare(previous&&i<6)
+}
+function compare(show){
+ previous=show
+ const shot=shots[scene],legacy=show&&!shot
+ old.disabled=scene>=6
+ old.textContent=shot?'v63 · снимок WPF':'v63 · реконструкция'
+ old.setAttribute('aria-pressed',show)
+ proposed.setAttribute('aria-pressed',!show)
+ frame.hidden=!!(show&&shot)
+ before.hidden=!frame.hidden
+ before.onerror=()=>{if(frame.hidden){compare(false);$('#mode').textContent='Нужны снимки v63 в artifacts/desktop'}}
+ if(frame.hidden){
+ const f=shot+'-'+size.value.replace('×','x')+'.png'
+ before.src=embedded[f]||'../../artifacts/desktop/'+f
+ }
+ $('#mode').textContent=show?(shot?'Windows CI':'По XAML'):(scene>=6?'Пример':'Acme')
+ frame.classList.toggle('legacy',legacy)
+ document.querySelectorAll('.sections button').forEach((b,k)=>b.setAttribute('aria-pressed',k===kind))
+ $('#list').className=['sys','el','actor'][kind]
+ $('#tools').innerHTML='<h3>'+['Системы','Элементы','Акторы'][kind]+'</h3><small>Записей · '+data.length+'</small>'+(kind===1?'<select aria-label="Тип" id="type"><option value="">Все типы</option>'+[...new Set(data.map(d=>d[2]))].map(t=>'<option>'+t+'</option>').join('')+'</select>':'')+'<input id="query" placeholder="Поиск" aria-label="Поиск"><span class="pill primary">＋ Добавить'+(kind===1?' ▾':'')+'</span>'
+ $('#query').oninput=drawRows
+ if($('#type'))$('#type').onchange=drawRows
+ draw()
+ rows.scrollTop=0
+ fit()
+}
+function drawRows(){
+ const legacy=previous&&kind===1
+ const head=[['id','Название'],legacy?['','Тип','id','Название','Найти по']:['','id / Тип','Название','Найти по'],['id','Название','Работает с']][kind]
+ let html=''
+ data.forEach(([id,title,t,find],i)=>{
+ if(![id,title,t,find].join(' ').toLowerCase().includes($('#query').value.toLowerCase())||($('#type')?.value&&t!==$('#type').value))return
+ const cells=kind===1?(legacy?['☑',t,id,title,find]:['☑ ○',id,title,find]):[id||'Новая запись',title,...(kind===2?[t]:[])]
+ html+='<button class="line" aria-pressed="'+(selected===i)+'" onclick="choose('+i+')">'+cells.map((v,j)=>'<span title="'+v+'">'+v+(kind===1&&!legacy&&j===1?'<small>'+t+'</small>':'')+'</span>').join('')+'</button>'
+ })
+ rows.innerHTML=html?'<div class="line head">'+head.map(v=>'<span>'+v+'</span>').join('')+'</div>'+html:'<div class="empty">'+(data.length?'Нет совпадений':'Систем нет. По умолчанию используется название проекта.')+'</div>'
+}
+function choose(i){selected=i;draw()}
+function field(label,key,v='',error=''){
+ return '<label title="'+key+'">'+label+'<input class="'+(error?'invalid':'')+'" title="'+v+'" value="'+v+'">'+(error?'<span class="err">'+error+'</span>':'')+'</label>'
+}
+function draw(){
+ drawRows()
+ const record=data[selected],bad=[1,5,9].includes(scene)
+ $('footer').innerHTML=bad?'<span>●　1 изменение</span><span class="err">1 ошибка</span><button onclick="choose(data.length===3?2:scene===5?1:0);card.querySelector(\'.invalid\').focus()">Показать</button><span class="push">Что изменится　　Сохранить　　Сохранить и сгенерировать</span>':'<small>Генерация завершена</small>'
+ card.hidden=!record
+ $('.columns').classList.toggle('single',!record)
+ if(!record)return
+ const [id,title,t,find]=record
+ const name=field('Идентификатор','id',id,id?'':'Введите id. Допустимы латиница, цифры, «_» и «-».')
+ const label=field('Название','title',title==='—'?'':title)
+ const description='<label title="description">Описание<textarea rows="2"></textarea></label>'+field('Теги','tags')
+ const pair=(a,b)=>'<div class="pair">'+a+b+'</div>'
+ let content=''
+ if(kind===0)content=pair(name,label)+description+'<small>Поле system у источника определяет, в какую систему он входит.</small>'
+ if(kind===1){
+ const scoring=id==='scoring'
+ content=(previous?field('Тип','type',t)+name:pair(field('Тип','type',t),name))+label+
+ '<div class="bar"><b>Найти по</b><span class="push" style="color:var(--primary)">Проверить способы</span></div><div class="box">'+(scoring?'Секция ▾':'Проект ▾')+'<div style="height:8px"></div>'+
+ (scoring?field('Путь','path','ExternalHttp:Routes:*:Address')+field('Маска значения','value','*scoring.partner.example*'):field('Имя проекта','value',find.slice(7)))+
+ '<span style="color:var(--primary)">＋ Добавить способ</span></div><details '+(scene===9?'open':'')+'><summary>Ещё</summary>'+field('Система','system',scene===9?'externl':scoring?'':'external',scene===9?'Система не найдена. Возможно, external.':'')+description+'</details>'+
+ (id==='acme_portal'?'<b>На запись ссылаются</b><br><button onclick="go(4)">Актор client · работает через ↗</button>':'')
+ }
+ if(kind===2)content=pair(name,label)+'<b>Работает с</b>'+ (t?t.split(', ').map(v=>'<div class="box">'+pair(field('Элемент','to',v),field('Подпись связи','label'))+'<small>Удалить связь</small></div>').join(''):'<p class="muted">Связей пока нет</p>')+'<button >＋ Добавить связь</button><details><summary>Ещё</summary>'+description+'</details>'
+ card.innerHTML='<div class="bar"><h3 title="'+id+'">'+(id||'Новая запись')+'</h3><small class="push">Удалить</small><button aria-label="Закрыть" onclick="choose(-1)">✕</button></div><div class="fields">'+content+'</div>'
+}
+old.onclick=()=>goOld()
+function goOld(){go(scene);compare(true)}
+proposed.onclick=()=>compare(false)
+scenario.onchange=()=>go(scenario.selectedIndex)
+size.onchange=()=>compare(previous)
+window.addEventListener('resize',fit)
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!frame.hidden)choose(-1)})
+go(0)
+</script></body></html>

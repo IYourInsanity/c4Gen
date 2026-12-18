@@ -485,7 +485,7 @@
                 </ListBox>
               </Border>
 
-              <!-- У источников две собственные области прокрутки. Передаём им конечную высоту окна. -->
+              <!-- У источников и таблиц свои области прокрутки. Передаём им конечную высоту окна. -->
               <ItemsControl Grid.Column="1" Margin="20,0,0,0" Focusable="False"
                             ItemsSource="{Binding Editor.SelectedSection.Nodes}"
                             Visibility="{Binding Editor.IsRawMode, Converter={StaticResource InverseBoolToVis}}">
@@ -501,7 +501,7 @@
                       </Setter.Value>
                     </Setter>
                     <Style.Triggers>
-                      <DataTrigger Binding="{Binding Editor.SelectedSection.IsSourceList}" Value="True">
+                      <DataTrigger Binding="{Binding Editor.SelectedSection.HasOwnScroll}" Value="True">
                         <Setter Property="ItemsPanel">
                           <Setter.Value><ItemsPanelTemplate><Grid /></ItemsPanelTemplate></Setter.Value>
                         </Setter>

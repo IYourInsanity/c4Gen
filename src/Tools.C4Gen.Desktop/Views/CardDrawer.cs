@@ -13,6 +13,14 @@ namespace Tools.C4Gen.Desktop.Views;
 /// </summary>
 public static class CardDrawer
 {
+    // Прокрутка принадлежит выбранной записи. Смена строки не должна прятать начало новой карточки.
+    public static readonly DependencyProperty ScrollForProperty = DependencyProperty.RegisterAttached(
+        "ScrollFor", typeof(ListItemNode), typeof(CardDrawer),
+        new PropertyMetadata(null, (d, _) => ((ScrollViewer)d).ScrollToTop()));
+
+    public static ListItemNode? GetScrollFor(DependencyObject d) => (ListItemNode?)d.GetValue(ScrollForProperty);
+    public static void SetScrollFor(DependencyObject d, ListItemNode? value) => d.SetValue(ScrollForProperty, value);
+
     public static readonly DependencyProperty CloseOnEscapeProperty = DependencyProperty.RegisterAttached(
         "CloseOnEscape", typeof(ICommand), typeof(CardDrawer), new PropertyMetadata(null, OnChanged));
 

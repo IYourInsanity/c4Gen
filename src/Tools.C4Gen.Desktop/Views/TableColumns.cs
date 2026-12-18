@@ -78,6 +78,7 @@ public static class TableColumns
                 cell.SetValue(FrameworkElement.ToolTipProperty, "Включён. Выключенный элемент не попадает на схему вместе со связями");
                 break;
 
+            case ColumnKind.IdWithType:
             case ColumnKind.Id:
                 // id и точка «запись изменена и не сохранена» (0.7.17) рядом, как в макете 16
                 cell = new FrameworkElementFactory(typeof(DockPanel));
@@ -100,7 +101,21 @@ public static class TableColumns
                 cell.AppendChild(dot);
                 cell.AppendChild(error);
                 cell.AppendChild(warning);
-                cell.AppendChild(id);
+                if (c.Kind == ColumnKind.IdWithType)
+                {
+                    var lines = new FrameworkElementFactory(typeof(StackPanel));
+                    var type = new FrameworkElementFactory(typeof(TextBlock));
+                    type.SetBinding(TextBlock.TextProperty, new Binding(nameof(ListItemNode.TypeText)));
+                    type.SetResourceReference(FrameworkElement.StyleProperty, "CellText");
+                    type.SetResourceReference(TextBlock.ForegroundProperty, "C.TextSoft");
+                    type.SetValue(TextBlock.FontSizeProperty, 12.0);
+                    type.SetValue(TextBlock.TextWrappingProperty, TextWrapping.NoWrap);
+                    id.SetValue(TextBlock.TextWrappingProperty, TextWrapping.NoWrap);
+                    lines.AppendChild(id);
+                    lines.AppendChild(type);
+                    cell.AppendChild(lines);
+                }
+                else cell.AppendChild(id);
                 break;
 
             default:
@@ -112,7 +127,7 @@ public static class TableColumns
         return new DataGridTemplateColumn
         {
             Header = c.Header,
-            Width = c.Kind is ColumnKind.Check or ColumnKind.Status || c.Path == nameof(ListItemNode.TypeText)
+            Width = c.Kind is ColumnKind.Check or ColumnKind.Status
                 ? new DataGridLength(c.Width)
                 : new DataGridLength(c.Star ? 1.4 : 1, DataGridLengthUnitType.Star),
             MinWidth = 20,
