@@ -63,6 +63,8 @@
   //            (address, route, image, type убраны в v46: адрес → section, имя клиента и тип → code)
   //   enabled: false — элемент не рисуется вместе со связями (сервис — как исключённый проект; Loki, Grafana, Seq…)
   //   сервис:  role: module | gateway;  библиотека: owner — сервис-хозяин;  все: system, title, description, technology, tags
+  //   Оформление хранится отдельно в .c4gen/catalogs/ (resource-kinds.json, relation-kinds.json и tags.json).
+  //   Свой вид ресурса даёт element LikeC4. Нужные для фильтра теги указывайте явно в tags.
   //   ресурс:  kind — вид из справочника (.c4gen/catalogs/resource-kinds.json): database | cache | queue | search | storage |
   //            identity | external или свой; boundary: internal | external; scope: shared | perService (по умолчанию для database)
   //   внешняя: calls — кого вызывает сама (callback): { to, title }

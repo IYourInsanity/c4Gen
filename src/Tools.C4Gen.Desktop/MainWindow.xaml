@@ -1849,68 +1849,7 @@
 
         <!-- ======================================== Справочники -->
         <TabItem Tag="{x:Static vm:NavPage.Catalogs}">
-          <DockPanel Margin="20,16" DataContext="{Binding Catalogs}">
-            <Border DockPanel.Dock="Left" Width="220" Style="{StaticResource Panel}" Padding="4" Margin="0,0,12,0" VerticalAlignment="Top">
-              <ListBox Style="{StaticResource NavList}" ItemsSource="{Binding Catalogs}" SelectedItem="{Binding SelectedCatalog}" DisplayMemberPath="Title" />
-            </Border>
-            <StackPanel DockPanel.Dock="Top">
-              <TextBlock Text="{Binding SelectedCatalog.Title}" FontSize="18" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding SelectedCatalog.Description}" Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="860" HorizontalAlignment="Left" Margin="0,4,0,0" />
-              <TextBlock Text="{Binding FilePath}" Style="{StaticResource Hint}" FontFamily="{StaticResource F.Mono}" FontSize="11" Margin="0,2,0,8" />
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <Button Style="{StaticResource OutlinedPill}" Content="Добавить вид" Command="{Binding AddCommand}" Margin="0,0,8,0" />
-                <Button Style="{StaticResource OutlinedPill}" Content="Удалить" Command="{Binding RemoveCommand}" Margin="0,0,8,0" />
-                <!-- сохраняет полоса состояния вместе с c4gen.json (0.7.17); «Перечитать» — вернуть справочник к файлу -->
-                <Button Style="{StaticResource OutlinedPill}" Content="Перечитать" Command="{Binding RevertCommand}"
-                        ToolTip="Вернуть справочник к файлу на диске: несохранённое пропадёт" />
-              </StackPanel>
-            </StackPanel>
-            <DataGrid ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" AutoGenerateColumns="False" CanUserAddRows="False"
-                      CanUserDeleteRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal">
-              <DataGrid.Columns>
-                <!-- вид изменён или добавлен и не сохранён (0.7.17) -->
-                <DataGridTemplateColumn Header="" Width="16" IsReadOnly="True">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate>
-                      <Ellipse Width="7" Height="7" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{StaticResource C.Accent}"
-                               ToolTip="Изменено, не сохранено" Visibility="{Binding HasChanges, Converter={StaticResource BoolToVis}}" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="id" Width="160">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate>
-                      <TextBox Text="{Binding Id, UpdateSourceTrigger=LostFocus}" IsReadOnly="{Binding BuiltIn}" FontFamily="{StaticResource F.Mono}" BorderThickness="0" Background="Transparent" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Название" Width="200">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate>
-                      <TextBox Text="{Binding Title, UpdateSourceTrigger=LostFocus}" IsReadOnly="{Binding BuiltIn}" BorderThickness="0" Background="Transparent" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Основа" Width="140">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate>
-                      <ComboBox ItemsSource="{Binding DataContext.Bases, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                SelectedItem="{Binding BaseKind, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsEditable}" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Описание" Width="*">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate>
-                      <TextBox Text="{Binding Description, UpdateSourceTrigger=LostFocus}" IsReadOnly="{Binding BuiltIn}" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Откуда" Binding="{Binding Origin}" Width="100" IsReadOnly="True" />
-                <DataGridTextColumn Header="Ресурсов" Binding="{Binding Used}" Width="90" IsReadOnly="True" />
-              </DataGrid.Columns>
-            </DataGrid>
-          </DockPanel>
+          <v:CatalogEditor DataContext="{Binding Catalogs}" />
         </TabItem>
       </TabControl>
     </DockPanel>

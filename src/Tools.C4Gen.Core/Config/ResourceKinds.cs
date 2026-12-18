@@ -6,7 +6,7 @@ namespace Tools.C4Gen.Config;
 
 /// <summary>
 /// Вид ресурса из справочника. Встроенные виды задают поведение (база — своя копия у сервиса, брокер — события,
-/// IdP — токены, актор — человек); свой вид опирается на встроенный (base) и отличается названием и тегом на схеме.
+/// IdP — токены, актор — человек); свой вид опирается на встроенный (base) и отличается названием и оформлением на схеме.
 /// </summary>
 public sealed class ResourceKindDef
 {
@@ -18,6 +18,9 @@ public sealed class ResourceKindDef
 
     [Description("Встроенный вид, чьё поведение и форму на схеме берёт этот вид: database, cache, queue, search, storage, identity, external, actor.")]
     public string Base { get; set; } = "external";
+
+    public string? Shape { get; set; }
+    public string? Color { get; set; }
 
     [Description("Описание.")]
     public string? Description { get; set; }
@@ -50,10 +53,10 @@ public static class ResourceKinds
 
     internal sealed class FileModel
     {
-        public List<ResourceKindDef> Kinds { get; set; } = [];
+        public required List<ResourceKindDef> Kinds { get; set; }
     }
 
-    /// <summary>Встроенные + свои из файла (нет файла или он битый — только встроенные; ошибка — в warnings).</summary>
+    /// <summary>Встроенные + свои из файла (без файла — встроенные; при ошибке чтения без получателя предупреждений прерываем загрузку).</summary>
     public static List<ResourceKindDef> Load(string? configDir, List<string>? warnings = null)
     {
         var result = BuiltIn.ToList();
@@ -62,15 +65,12 @@ public static class ResourceKinds
         if (!File.Exists(path)) return result;
         try
         {
-            var model = JsonSerializer.Deserialize<FileModel>(File.ReadAllText(path), C4GenConfig.JsonOptions);
-            foreach (var kind in model?.Kinds ?? new List<ResourceKindDef>())
+            var model = JsonSerializer.Deserialize<FileModel>(File.ReadAllText(path),
+                new JsonSerializerOptions(C4GenConfig.JsonOptions) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow });
+            if (model?.Kinds is null) throw new JsonException("Ожидается массив $.kinds.");
+            DiagramCatalogs.ValidateResources(model.Kinds);
+            foreach (var kind in model.Kinds)
             {
-                if (kind is null || string.IsNullOrWhiteSpace(kind.Id)) continue;
-                if (result.Any(k => string.Equals(k.Id, kind.Id, StringComparison.OrdinalIgnoreCase)))
-                {
-                    warnings?.Add($"{FileName}: вид «{kind.Id}» уже есть — пропущен.");
-                    continue;
-                }
                 if (!BuiltIn.Any(b => string.Equals(b.Id, kind.Base, StringComparison.OrdinalIgnoreCase)))
                 {
                     warnings?.Add($"{FileName}: у вида «{kind.Id}» base «{kind.Base}» — ожидается встроенный вид, считаю external.");
@@ -82,7 +82,8 @@ public static class ResourceKinds
         }
         catch (Exception ex) when (ex is JsonException or IOException)
         {
-            warnings?.Add($"{FileName} не прочитан: {ex.Message}");
+            if (warnings is null) throw new JsonException($"{FileName}: {ex.Message}", ex);
+            warnings.Add($"{FileName} не прочитан: {ex.Message}");
         }
         return result;
     }
@@ -90,7 +91,8 @@ public static class ResourceKinds
     /// <summary>Записать свои виды (встроенные не пишутся). Пустой список — файл удаляется.</summary>
     public static void Save(string configDir, IEnumerable<ResourceKindDef> kinds)
     {
-        var own = kinds.Where(k => !k.BuiltIn && !string.IsNullOrWhiteSpace(k.Id)).ToList();
+        var own = kinds.Where(k => !k.BuiltIn).ToList();
+        DiagramCatalogs.ValidateResources(own);
         var path = PathOf(configDir);
         if (own.Count == 0)
         {

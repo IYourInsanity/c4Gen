@@ -46,7 +46,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Rules = new RulesViewModel(worker, () => SelectedProfile, m => Messages.Enqueue(m),
             (file, line) => Shell.OpenInEditor(settings.EditorCommand, file, line), EditConfig, Editor.ConfigFor);
         // справочник сохранён — формы конфига перестраиваются (варианты вида ресурса), несохранённое конфига остаётся
-        Catalogs = new CatalogsViewModel(() => SelectedProfile, () => Editor.Config, m => Messages.Enqueue(m), () => Editor.RebuildForms());
+        Catalogs = new CatalogsViewModel(() => SelectedProfile, () => Editor.Config, m => Messages.Enqueue(m), () => Editor.RebuildForms(),
+            () => Result, Analyzers.CatalogManifests);
         // полоса состояния: несохранённое c4gen.json, справочников и правила Lua; сохраняет всё разом (0.7.17)
         // + переименования в manual/*.c4, подтверждённые в окне «Переименовать везде»: пишутся вместе с конфигом (0.7.18)
         Unsaved = new UnsavedViewModel(new IUnsavedSource[] { Editor, Catalogs, Rules, Editor.ManualRenames }, Nav, RevealChange, RevealProblem,
@@ -968,8 +969,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
                 break;
             case NavPage.Catalogs:
                 Nav.Open(NavPage.Catalogs);
-                if (Catalogs.Kinds.FirstOrDefault(k => string.Equals(k.Id.Trim(), change.Key, StringComparison.OrdinalIgnoreCase)) is { } kind)
-                    Catalogs.SelectedKind = kind;
+                Catalogs.Reveal(change.File, change.Key);
                 break;
             default:
                 Nav.Open(change.Page);

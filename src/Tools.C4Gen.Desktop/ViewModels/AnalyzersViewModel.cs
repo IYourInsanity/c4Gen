@@ -176,11 +176,23 @@ public sealed partial class AnalyzersViewModel : ObservableObject
         }
     }
 
-    private static List<AnalyzerRow> Load(List<string> roots, string bundledRoot, string? configPath, string? configSnapshot, string? outDir, string? rootDir)
+    internal IEnumerable<AnalyzerManifest> CatalogManifests(C4GenConfig config, string dir)
+    {
+        var installed = Installed(ManifestRoots(), []);
+        foreach (var (id, settings) in config.Analyzers)
+            if (settings?.Manifest is { Length: > 0 } custom)
+            {
+                var path = Path.GetFullPath(custom, dir);
+                if (File.Exists(path) && TryManifest(path) is { } manifest) installed[id] = (manifest, path);
+            }
+        return installed.Values.Select(x => x.Manifest);
+    }
+
+    private static Dictionary<string, (AnalyzerManifest Manifest, string Path)> Installed(IEnumerable<string> roots, List<string> broken)
     {
         // установленные
         var manifests = new Dictionary<string, (AnalyzerManifest Manifest, string Path)>(StringComparer.OrdinalIgnoreCase);
-        var broken = new List<string>();
+
         foreach (var root in roots.Where(Directory.Exists))
         foreach (var file in Directory.EnumerateFiles(root, AnalyzerManifest.FileName, SearchOption.AllDirectories))
         {
@@ -194,6 +206,14 @@ public sealed partial class AnalyzersViewModel : ObservableObject
                 broken.Add($"{file}: {ex.Message}");
             }
         }
+
+        return manifests;
+    }
+
+    private static List<AnalyzerRow> Load(List<string> roots, string bundledRoot, string? configPath, string? configSnapshot, string? outDir, string? rootDir)
+    {
+        var broken = new List<string>();
+        var manifests = Installed(roots, broken);
 
         // конфиг и кто участвует — тем же правилом, что генерация
         var configDir = configPath is null ? null : Path.GetDirectoryName(configPath);

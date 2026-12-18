@@ -14,7 +14,7 @@
     ["10-link-check.html", "v46 · Проверка ссылок"],
     ["11-worked-found.html", "v46 · Сработало / не нашло"],
     ["12-save-jsonc.html", "v47 · Точечное сохранение"],
-    ["13-catalogs.html", "v48 · Справочники"],
+    ["13-catalogs.html", "v69 · Справочники"],
     ["14-views.html", "v68 · Схемы"],
     ["15-environment.html", "v50 · Окружение в профиле"],
     ["16-shell-grouped.html", "Предложение: навигация по группам"],

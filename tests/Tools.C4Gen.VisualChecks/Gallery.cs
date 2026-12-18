@@ -48,6 +48,15 @@ internal sealed class Gallery(string output)
             using (var stream = File.Create(Path.Combine(output, id + ".png"))) encoder.Save(stream);
             pages.Add(id);
             var controls = Descendants(surface).OfType<FrameworkElement>().Where(x => x.IsVisible).ToArray();
+            if (name.StartsWith("catalogs-", StringComparison.Ordinal))
+            {
+                var preview = controls.OfType<Tools.C4Gen.Desktop.Views.CatalogPreview>().Single();
+                var catalog = (CatalogsViewModel)preview.DataContext;
+                if (preview.ActualWidth < 240 || catalog.SelectedKind is not { HasChanges: true } row ||
+                    !controls.OfType<TextBox>().Any(box => box.Text == row.Id && box.ActualWidth >= 100))
+                    LayoutError($"{id} · не видна выбранная запись справочника или образец");
+                continue;
+            }
             if (name.StartsWith("views", StringComparison.Ordinal))
             {
                 var node = controls.OfType<ListBox>().Select(l => l.DataContext).OfType<ViewsNode>().FirstOrDefault();

@@ -56,7 +56,7 @@ internal static class Program
                         window.Show();
                         await Run(window, root, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 42 PNG");
+                        Console.WriteLine("Acme: 51 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -103,6 +103,40 @@ internal static class Program
             throw new InvalidOperationException("После проверки сводка не обновилась");
         vm.Nav.OpenModel(ModelView.Summary);
         await gallery.Capture(window, "summary-check", summary: true);
+        vm.Nav.Open(NavPage.Catalogs);
+        var catalogs = vm.Catalogs;
+        catalogs.AddCommand.Execute(null);
+        var resource = catalogs.SelectedKind ?? throw new InvalidOperationException("Нет нового вида ресурса");
+        resource.Id = "audit_store";
+        resource.Title = "Архив аудита";
+        resource.BaseKind = "database";
+        resource.Shape = "cylinder";
+        resource.Color = "green";
+        await gallery.Capture(window, "catalogs-resources");
+        catalogs.Reveal("relation-kinds.json", "grpc");
+        if (catalogs.SelectedKind is not { BuiltIn: true, EffectiveHead: "diamond" })
+            throw new InvalidOperationException("Потерян исходный стиль grpc");
+        catalogs.RemoveCommand.Execute(null);
+        var grpc = catalogs.SelectedKind ?? throw new InvalidOperationException("Нет переопределения");
+        grpc.Line = "dashed";
+        grpc.Color = "sky";
+        await gallery.Capture(window, "catalogs-relations");
+        catalogs.Reveal("tags.json", "gateway");
+        if (catalogs.SelectedKind is not { BuiltIn: true, Used: > 0 })
+            throw new InvalidOperationException("Нет тега gateway из модели");
+        catalogs.RemoveCommand.Execute(null);
+        catalogs.SelectedKind!.Color = "indigo";
+        catalogs.SelectedKind.Description = "Шлюзы API";
+        await gallery.Capture(window, "catalogs-tags");
+        if (catalogs.Changes.Count != 3 || catalogs.Problems.Count != 0)
+            throw new InvalidOperationException("Ожидались правки трёх справочников");
+        catalogs.Reveal("relation-kinds.json", "grpc");
+        catalogs.RemoveCommand.Execute(null);
+        if (catalogs.Changes.Count != 2 || catalogs.SelectedKind is not { BuiltIn: true, EffectiveLine: "solid" })
+            throw new InvalidOperationException("Сброс grpc не восстановил исходный стиль");
+        catalogs.Refresh();
+        if (catalogs.IsDirty) throw new InvalidOperationException("Остались правки справочников");
+
         vm.RevealConfig("Схемы", "domain_gateways");
         await gallery.Capture(window, "views");
         var views = vm.Editor.SelectedSection!.Nodes.OfType<ViewsNode>().Single();

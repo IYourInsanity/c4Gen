@@ -125,7 +125,8 @@ public class ResourcesTests
         Assert.Empty(warnings);
         var grafana = resources.Single(r => r.Id == "grafana");
         Assert.Equal((ResourceKind.External, "monitoring"), (grafana.Kind, grafana.KindId));
-        Assert.Contains("monitoring", grafana.Tags);
+        Assert.DoesNotContain("monitoring", grafana.Tags);
+        Assert.Equal("monitoring", grafana.DiagramKind);
         Assert.True(resources.Single(r => r.Id == "couch").PerService);   // база данных — своя у сервиса
 
         // без справочника свой вид неизвестен — external с предупреждением
