@@ -327,7 +327,7 @@ internal static class Worker
                 Solutions = e.AllSolutions.Count > 0 ? e.AllSolutions.ToList() : e.Solution is null ? new List<string>() : new List<string> { e.Solution },
                 Path = e.Metadata.TryGetValue("path", out var path) ? Path.GetFullPath(Path.Combine(r.RootDir, path)) : null,
             }),
-            Relations = r.Model.Relations.Select(x => new { x.Source, x.Target, x.Kind, x.Title, x.Technology, x.Evidence, x.Inferred }),
+            Relations = r.Model.Relations.Select(x => new { x.Source, x.Target, x.Kind, x.Title, x.Technology, x.Evidence, x.Inferred, x.Tags }),
             Issues = new
             {
                 UnresolvedHttp = d.UnresolvedHttp,

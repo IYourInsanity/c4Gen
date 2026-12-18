@@ -135,6 +135,7 @@ public sealed class ElementDto
 
 public sealed class RelationDto
 {
+    public List<string>? Tags { get; set; }
     public string Source { get; set; } = "";
     public string Target { get; set; } = "";
     public string? Kind { get; set; }

@@ -1,0 +1,120 @@
+<UserControl x:Class="Tools.C4Gen.Desktop.Views.CatalogEditor"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:v="clr-namespace:Tools.C4Gen.Desktop.Views">
+ <UserControl.Resources>
+  <v:CatalogBrush x:Key="Swatch"/>
+  <Style TargetType="TextBlock" x:Key="Caption" BasedOn="{StaticResource Hint}">
+   <Setter Property="Margin" Value="0,8,0,3"/>
+  </Style>
+ </UserControl.Resources>
+ <DockPanel Margin="20,14">
+  <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+   <TextBlock Text="Справочники" FontSize="21" FontWeight="SemiBold"/>
+   <TextBlock Text="{Binding PathText}" Margin="16,0,0,0" VerticalAlignment="Center" Style="{StaticResource Hint}"/>
+  </StackPanel>
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+   <Button DockPanel.Dock="Right" Style="{StaticResource OutlinedPill}" Content="＋ Добавить" Command="{Binding AddCommand}"/>
+   <TextBox DockPanel.Dock="Right" Style="{StaticResource Field}" Width="210" Margin="10,0"
+            ToolTip="Поиск по id, названию и описанию" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
+   <TextBlock DockPanel.Dock="Right" Text="Поиск" VerticalAlignment="Center"/>
+   <ListBox ItemsSource="{Binding Catalogs}" SelectedIndex="{Binding Tab}" Background="Transparent" BorderThickness="0"
+            ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+    <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+    <ListBox.ItemTemplate><DataTemplate>
+     <TextBlock Margin="5,0"><Run Text="{Binding Title, Mode=OneWay}"/>　<Run Text="{Binding Rows.Count, Mode=OneWay}" Foreground="{StaticResource C.TextMuted}"/></TextBlock>
+    </DataTemplate></ListBox.ItemTemplate>
+   </ListBox>
+  </DockPanel>
+  <Border DockPanel.Dock="Right" Width="360" Margin="14,0,0,0" Style="{StaticResource Card}" Padding="15">
+   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel>
+     <TextBlock Text="Выберите строку или добавьте запись" TextWrapping="Wrap">
+      <TextBlock.Style><Style TargetType="TextBlock">
+       <Setter Property="Visibility" Value="Collapsed"/>
+       <Style.Triggers><DataTrigger Binding="{Binding SelectedKind}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+      </Style></TextBlock.Style>
+     </TextBlock>
+     <StackPanel>
+      <StackPanel.Style><Style TargetType="StackPanel">
+       <Style.Triggers><DataTrigger Binding="{Binding SelectedKind}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+      </Style></StackPanel.Style>
+      <DockPanel>
+       <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="{Binding SelectedKind.Action}" Command="{Binding RemoveCommand}"/>
+       <TextBlock Text="{Binding SelectedKind.Origin}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+      <Border Background="#201E25" CornerRadius="6" Padding="6" Margin="0,6">
+       <StackPanel>
+        <v:CatalogPreview Height="50"/>
+        <TextBlock HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding SelectedKind.Id}"/>
+       </StackPanel>
+      </Border>
+      <StackPanel IsEnabled="{Binding SelectedKind.IsEditable}">
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel Margin="0,0,5,0">
+         <TextBlock Text="id" Style="{StaticResource Caption}"/>
+         <TextBox Style="{StaticResource FieldMono}" IsEnabled="{Binding SelectedKind.CanRename}" Text="{Binding SelectedKind.Id, UpdateSourceTrigger=PropertyChanged}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Visibility="{Binding IsTag, Converter={StaticResource InverseBoolToVis}}">
+         <TextBlock Text="Название" Style="{StaticResource Caption}"/>
+         <TextBox Style="{StaticResource Field}" Text="{Binding SelectedKind.Title, UpdateSourceTrigger=PropertyChanged}"/>
+        </StackPanel>
+       </Grid>
+       <UniformGrid Columns="2" Visibility="{Binding IsResource, Converter={StaticResource BoolToVis}}">
+        <StackPanel Margin="0,0,6,0"><TextBlock Text="Основа" Style="{StaticResource Caption}"/>
+         <ComboBox ItemsSource="{Binding Bases}" SelectedItem="{Binding SelectedKind.BaseKind}"/></StackPanel>
+        <StackPanel><TextBlock Text="Форма" Style="{StaticResource Caption}"/>
+         <ComboBox ItemsSource="{Binding Shapes}" SelectedItem="{Binding SelectedKind.Shape}"/></StackPanel>
+       </UniformGrid>
+       <UniformGrid Columns="2" Visibility="{Binding IsRelation, Converter={StaticResource BoolToVis}}">
+        <StackPanel Margin="0,0,6,0"><TextBlock Text="Линия" Style="{StaticResource Caption}"/>
+         <ComboBox ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedKind.Line}"/></StackPanel>
+        <StackPanel><TextBlock Text="Стрелка" Style="{StaticResource Caption}"/>
+         <ComboBox ItemsSource="{Binding Heads}" SelectedItem="{Binding SelectedKind.Head}"/></StackPanel>
+       </UniformGrid>
+       <TextBlock Style="{StaticResource Caption}"><Run Text="Цвет   "/><Run Text="{Binding SelectedKind.EffectiveColor, Mode=OneWay}"/></TextBlock>
+       <ItemsControl ItemsSource="{Binding Colors}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate><DataTemplate>
+         <Button Height="22" Padding="0" MinWidth="0" Margin="1" BorderThickness="0" ToolTip="{Binding}" Click="ChooseColor"
+                 Background="{Binding Converter={StaticResource Swatch}}">
+          <Button.Template><ControlTemplate TargetType="Button"><Border CornerRadius="4" Background="{TemplateBinding Background}"/></ControlTemplate></Button.Template>
+         </Button>
+        </DataTemplate></ItemsControl.ItemTemplate>
+       </ItemsControl>
+       <Button Content="Цвет по умолчанию" Click="ResetColor" HorizontalAlignment="Left" Style="{StaticResource TextButton}"/>
+       <StackPanel Visibility="{Binding IsRelation, Converter={StaticResource BoolToVis}}">
+        <TextBlock Text="Технология по умолчанию" Style="{StaticResource Caption}"/>
+        <TextBox Style="{StaticResource Field}" Text="{Binding SelectedKind.Technology, UpdateSourceTrigger=PropertyChanged}"/>
+       </StackPanel>
+       <StackPanel Visibility="{Binding IsRelation, Converter={StaticResource InverseBoolToVis}}">
+        <TextBlock Text="Описание" Style="{StaticResource Caption}"/>
+        <TextBox Style="{StaticResource Field}" Text="{Binding SelectedKind.Description, UpdateSourceTrigger=PropertyChanged}"/>
+       </StackPanel>
+      </StackPanel>
+      <TextBlock Text="Где используется" Style="{StaticResource Caption}"/>
+      <TextBlock Text="{Binding SelectedKind.Used, StringFormat=Ссылок в конфиге или модели — {0}}"/>
+      <TextBlock Text="{Binding SelectedKind.Locations}" TextWrapping="Wrap" ToolTip="Текстовые совпадения в manual и правилах Lua"/>
+     </StackPanel>
+    </StackPanel>
+   </ScrollViewer>
+  </Border>
+  <DataGrid ItemsSource="{Binding VisibleRows}" SelectedItem="{Binding SelectedKind, Mode=TwoWay}" IsReadOnly="True"
+            AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" SelectionMode="Single"
+            SelectionChanged="ScrollToRow" GridLinesVisibility="Horizontal" RowHeight="42">
+   <DataGrid.Columns>
+    <DataGridTemplateColumn Width="42"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Rectangle Width="12" Height="12" RadiusX="3" RadiusY="3" Fill="{Binding EffectiveColor, Converter={StaticResource Swatch}}"/>
+      <Ellipse Width="6" Height="6" Fill="{StaticResource C.Accent}" Margin="4,0,0,0" Visibility="{Binding HasChanges, Converter={StaticResource BoolToVis}}"/>
+     </StackPanel>
+    </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+    <DataGridTextColumn Header="id" Binding="{Binding Id}" Width="1.2*"/>
+    <DataGridTextColumn Header="Название / описание" Binding="{Binding Caption}" Width="1.6*"/>
+    <DataGridTextColumn Header="Источник" Binding="{Binding Origin}" Width="1.25*"/>
+    <DataGridTextColumn Header="Ссылок" Binding="{Binding Used}" Width="88"/>
+   </DataGrid.Columns>
+  </DataGrid>
+ </DockPanel>
+</UserControl>

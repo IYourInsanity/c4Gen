@@ -50,6 +50,7 @@ public sealed class Resource
     public bool Enabled { get; init; } = true;
     /// <summary>Вид из справочника, как записан в конфиге (свой вид — его id; поведение — по <see cref="Kind"/>).</summary>
     public string? KindId { get; init; }
+    public string? DiagramKind { get; init; }
 
     /// <summary>Вид элемента LikeC4.</summary>
     public string ElementKind => Kind switch
@@ -250,13 +251,15 @@ public static class ResourceCatalog
         foreach (var (config, fromConfig) in merged.Values)
         {
             // свой вид из справочника → встроенный, на который он опирается
-            var baseKind = ResourceKinds.BaseOf(config.Kind, kinds) ?? config.Kind;
+            var definition = (kinds ?? ResourceKinds.BuiltIn).FirstOrDefault(x =>
+                string.Equals(x.Id, config.Kind?.Trim(), StringComparison.OrdinalIgnoreCase));
+            var baseKind = definition?.Base ?? config.Kind;
             if (!TryParseKind(baseKind, out var kind))
             {
                 warnings.Add($"elements[{config.Id}]: неизвестный kind '{config.Kind}' (нет в справочнике «Виды ресурсов»), считаю external.");
                 kind = ResourceKind.External;
             }
-            var custom = config.Kind is { Length: > 0 } k && !string.Equals(k, baseKind, StringComparison.OrdinalIgnoreCase);
+
 
             var external = config.Owner?.Trim().ToLowerInvariant() switch
             {
@@ -288,7 +291,8 @@ public static class ResourceCatalog
                 Uses = config.Uses,
                 UseTitles = config.UseTitles ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
                 // свой вид — тегом на схеме: его видно и по нему можно стилизовать
-                Tags = custom ? config.Tags.Append(config.Kind!).Distinct(StringComparer.OrdinalIgnoreCase).ToList() : config.Tags,
+                Tags = config.Tags,
+                DiagramKind = definition is { BuiltIn: false } ? Ids.ToId(definition.Id) : null,
                 FromConfig = fromConfig,
                 Enabled = config.Enabled,
                 KindId = config.Kind,

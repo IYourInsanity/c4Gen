@@ -1,3 +1,4 @@
+using Tools.C4Gen.Util;
 using System.Text;
 using Tools.C4Gen.Config;
 using Tools.C4Gen.Model;
@@ -83,7 +84,7 @@ public static class LikeC4Writer
         RenderRelations(model, layout);
         RenderViews(model, layout, config.Views);
 
-        var files = new List<GeneratedFile> { new("_spec/spec.c4", header + RenderSpec(model)) };
+        var files = new List<GeneratedFile> { new("_spec/spec.c4", header + RenderSpec(model, config)) };
         foreach (var file in layout.ModelParts.Keys.Concat(layout.ViewParts.Where(p => p.Value.Length > 0).Select(p => p.Key)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             var sb = new StringBuilder(header);
@@ -429,11 +430,38 @@ public static class LikeC4Writer
 
     // ------------------------------------------------------------------ рендер
 
-    private static string RenderSpec(C4Model model)
+    private static string[] MergeStyle(string[] basis, params (string Key, string? Value)[] edits)
+    {
+        var lines = basis.ToList();
+        foreach (var (key, value) in edits)
+        {
+            if (value is null) continue;
+            var index = lines.FindIndex(line => line.StartsWith(key + " ", StringComparison.Ordinal));
+            if (index >= 0) lines[index] = key + " " + value;
+            else lines.Add(key + " " + value);
+        }
+        return lines.ToArray();
+    }
+
+    public static string? DefaultRelationStyle(string kind, string property) =>
+        RelationshipKinds.FirstOrDefault(x => x.Kind == kind).Style?
+            .FirstOrDefault(line => line.StartsWith(property + " ", StringComparison.Ordinal))?[(property.Length + 1)..];
+
+    private static string RenderSpec(C4Model model, C4GenConfig config)
     {
         var sb = new StringBuilder();
         sb.Append("specification {\n");
-        foreach (var (kind, style) in ElementKinds)
+        var elements = ElementKinds.ToDictionary(x => x.Kind, x => x.Style);
+        foreach (var resource in config.ResourceKinds.Where(k => !k.BuiltIn))
+        {
+            var basis = resource.Base.ToLowerInvariant() switch
+            {
+                "external" => "external_system", "search" => "database", var other => other
+            };
+            elements.Add(Ids.ToId(resource.Id), MergeStyle(elements[basis],
+                ("shape", resource.Shape), ("color", resource.Color)));
+        }
+        foreach (var (kind, style) in elements)
         {
             if (style.Length == 0)
             {
@@ -447,16 +475,19 @@ public static class LikeC4Writer
 
         // Виды связей уровня 2: по ним легко отфильтровать view (include * where kind is grpc) и отличить на схеме.
         sb.Append('\n');
-        foreach (var (kind, lines) in RelationshipKinds)
+        var relations = RelationshipKinds.ToDictionary(x => x.Kind, x => x.Style);
+        foreach (var (kind, style) in model.RelationshipStyles)
+            relations.TryAdd(kind, style.ToArray());
+        foreach (var def in config.RelationKinds)
         {
-            sb.Append($"  relationship {kind} {{\n");
-            foreach (var line in lines) sb.Append($"    {line}\n");
-            sb.Append("  }\n");
+            var key = Ids.ToId(def.Id);
+            relations[key] = MergeStyle(relations.GetValueOrDefault(key) ?? [],
+                ("color", def.Color), ("line", def.Line), ("head", def.Head),
+                ("technology", string.IsNullOrWhiteSpace(def.Technology) ? null : Str(def.Technology)));
         }
-        // виды связей анализаторов (depends, remote, patches…)
-        foreach (var (kind, lines) in model.RelationshipStyles.Where(x => RelationshipKinds.All(k => k.Kind != x.Key)))
+        foreach (var (kind, lines) in relations)
         {
-            if (lines.Count == 0)
+            if (lines.Length == 0)
             {
                 sb.Append($"  relationship {kind}\n");
                 continue;
@@ -466,13 +497,20 @@ public static class LikeC4Writer
             sb.Append("  }\n");
         }
 
+        var definitions = config.TagDefinitions.ToDictionary(t => Ids.ToId(t.Id));
         var tags = model.AllElements().SelectMany(e => e.Tags)
+            .Concat(definitions.Keys)
             .Concat(model.Relations.SelectMany(r => r.Tags ?? Array.Empty<string>()))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList();
         if (tags.Count > 0) sb.Append('\n');
-        foreach (var tag in tags) sb.Append($"  tag {tag}\n");
+        foreach (var tag in tags)
+        {
+            sb.Append($"  tag {tag}");
+            if (definitions.GetValueOrDefault(tag)?.Color is { } color) sb.Append($" {{ color {color} }}");
+            sb.Append('\n');
+        }
 
         sb.Append("}\n");
         return sb.ToString();
@@ -482,7 +520,7 @@ public static class LikeC4Writer
     {
         var pad = new string(' ', depth * 2);
         var inner = pad + "  ";
-        sb.Append($"{pad}{element.Id} = {element.Kind} {Str(element.Title)}");
+        sb.Append($"{pad}{element.Id} = {element.DiagramKind ?? element.Kind} {Str(element.Title)}");
 
         var children = includeChildren ? element.Children : [];
         var hasBody = element.Tags.Count > 0 || !string.IsNullOrWhiteSpace(element.Technology)

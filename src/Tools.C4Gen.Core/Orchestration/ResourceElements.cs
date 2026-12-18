@@ -15,6 +15,7 @@ public static class ResourceElements
     public static C4Element Create(C4Model model, Resource resource)
     {
         var element = model.AddRoot(Ids.ToId(resource.Id), resource.ElementKind, resource.Title);
+        element.DiagramKind = resource.DiagramKind;
         element.Technology = resource.Kind is ResourceKind.Actor ? null : resource.Technology;
         element.Description = resource.Description;
         foreach (var tag in resource.Tags) element.Tags.Add(Ids.ToId(tag));

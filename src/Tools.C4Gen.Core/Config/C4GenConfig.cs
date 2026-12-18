@@ -110,6 +110,12 @@ public sealed class C4GenConfig
 
     // ------------------------------------------------------------------ загрузка
 
+    [JsonIgnore]
+    public List<RelationKindDef> RelationKinds { get; set; } = [];
+
+    [JsonIgnore]
+    public List<TagDef> TagDefinitions { get; set; } = [];
+
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -290,6 +296,8 @@ public sealed class C4GenConfig
         Scan = SourcesConfig.FromSettings(dotnetSettings, Scan);
         DotnetSettings.Read(dotnetSettings, this);
         ResourceKinds = global::Tools.C4Gen.Config.ResourceKinds.Load(baseDirectory);
+        RelationKinds = DiagramCatalogs.LoadRelations(baseDirectory);
+        TagDefinitions = DiagramCatalogs.LoadTags(baseDirectory);
     }
 
     internal const string DotnetAnalyzerId = "dotnet";

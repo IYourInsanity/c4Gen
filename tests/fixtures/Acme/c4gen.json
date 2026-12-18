@@ -20,6 +20,7 @@
   // Desktop: «＋ Добавить» при фильтре «все типы» открывает меню. Поля system и tags находятся в «Ещё».
   "elements": [
     { "type": "frontend", "id": "acme_portal", "system": "external", "find": [ { "by": "project", "value": "acme-portal" } ] },
+    // В тесте справочников копия этой записи получает собственный вид partner-api.
     // партнёрский скоринг: адрес — из ExternalHttp в appsettings
     { "type": "external", "id": "scoring", "title": "Скоринг партнёра", "find": [ { "by": "section", "path": "ExternalHttp:Routes:*:Address", "value": "*scoring.partner.example*" } ] }  // договор до 2027
   ],

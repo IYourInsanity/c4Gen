@@ -15,6 +15,7 @@ public sealed class C4Element
         Fqn = parent is null ? id : $"{parent.Fqn}.{id}";
     }
 
+    public string? DiagramKind { get; internal set; }
     public string Id { get; }
     public string Fqn { get; }
     public string Kind { get; }
