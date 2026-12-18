@@ -15,6 +15,19 @@ internal sealed class Gallery(string output)
     private readonly List<string> pages = [];
     private readonly HashSet<string> warnings = [];
 
+    private int layoutErrors;
+
+    public void VerifyLayout()
+    {
+        if (layoutErrors > 0) throw new InvalidOperationException($"Ошибки компоновки: {layoutErrors}. См. index.html");
+    }
+
+    private void LayoutError(string message)
+    {
+        layoutErrors++;
+        Warn(message);
+    }
+
     public async Task Capture(Window window, string name, bool summary = false)
     {
         var surface = (Grid)((Canvas)window.Content).Children[0];
@@ -45,7 +58,7 @@ internal sealed class Gallery(string output)
                     var text = Descendants(button).OfType<TextBlock>().Where(t => t.IsVisible).ToArray();
                     if (button.ActualHeight < 60 || !text.Any(t => t.Text == tile.Value && t.ActualHeight > 0)
                         || !text.Any(t => t.Text == tile.Label && t.ActualHeight > 0))
-                        Warn($"{id} · {tile.Label} · проверьте содержимое плитки, высота {button.ActualHeight:F0}");
+                        LayoutError($"{id} · {tile.Label} · проверьте содержимое плитки, высота {button.ActualHeight:F0}");
                 }
             }
             else
@@ -53,8 +66,14 @@ internal sealed class Gallery(string output)
                 var fields = controls.OfType<TextBox>().Where(t => t.DataContext is ScalarNode { HasChoices: false }).ToList();
                 if (fields.Count == 0) throw new InvalidOperationException($"{id}: форма не открылась");
                 foreach (var box in fields)
+                {
                     if (box.ActualWidth < 120 || box.ActualHeight < 24)
-                        Warn($"{id} · {((ScalarNode)box.DataContext).Name} · поле {box.ActualWidth:F0} × {box.ActualHeight:F0}");
+                        LayoutError($"{id} · {((ScalarNode)box.DataContext).Name} · поле {box.ActualWidth:F0} × {box.ActualHeight:F0}");
+                    if (box.DataContext is ScalarNode { HasProblem: true } node &&
+                        !controls.OfType<TextBlock>().Any(t => ReferenceEquals(t.DataContext, node)
+                            && t.Text == node.ProblemText && t.ActualWidth > 0 && t.ActualHeight > 0))
+                        LayoutError($"{id} · {node.Name} · нет сообщения у поля");
+                }
             }
         }
     }

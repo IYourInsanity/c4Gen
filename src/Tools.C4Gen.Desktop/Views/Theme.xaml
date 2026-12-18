@@ -45,6 +45,18 @@
     <Setter Property="Padding" Value="20,18" />
   </Style>
 
+  <!-- Плитка измеряется по содержимому без фиксированной высоты кнопки Material Design. -->
+  <Style x:Key="SummaryTileButton" TargetType="Button">
+    <Setter Property="MinHeight" Value="60" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <ContentPresenter />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="Panel" TargetType="Border">
     <Setter Property="Background" Value="{StaticResource C.Rail}" />
     <Setter Property="CornerRadius" Value="12" />

@@ -55,6 +55,7 @@ internal static class Program
                         window.Content = new Canvas { Children = { surface } };
                         window.Show();
                         await Run(window, root, gallery);
+                        gallery.VerifyLayout();
                         Console.WriteLine("Acme: 21 PNG");
                         app.Shutdown(0);
                     }
@@ -104,6 +105,8 @@ internal static class Program
             {
                 list.AddCommand.Execute(null);
                 if (list.SelectedItem != list.Items.Last()) throw new InvalidOperationException(title);
+                // Не зависеть от таймера проверки полей при смене размера окна.
+                vm.Editor.Refresh();
                 await gallery.Capture(window, name + "-new");
             }
             finally

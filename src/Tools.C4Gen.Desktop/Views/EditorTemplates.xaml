@@ -28,7 +28,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource C.SevWarning}" />
       </DataTrigger>
       <DataTrigger Binding="{Binding HasError}" Value="True">
-        <Setter Property="BorderBrush" Value="{StaticResource C.SevError}" />
+        <Setter Property="BorderBrush" Value="{StaticResource C.Error}" />
       </DataTrigger>
     </Style.Triggers>
   </Style>
@@ -41,7 +41,7 @@
             <Setter Property="Foreground" Value="{StaticResource C.SevWarning}" />
             <Style.Triggers>
               <DataTrigger Binding="{Binding HasError}" Value="True">
-                <Setter Property="Foreground" Value="{StaticResource C.SevError}" />
+                <Setter Property="Foreground" Value="{StaticResource C.Error}" />
               </DataTrigger>
             </Style.Triggers>
           </Style>
@@ -55,7 +55,9 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <Button Style="{StaticResource TextButton}" Command="{Binding Command}" Content="{Binding Title}" Padding="8,2" Margin="0,2,4,0" />
+            <Button Style="{StaticResource TextButton}" Command="{Binding Command}" Padding="8,2" Margin="0,2,4,0">
+              <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+            </Button>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
@@ -67,18 +69,18 @@
       <TextBlock Text="{Binding Name}" Style="{StaticResource FieldNameMono}" />
       <TextBlock Text="{Binding Description}" Style="{StaticResource Hint}"
                  Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
-      <Border Style="{StaticResource ProblemBorder}" Margin="0,4,0,0" HorizontalAlignment="Left">
+      <Border Style="{StaticResource ProblemBorder}" Margin="0,4,0,0">
         <Grid>
           <TextBox Style="{StaticResource Field}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=300}"
                    v:FieldEdit.Track="True"
                    Visibility="{Binding HasChoices, Converter={StaticResource InverseBoolToVis}}" />
-          <ComboBox IsEditable="True" ItemsSource="{Binding Choices}" MinWidth="240" HorizontalAlignment="Left"
+          <ComboBox IsEditable="True" ItemsSource="{Binding Choices}" MinWidth="240"
                     Style="{DynamicResource MaterialDesignOutlinedComboBox}" Padding="10,6"
                     Text="{Binding Text, UpdateSourceTrigger=LostFocus}"
                     Visibility="{Binding HasChoices, Converter={StaticResource BoolToVis}}" />
         </Grid>
       </Border>
-      <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FieldProblem}" Focusable="False" />
+      <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FieldProblem}" HorizontalContentAlignment="Stretch" Focusable="False" />
     </StackPanel>
   </DataTemplate>
 
@@ -417,7 +419,7 @@
                           ToolTip="Искать и в подключённых проектах (библиотеках, транзитивно), а не только в проекте сервиса"
                           Visibility="{Binding CanDeep, Converter={StaticResource BoolToVis}}" />
                 <!-- пустое обязательное значение способа (0.7.7) -->
-                <TextBlock Margin="6,2,0,0" FontSize="14" TextWrapping="Wrap" Foreground="{StaticResource C.SevError}" Text="{Binding ProblemText}"
+                <TextBlock Margin="6,2,0,0" FontSize="14" TextWrapping="Wrap" Foreground="{StaticResource C.Error}" Text="{Binding ProblemText}"
                            Visibility="{Binding HasProblem, Converter={StaticResource BoolToVis}}" />
                 <!-- секретный путь с заданным значением: оно попадёт в кэш (0.7.30) -->
                 <TextBlock Margin="6,2,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource C.SevWarning}"
@@ -595,7 +597,7 @@
                                     Visibility="{Binding HasChoices, Converter={StaticResource BoolToVis}}" />
                         </Grid>
                       </Border>
-                      <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FieldProblem}" Focusable="False" />
+                      <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FieldProblem}" HorizontalContentAlignment="Stretch" Focusable="False" />
                     </StackPanel>
                   </DataTemplate>
                   <DataTemplate DataType="{x:Type ed:BoolNode}">

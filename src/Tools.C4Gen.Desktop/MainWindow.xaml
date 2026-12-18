@@ -390,8 +390,11 @@
               </StackPanel>
             </DockPanel>
 
-            <TextBlock DockPanel.Dock="Top" Text="{Binding Editor.ErrorText}" Foreground="{StaticResource C.Error}" TextWrapping="Wrap" Margin="0,0,0,8"
-                       Visibility="{Binding Editor.ErrorText, Converter={StaticResource NullToVis}}" />
+            <ScrollViewer DockPanel.Dock="Top" MaxHeight="120" Margin="0,0,0,8"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                          Visibility="{Binding Editor.ErrorText, Converter={StaticResource NullToVis}}">
+              <TextBlock Text="{Binding Editor.ErrorText}" Foreground="{StaticResource C.Error}" TextWrapping="Wrap" />
+            </ScrollViewer>
 
             <!-- c4gen.json не в формате: все места сразу и замена по подсказкам с подтверждением (0.7.29, макет 18) -->
             <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="16,10" Margin="0,0,0,12"
@@ -588,12 +591,7 @@
                       <ItemsControl.ItemTemplate>
                         <!-- плитка с командой — ссылка: проблемы → «Проблемы», связи и догадки → «Связи», контейнеры и базы → «Элементы» -->
                         <DataTemplate>
-                          <Button Command="{Binding Open}" Focusable="{Binding IsLink}" Margin="0,0,12,0" ToolTip="{x:Null}">
-                            <Button.Template>
-                              <ControlTemplate TargetType="Button">
-                                <ContentPresenter />
-                              </ControlTemplate>
-                            </Button.Template>
+                          <Button Style="{StaticResource SummaryTileButton}" Command="{Binding Open}" Focusable="{Binding IsLink}" Margin="0,0,12,0" ToolTip="{x:Null}">
                             <Border x:Name="tile" Style="{StaticResource Card}" Padding="16,14">
                               <StackPanel>
                                 <TextBlock Text="{Binding Value}" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource C.Text}" />
