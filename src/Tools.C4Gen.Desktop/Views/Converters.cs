@@ -45,7 +45,7 @@ public sealed class RelationKindBrushConverter : IValueConverter
 public sealed class CardWidthConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is double width ? Math.Clamp(width * 0.3375 - 24, 360, 462) : 408d;
+        value is double width ? Math.Clamp((width - 12) / 2.12, 340, 570) : 428d;
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }

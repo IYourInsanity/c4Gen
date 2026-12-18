@@ -158,6 +158,21 @@
   <!-- ячейка таблицы: до двух строк, дальше многоточие; полный текст — в подсказке -->
   <Style x:Key="RegistryCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
     <Setter Property="Padding" Value="3,4" />
+    <!-- Сохраняем цвет выбора при переходе из таблицы в редактор. -->
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="DataGridCell">
+          <Border x:Name="cell" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
+            <ContentPresenter VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="cell" Property="Background" Value="{StaticResource C.Selected}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
     <Style.Triggers>
       <Trigger Property="IsSelected" Value="True">
         <Setter Property="Background" Value="{StaticResource C.Selected}" />

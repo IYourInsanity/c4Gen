@@ -71,6 +71,58 @@ internal sealed class Gallery(string output)
                         LayoutError($"{id} · поле {key} вне видимой части карточки");
                 }
             }
+            else if (!summary)
+            {
+                var grid = controls.OfType<DataGrid>().Single(g => g.DataContext is ObjectTableNode);
+                var table = (ObjectTableNode)grid.DataContext;
+                var entry = table.SelectedItem ?? throw new InvalidOperationException(id + " · запись не выбрана");
+                var rowVisual = (DataGridRow)grid.ItemContainerGenerator.ContainerFromItem(entry);
+                var origin = rowVisual.TranslatePoint(new Point(), surface);
+                var rect = new Int32Rect((int)origin.X + 2, (int)origin.Y + 2,
+                    (int)rowVisual.ActualWidth - 4, (int)rowVisual.ActualHeight - 4);
+                var pixels = new byte[rect.Width * rect.Height * 4];
+                bitmap.CopyPixels(rect, pixels, rect.Width * 4, 0);
+                var selectedColor = ((SolidColorBrush)grid.FindResource("C.Selected")).Color;
+                var matching = 0;
+                for (var offset = 0; offset < pixels.Length; offset += 4)
+                    if (pixels[offset] == selectedColor.B && pixels[offset + 1] == selectedColor.G &&
+                        pixels[offset + 2] == selectedColor.R) matching++;
+                if (matching < rect.Width * rect.Height / 4)
+                    LayoutError($"{id} · не виден цвет выделения строки");
+                var right = grid.TranslatePoint(new Point(grid.ActualWidth, 0), surface).X;
+                var card = controls.OfType<ScrollViewer>().Single(v =>
+                    ReferenceEquals(Tools.C4Gen.Desktop.Views.CardDrawer.GetScrollFor(v), entry));
+                if (grid.SelectedItem != entry || card.TranslatePoint(new Point(), surface).X < right ||
+                    card.ActualHeight < 100 || card.ScrollableWidth > 1 ||
+                    grid.Columns.Sum(c => c.ActualWidth) > grid.ActualWidth + 1)
+                    LayoutError($"{id} · проверьте ширину таблицы и расположение карточки");
+                var fields = Descendants(card).OfType<FrameworkElement>()
+                    .Where(c => c.IsVisible && (c is TextBox or ComboBox) && c.DataContext is ScalarNode).ToList();
+                void Pair(ObjectNode node, string first, string second)
+                {
+                    var row = node.Rows.Single(r => r.Left.Name == first);
+                    if (row.Right?.Name != second)
+                        throw new InvalidOperationException($"{id} · нет пары {first}, {second}");
+                    var a = fields.First(c => ReferenceEquals(c.DataContext, row.Left));
+                    var b = fields.First(c => ReferenceEquals(c.DataContext, row.Right));
+                    var leftPoint = a.TranslatePoint(new Point(), surface);
+                    var rightPoint = b.TranslatePoint(new Point(), surface);
+                    if (leftPoint.X + a.ActualWidth > rightPoint.X + 1 || Math.Abs(leftPoint.Y - rightPoint.Y) > 8)
+                        LayoutError($"{id} · {first} и {second} должны быть рядом");
+                }
+                if (table.HasTypeFilter)
+                {
+                    Pair(entry.Node, "type", "id");
+                    if (!grid.Columns.Any(c => Equals(c.Header, "id / Тип")))
+                        LayoutError($"{id} · отсутствует столбец id / Тип");
+                }
+                else Pair(entry.Node, "id", "title");
+                if (name == "actors")
+                {
+                    var uses = entry.Node.Children.OfType<ObjectListNode>().Single(n => n.Name == "uses");
+                    Pair(uses.Items.Single().Node, "to", "title");
+                }
+            }
             if (summary)
             {
                 var tiles = controls.OfType<Button>().Where(b => b.DataContext is ResultTile).ToList();
@@ -112,7 +164,7 @@ internal sealed class Gallery(string output)
             Warn("Ошибки привязок WPF — см. bindings.log");
         var html = "<!doctype html><meta charset=utf-8><title>c4gen · Acme</title>" +
             "<style>body{background:#1c1b20;color:white;font:16px system-ui;margin:2em}img{max-width:100%}a{color:#cbbaff}</style>" +
-            $"<h1>Acme · {pages.Count} из 24 снимков</h1>" +
+            $"<h1>Acme · {pages.Count} из 30 снимков</h1>" +
             string.Join(" · ", pages.Select(id => $"<a href='#{id}'>{id}</a>")) +
             "<ul>" + string.Concat(warnings.Select(w => $"<li>{WebUtility.HtmlEncode(w)}</li>")) + "</ul>" +
             string.Concat(pages.Select(id => $"<h2 id='{id}'>{id}</h2><a href='{id}.png'><img loading='lazy' src='{id}.png' alt='{id}'></a>"));

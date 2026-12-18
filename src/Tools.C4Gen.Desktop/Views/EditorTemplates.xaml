@@ -158,17 +158,24 @@
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="12" />
-        <ColumnDefinition Width="*" />
+        <ColumnDefinition>
+          <ColumnDefinition.Style>
+            <Style TargetType="ColumnDefinition">
+              <Setter Property="Width" Value="*" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Left.Name}" Value="id">
+                  <Setter Property="Width" Value="1.45*" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ColumnDefinition.Style>
+        </ColumnDefinition>
       </Grid.ColumnDefinitions>
-      <ContentPresenter x:Name="left" Content="{Binding Left}" Grid.ColumnSpan="3" />
-      <ContentPresenter x:Name="right" Grid.Column="2" Content="{Binding Right}" Visibility="Collapsed" />
+      <!-- Контекст ContentPresenter меняется на поле. Ширину берём у строки Grid. -->
+      <ContentPresenter Content="{Binding Left}"
+                        Grid.ColumnSpan="{Binding DataContext.LeftSpan, RelativeSource={RelativeSource AncestorType=Grid}}" />
+      <ContentPresenter Grid.Column="2" Content="{Binding Right}" />
     </Grid>
-    <DataTemplate.Triggers>
-      <DataTrigger Binding="{Binding IsPair}" Value="True">
-        <Setter TargetName="left" Property="Grid.ColumnSpan" Value="1" />
-        <Setter TargetName="right" Property="Visibility" Value="Visible" />
-      </DataTrigger>
-    </DataTemplate.Triggers>
   </DataTemplate>
 
   <DataTemplate DataType="{x:Type ed:SourceListNode}">
@@ -437,7 +444,18 @@
           <DataTemplate DataType="{x:Type ed:FindRowNode}">
             <Grid x:Name="rowGrid" Margin="0,4,0,0">
               <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="128" />
+                <ColumnDefinition>
+                  <ColumnDefinition.Style>
+                    <Style TargetType="ColumnDefinition">
+                      <Setter Property="Width" Value="128" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSection}" Value="True">
+                          <Setter Property="Width" Value="178" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </ColumnDefinition.Style>
+                </ColumnDefinition>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -537,13 +555,13 @@
   </DataTemplate>
 
   <!--
-    таблица (реестр «Элементы», акторы), 0.7.16: строка статусов по генерации, фильтр по типу, поиск, «＋ Добавить»;
+    таблица (системы, реестр «Элементы», акторы), 0.7.16: строка статусов по генерации, фильтр по типу, поиск, «＋ Добавить»;
     колонки из узла (v:TableColumns), без прокрутки вбок; выдвижная карточка рядом с таблицей справа — открыта, пока выбрана
     запись; Esc (v:CardDrawer) и ✕ закрывают; поля — в две колонки, где короткие (ObjectNode.Rows)
   -->
   <DataTemplate DataType="{x:Type ed:ObjectTableNode}">
-    <StackPanel Margin="0,4,0,16" v:CardDrawer.CloseOnEscape="{Binding CloseCardCommand}">
-      <DockPanel>
+    <DockPanel Margin="0,4,0,12" v:CardDrawer.CloseOnEscape="{Binding CloseCardCommand}">
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
         <TextBlock Text="{Binding CardLabel}" ToolTip="{Binding CardTip}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
         <TextBlock Text="  ⓘ" FontSize="16" VerticalAlignment="Center">
           <TextBlock.ToolTip>
@@ -553,9 +571,7 @@
             </StackPanel>
           </TextBlock.ToolTip>
         </TextBlock>
-        <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0" />
-      </DockPanel>
-      <DockPanel Margin="0,8,0,6">
+        <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,16,0" />
         <ComboBox DockPanel.Dock="Left" Width="130" Margin="0,0,8,0" ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding TypeFilter}"
                   ToolTip="Показать записи одного типа (gateway — шлюзы, service — все сервисы); «＋» добавит запись этого типа"
                   Visibility="{Binding HasTypeFilter, Converter={StaticResource BoolToVis}}" />
@@ -569,11 +585,26 @@
             <TextBlock Text="Добавить" />
           </StackPanel>
         </Button>
-        <TextBox Style="{StaticResource Field}" md:HintAssist.Hint="Поиск: id, название, способ, статус…"
-                 Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
+        <Grid>
+          <TextBox x:Name="search" Style="{StaticResource Field}" AutomationProperties.Name="Поиск"
+                   Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
+          <TextBlock Text="Поиск" Margin="12,0" VerticalAlignment="Center"
+                     IsHitTestVisible="False" Foreground="{StaticResource C.TextMuted}">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Text.Length, ElementName=search}" Value="0">
+                    <Setter Property="Visibility" Value="Visible" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+        </Grid>
       </DockPanel>
       <!-- счётчики точек: найдено, не найдено, выключено, новых -->
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8" VerticalAlignment="Center"
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8" VerticalAlignment="Center"
                     Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
           <Ellipse Style="{StaticResource StatusDot}" Tag="ok" ToolTip="найдены в последней генерации" />
           <TextBlock Text="{Binding FoundCount, StringFormat='Найдены {0}'}" Style="{StaticResource Hint}" Margin="4,0,12,0" VerticalAlignment="Center" />
@@ -584,139 +615,162 @@
           <Ellipse Style="{StaticResource StatusDot}" Tag="new" ToolTip="новые: не было в последней генерации" />
           <TextBlock Text="{Binding NewCount, StringFormat='Новые {0}'}" Style="{StaticResource Hint}" Margin="4,0,0,0" VerticalAlignment="Center" />
         </StackPanel>
-      <Grid>
+      <Grid x:Name="workspace">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <Border Style="{StaticResource Panel}" Padding="2" VerticalAlignment="Top">
-          <DataGrid CellStyle="{StaticResource RegistryCell}" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedItem}" AutoGenerateColumns="False"
-                    CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False"
-                    CanUserResizeColumns="True" SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
-                    GridLinesVisibility="Horizontal" MaxHeight="640" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                    v:TableColumns.Source="{Binding Columns}">
-            <DataGrid.RowStyle>
-              <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
-                <Style.Triggers>
-                  <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{StaticResource C.Selected}" />
-                    <Setter Property="Foreground" Value="White" />
-                  </Trigger>
-                  <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions>
-                      <Condition Binding="{Binding IsEnabledItem}" Value="False" />
-                      <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="False" />
-                    </MultiDataTrigger.Conditions>
-                    <Setter Property="Opacity" Value="0.5" />
-                  </MultiDataTrigger>
-                </Style.Triggers>
-              </Style>
-            </DataGrid.RowStyle>
-          </DataGrid>
+          <Grid>
+            <DataGrid x:Name="records" CellStyle="{StaticResource RegistryCell}" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedItem}" AutoGenerateColumns="False"
+                      CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False"
+                      CanUserResizeColumns="True" SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                      GridLinesVisibility="Horizontal" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      v:TableColumns.Source="{Binding Columns}">
+              <DataGrid.RowStyle>
+                <!-- Только ячейки. Анимация строки MaterialDesign перекрашивает неактивный выбор в серый. -->
+                <Style TargetType="DataGridRow">
+                  <Setter Property="MinHeight" Value="36" />
+                  <Setter Property="Background" Value="Transparent" />
+                  <Setter Property="Template">
+                    <Setter.Value>
+                      <ControlTemplate TargetType="DataGridRow">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{StaticResource C.Outline}"
+                                BorderThickness="0,0,0,1">
+                          <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}"
+                                                  SnapsToDevicePixels="True" />
+                        </Border>
+                      </ControlTemplate>
+                    </Setter.Value>
+                  </Setter>
+                  <Style.Triggers>
+                    <Trigger Property="IsSelected" Value="True">
+                      <Setter Property="Background" Value="{StaticResource C.Selected}" />
+                      <Setter Property="Foreground" Value="White" />
+                    </Trigger>
+                    <MultiDataTrigger>
+                      <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsEnabledItem}" Value="False" />
+                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="False" />
+                      </MultiDataTrigger.Conditions>
+                      <Setter Property="Opacity" Value="0.5" />
+                    </MultiDataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </DataGrid.RowStyle>
+            </DataGrid>
+            <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="12,54,12,16"
+                       IsHitTestVisible="False"
+                       Visibility="{Binding HasItems, ElementName=records, Converter={StaticResource InverseBoolToVis}}" />
+          </Grid>
         </Border>
-        <Border Grid.Column="1" Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource CardWidth}}" Margin="12,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Top" Background="{StaticResource C.Card}"
+        <Border Grid.Column="1" Width="{Binding ActualWidth, ElementName=workspace, Converter={StaticResource CardWidth}}" Margin="12,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Top" Background="{StaticResource C.Card}"
                 CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource C.Outline}"
                 Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
-          <StackPanel Margin="16,12,16,14">
-              <DockPanel Margin="0,0,0,10">
+          <DockPanel Margin="16,12,16,14">
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CloseCardCommand}" ToolTip="Закрыть (Esc)">
                   <md:PackIcon Kind="Close" Width="18" Height="18" />
                 </Button>
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding RemoveCommand}" ToolTip="Удалить запись">
                   <md:PackIcon Kind="DeleteOutline" Width="18" Height="18" />
                 </Button>
-                <Border DockPanel.Dock="Left" Background="{StaticResource C.CardHi}" CornerRadius="6" Padding="8,2" Margin="0,0,10,0"
-                        VerticalAlignment="Center" Visibility="{Binding SelectedItem.TypeText, Converter={StaticResource NullToVis}}">
-                  <TextBlock Text="{Binding SelectedItem.TypeText}" FontSize="12" Foreground="{StaticResource C.TextSoft}" />
-                </Border>
-                <TextBlock Text="{Binding SelectedItem.CardHeader}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"
+                <TextBlock Text="{Binding SelectedItem.CardHeader}" ToolTip="{Binding SelectedItem.CardHeader}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"
                            FontFamily="{StaticResource F.Mono}" TextTrimming="CharacterEllipsis" />
               </DockPanel>
-              <StackPanel>
-                <StackPanel.Resources>
-                  <!-- поля карточки компактно: подсказка — в ToolTip, поле во всю ширину своей колонки -->
-                  <DataTemplate DataType="{x:Type ed:ScalarNode}">
-                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CardScalar}" />
-                  </DataTemplate>
-                  <DataTemplate DataType="{x:Type ed:BoolNode}">
-                    <CheckBox IsChecked="{Binding Value}" Margin="0,22,0,10" VerticalAlignment="Top" ToolTip="{Binding Description}">
-                      <TextBlock Text="{Binding CardLabel}" Style="{StaticResource FieldNameMono}" ToolTip="{Binding CardTip}" />
-                    </CheckBox>
-                  </DataTemplate>
+              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                            v:CardDrawer.ScrollFor="{Binding SelectedItem}">
+                <StackPanel Margin="0,0,6,0">
+                  <StackPanel.Resources>
+                    <!-- поля карточки компактно: подсказка — в ToolTip, поле во всю ширину своей колонки -->
+                    <DataTemplate DataType="{x:Type ed:ScalarNode}">
+                      <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CardScalar}" />
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type ed:BoolNode}">
+                      <CheckBox IsChecked="{Binding Value}" Margin="0,22,0,10" VerticalAlignment="Top" ToolTip="{Binding Description}">
+                        <TextBlock Text="{Binding CardLabel}" Style="{StaticResource FieldNameMono}" ToolTip="{Binding CardTip}" />
+                      </CheckBox>
+                    </DataTemplate>
 
-                  <DataTemplate DataType="{x:Type ed:StringListNode}">
-                    <StackPanel Margin="0,4,0,10">
-                      <TextBlock Text="{Binding CardLabel}" ToolTip="{Binding CardTip}" Style="{StaticResource FieldNameMono}" />
-                      <TextBox Style="{StaticResource FieldArea}" MinHeight="44" MaxHeight="200" Margin="0,4,0,0"
-                               Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=400}" ToolTip="По одному тегу на строку" />
-                    </StackPanel>
-                  </DataTemplate>
-                  <DataTemplate DataType="{x:Type ed:ObjectListNode}">
-                    <StackPanel Margin="0,4,0,10">
-                      <TextBlock Text="{Binding CardLabel}" ToolTip="{Binding CardTip}" Style="{StaticResource FieldNameMono}" />
-                      <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate>
-                            <Border BorderBrush="{StaticResource C.Outline}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,6,0,0">
-                              <StackPanel>
-                                <ItemsControl ItemsSource="{Binding Node.Children}" Focusable="False" />
-                                <Button HorizontalAlignment="Right" Style="{StaticResource TextButton}" Content="Удалить связь"
-                                        Command="{Binding DataContext.RemoveLinkCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                        CommandParameter="{Binding}" />
-                              </StackPanel>
-                            </Border>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Command="{Binding AddCommand}" Content="＋ Добавить связь" />
-                    </StackPanel>
-                  </DataTemplate>
-                </StackPanel.Resources>
-                <ItemsControl ItemsSource="{Binding SelectedItem.Node.Rows}" ItemTemplate="{StaticResource CardFieldRow}" Focusable="False" />
-                <ContentControl Content="{Binding SelectedItem.Gateway}" HorizontalContentAlignment="Stretch" Focusable="False"
-                                Visibility="{Binding SelectedItem.Gateway, Converter={StaticResource NullToVis}}" />
-                <Expander Header="Ещё" IsExpanded="{Binding SelectedItem.Node.MoreExpanded, Mode=TwoWay}"
-                          Visibility="{Binding SelectedItem.Node.HasMore, Converter={StaticResource BoolToVis}}"
-                          HorizontalContentAlignment="Stretch" Padding="0" Background="Transparent">
-                  <ItemsControl ItemsSource="{Binding SelectedItem.Node.MoreRows}" ItemTemplate="{StaticResource CardFieldRow}" Focusable="False" />
-                </Expander>
-              </StackPanel>
-              <!-- «Скрытые поля со значениями» (0.7.16): поле не своего типа, значение лежит в файле зря -->
-              <StackPanel Margin="0,6,0,0" Visibility="{Binding SelectedItem.Node.HasHidden, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="Скрытые поля со значениями" Style="{StaticResource FieldNameMono}" />
-                <TextBlock Style="{StaticResource Hint}" Text="Этого типа записи они не используются, но значения остались в файле." />
-                <ItemsControl ItemsSource="{Binding SelectedItem.Node.HiddenFields}" Focusable="False">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <DockPanel Margin="0,4,0,0">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Command="{Binding ClearCommand}" Content="Очистить" Padding="8,2" />
-                        <TextBlock Text="{Binding Text}" FontFamily="{StaticResource F.Mono}" FontSize="12" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Text}" />
-                      </DockPanel>
+                    <DataTemplate DataType="{x:Type ed:StringListNode}">
+                      <StackPanel Margin="0,4,0,10">
+                        <TextBlock Text="{Binding CardLabel}" ToolTip="{Binding CardTip}" Style="{StaticResource FieldNameMono}" />
+                        <TextBox Style="{StaticResource FieldArea}" MinHeight="44" MaxHeight="200" Margin="0,4,0,0"
+                                 Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=400}" ToolTip="По одному тегу на строку" />
+                      </StackPanel>
                     </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-              <!-- «На запись ссылаются» (0.7.18): кто указывает на id записи; без ссылок блока нет -->
-              <StackPanel Margin="0,10,0,0" Visibility="{Binding SelectedItem.HasReferences, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="На запись ссылаются" Style="{StaticResource FieldNameMono}" />
-                <TextBlock Style="{StaticResource Hint}" Text="Если поменять id, эти места перестанут находить запись: при смене id c4gen спросит, переименовать ли их." />
-                <ItemsControl ItemsSource="{Binding SelectedItem.References}" Focusable="False">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <DockPanel Margin="0,4,0,0">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Command="{Binding OpenCommand}" Content="перейти" Padding="8,2" />
-                        <TextBlock Text="{Binding Text}" FontSize="12" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Place}" />
-                      </DockPanel>
+                    <DataTemplate DataType="{x:Type ed:ObjectListNode}">
+                      <StackPanel Margin="0,4,0,10">
+                        <TextBlock Text="{Binding CardLabel}" ToolTip="{Binding CardTip}" Style="{StaticResource FieldNameMono}" />
+                        <TextBlock Text="Связей пока нет" Style="{StaticResource Hint}"
+                                   Visibility="{Binding HasItems, ElementName=links, Converter={StaticResource InverseBoolToVis}}" />
+                        <ItemsControl x:Name="links" ItemsSource="{Binding Items}" Focusable="False">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Border BorderBrush="{StaticResource C.Outline}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,6,0,0">
+                                <StackPanel>
+                                  <ItemsControl ItemsSource="{Binding Node.Rows}" ItemTemplate="{StaticResource CardFieldRow}" Focusable="False" />
+                                  <Button HorizontalAlignment="Right" Style="{StaticResource TextButton}" Content="Удалить связь"
+                                          Command="{Binding DataContext.RemoveLinkCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                          CommandParameter="{Binding}" />
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Command="{Binding AddCommand}" Content="＋ Добавить связь" />
+                      </StackPanel>
                     </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-          </StackPanel>
+                  </StackPanel.Resources>
+                  <ItemsControl ItemsSource="{Binding SelectedItem.Node.Rows}" ItemTemplate="{StaticResource CardFieldRow}" Focusable="False" />
+                  <TextBlock Text="Поле system у источника определяет, в какую систему он входит."
+                             Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0"
+                             Visibility="{Binding IsSystems, Converter={StaticResource BoolToVis}}" />
+                  <ContentControl Content="{Binding SelectedItem.Gateway}" HorizontalContentAlignment="Stretch" Focusable="False"
+                                  Visibility="{Binding SelectedItem.Gateway, Converter={StaticResource NullToVis}}" />
+                  <Expander Header="Ещё" IsExpanded="{Binding SelectedItem.Node.MoreExpanded, Mode=TwoWay}"
+                            Visibility="{Binding SelectedItem.Node.HasMore, Converter={StaticResource BoolToVis}}"
+                            HorizontalContentAlignment="Stretch" Padding="0" Background="Transparent">
+                    <ItemsControl ItemsSource="{Binding SelectedItem.Node.MoreRows}" ItemTemplate="{StaticResource CardFieldRow}" Focusable="False" />
+                  </Expander>
+                  <!-- «Скрытые поля со значениями» (0.7.16): поле не своего типа, значение лежит в файле зря -->
+                  <StackPanel Margin="0,6,0,0" Visibility="{Binding SelectedItem.Node.HasHidden, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Скрытые поля со значениями" Style="{StaticResource FieldNameMono}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Этого типа записи они не используются, но значения остались в файле." />
+                    <ItemsControl ItemsSource="{Binding SelectedItem.Node.HiddenFields}" Focusable="False">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <DockPanel Margin="0,4,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Command="{Binding ClearCommand}" Content="Очистить" Padding="8,2" />
+                            <TextBlock Text="{Binding Text}" FontFamily="{StaticResource F.Mono}" FontSize="12" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Text}" />
+                          </DockPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                  <!-- «На запись ссылаются» (0.7.18): кто указывает на id записи; без ссылок блока нет -->
+                  <StackPanel Margin="0,10,0,0" Visibility="{Binding SelectedItem.HasReferences, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="На запись ссылаются" Style="{StaticResource FieldNameMono}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Если поменять id, эти места перестанут находить запись: при смене id c4gen спросит, переименовать ли их." />
+                    <ItemsControl ItemsSource="{Binding SelectedItem.References}" Focusable="False">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <DockPanel Margin="0,4,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Command="{Binding OpenCommand}" Content="перейти" Padding="8,2" />
+                            <TextBlock Text="{Binding Text}" FontSize="12" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Place}" />
+                          </DockPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+          </DockPanel>
         </Border>
       </Grid>
-    </StackPanel>
+    </DockPanel>
   </DataTemplate>
 
   <!-- словарь (elements, analyzers): то же + ключ с подсказкой из KeyDescription -->

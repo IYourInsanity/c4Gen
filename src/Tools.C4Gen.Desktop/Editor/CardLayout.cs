@@ -8,7 +8,7 @@ internal static class CardLayout
 {
     internal static string Label(string key) => key switch
     {
-        "elements" => "Элементы", "actors" => "Акторы", "type" => "Тип", "id" => "Идентификатор",
+        "systems" => "Системы", "elements" => "Элементы", "actors" => "Акторы", "type" => "Тип", "id" => "Идентификатор",
         "title" => "Название", "enabled" => "Включён", "description" => "Описание",
         "kind" => "Вид", "role" => "Роль", "system" => "Система", "owner" => "Владелец",
         "boundary" => "Граница", "scope" => "Область действия", "technology" => "Технология",
@@ -42,6 +42,10 @@ internal static class CardLayout
         var main = new[] { "type", "id", "title", "find", "uses" }.Intersect(keys).ToArray();
         return (main, keys.Except(main).ToArray());
     }
+
+    // У системы и актора название рядом с id, у связи — рядом с целью.
+    internal static bool ShareTitle(string first, string second) =>
+        first is "id" or "to" && second == "title";
 
     internal static bool Expand<T>(bool expanded, IEnumerable<T> fields, Func<T, bool> hasError,
         Func<T, IEnumerable<T>> children) =>

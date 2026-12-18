@@ -56,7 +56,7 @@ internal static class Program
                         window.Show();
                         await Run(window, root, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 24 PNG");
+                        Console.WriteLine("Acme: 30 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -94,12 +94,19 @@ internal static class Program
         vm.Nav.OpenModel(ModelView.Summary);
         await gallery.Capture(window, "summary", summary: true);
         vm.Nav.Open(NavPage.Settings);
-        foreach (var (title, name) in new[] { ("Источники", "sources"), ("Системы", "systems"), ("Акторы", "actors") })
+        foreach (var (title, name) in new[] { ("Источники", "sources"), ("Системы", "systems"), ("Элементы", "elements"), ("Акторы", "actors") })
         {
             var section = vm.Editor.Sections.Single(s => s.Title == title);
             vm.Editor.SelectedSection = section;
             var list = section.Nodes.OfType<ObjectListNode>().Single();
-            list.SelectedItem = list.Items.First();
+            if (list is ObjectTableNode table)
+            {
+                if (!section.HasOwnScroll) throw new InvalidOperationException(title);
+                table.Filter = "no-such-acme-entry";
+                if (!table.View.IsEmpty) throw new InvalidOperationException("Не работает поиск: " + title);
+                table.Filter = "";
+            }
+            list.SelectedItem = name == "elements" ? list.Items.Single(item => item["Id"] == "scoring") : list.Items.First();
             await gallery.Capture(window, name);
             try
             {
@@ -109,13 +116,45 @@ internal static class Program
                     sources.SelectedTab = 1;
                     await gallery.Capture(window, "sources-result");
                 }
-                list.AddCommand.Execute(null);
+                list.AddCommand.Execute(name == "elements" ? "gateway" : null);
+                if (name == "elements" && list.SelectedItem?.TypeText != "gateway")
+                    throw new InvalidOperationException("Выбран неверный тип новой записи");
                 if (list is SourceListNode { SelectedTab: not 0 })
                     throw new InvalidOperationException("После добавления не открылись параметры источника");
                 if (list.SelectedItem != list.Items.Last()) throw new InvalidOperationException(title);
                 // Не зависеть от таймера проверки полей при смене размера окна.
                 vm.Editor.Refresh();
                 await gallery.Capture(window, name + "-new");
+                if (list is ObjectTableNode edited)
+                {
+                    if (name == "actors")
+                    {
+                        var links = edited.Items.Last().Node.Children.OfType<ObjectListNode>().Single(n => n.Name == "uses");
+                        links.AddCommand.Execute(null);
+                        links.AddCommand.Execute(null);
+                        var second = links.Items[1];
+                        links.RemoveLinkCommand.Execute(links.Items[0]);
+                        if (links.Items.Single() != second || second.Node.Rows is not [{ Left.Name: "to", Right.Name: "title" }])
+                            throw new InvalidOperationException("Неверная строка связи актора");
+                        links.RemoveLinkCommand.Execute(second);
+                        if (links.Items.Count != 0) throw new InvalidOperationException("Не удалена последняя связь");
+                    }
+                    if (name == "systems")
+                    {
+                        // Только несохранённая копия Acme. После проверки профиль перечитывается.
+                        for (var remaining = edited.Items.Count; remaining > 0; remaining--)
+                        {
+                            edited.RemoveCommand.Execute(null);
+                            if (edited.Items.Count != remaining - 1 || edited.HasSelection != (remaining > 1))
+                                throw new InvalidOperationException("Неверный выбор после удаления системы");
+                        }
+                        if (!edited.View.IsEmpty || !edited.EmptyText.Contains("Систем нет", StringComparison.Ordinal))
+                            throw new InvalidOperationException("Нет подсказки для пустого списка систем");
+                        edited.AddCommand.Execute(null);
+                    }
+                    edited.CloseCardCommand.Execute(null);
+                    if (edited.HasSelection) throw new InvalidOperationException("Карточка не закрылась");
+                }
             }
             finally
             {

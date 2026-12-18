@@ -677,6 +677,12 @@ public sealed class ObjectNode : ConfigNode
         MoreRows = more.Select(k => new CardRow(fields[k], null)).ToList();
     }
 
+    internal void ArrangeDetails(string first)
+    {
+        var ordered = Children.OrderBy(n => n.Name == first ? 0 : n.Name == "title" ? 1 : 2);
+        rows = CardRow.Pair(ordered.ToArray());
+    }
+
     internal void ArrangeSource()
     {
         var fields = Children.ToDictionary(n => n.Name);
@@ -706,9 +712,9 @@ public sealed class ObjectNode : ConfigNode
 /// <summary>Строка карточки: одно поле во всю ширину или два коротких рядом.</summary>
 public sealed record CardRow(ConfigNode Left, ConfigNode? Right)
 {
-    public bool IsPair => Right is not null;
+    public int LeftSpan => Right is null ? 3 : 1;
 
-    /// <summary>Поля, которые не делят строку: заголовок и описание пишут фразой.</summary>
+    /// <summary>Длинные поля по умолчанию занимают всю строку.</summary>
     private static readonly HashSet<string> Wide = new(StringComparer.OrdinalIgnoreCase) { "title", "description" };
 
     public static bool IsShort(ConfigNode node) => node is BoolNode || node is ScalarNode && !Wide.Contains(node.Name);
@@ -718,7 +724,8 @@ public sealed record CardRow(ConfigNode Left, ConfigNode? Right)
         var rows = new List<CardRow>();
         for (var i = 0; i < nodes.Count; i++)
         {
-            if (IsShort(nodes[i]) && i + 1 < nodes.Count && IsShort(nodes[i + 1]))
+            if (IsShort(nodes[i]) && i + 1 < nodes.Count &&
+                (IsShort(nodes[i + 1]) || CardLayout.ShareTitle(nodes[i].Name, nodes[i + 1].Name)))
             {
                 rows.Add(new CardRow(nodes[i], nodes[i + 1]));
                 i++;
@@ -851,6 +858,7 @@ public sealed class ListItemNode : ObservableObject
 
     public string CardHeader => Item switch
     {
+        Tools.C4Gen.Config.SystemConfig system when string.IsNullOrWhiteSpace(system.Id) => "Новая запись",
         Tools.C4Gen.Config.ActorConfig actor when string.IsNullOrWhiteSpace(actor.Id) => "Новая запись",
         Tools.C4Gen.Config.ElementEntry entry when string.IsNullOrWhiteSpace(entry.Id)
             && !entry.ProjectKeys.Any() && string.IsNullOrWhiteSpace(entry.Title) => "Новая запись",
@@ -1114,9 +1122,13 @@ public sealed partial class ObjectTableNode : ObjectListNode
         TypeFilters = types is { Filters.Count: > 0 } ? new[] { AllTypes }.Concat(types.Filters).ToArray() : Array.Empty<string>();
         View = System.Windows.Data.CollectionViewSource.GetDefaultView(Items);
         View.Filter = o => o is ListItemNode item && Matches(item);
-        Items.CollectionChanged += (_, _) => OnPropertyChanged(nameof(Summary));
-        // карточка закрыта, пока запись не выбрана
-        SelectedItem = null;
+        Items.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(Summary));
+            OnPropertyChanged(nameof(EmptyText));
+        };
+        // Системы, как и до перехода на таблицу, открываются на первой записи.
+        if (!IsSystems) SelectedItem = null;
     }
 
     public IReadOnlyList<TableColumn> Columns { get; }
@@ -1125,6 +1137,13 @@ public sealed partial class ObjectTableNode : ObjectListNode
 
     /// <summary>Варианты фильтра по типу: «все типы», service, gateway, frontend…; пусто — у записей нет типа.</summary>
     public IReadOnlyList<string> TypeFilters { get; }
+    public bool IsSystems => ItemType == typeof(Tools.C4Gen.Config.SystemConfig);
+    public string EmptyText => Items.Count == 0
+        ? IsSystems
+            ? "Систем нет. По умолчанию используется название проекта."
+            : "Записей нет. Нажмите «＋ Добавить»."
+        : "Нет совпадений";
+
     public bool HasTypeFilter => TypeFilters.Count > 0;
 
     private string typeFilter = AllTypes;
@@ -1224,8 +1243,9 @@ public sealed partial class ObjectTableNode : ObjectListNode
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void CloseCard() => SelectedItem = null;
 
-    /// <summary>После удаления карточка закрывается: соседняя запись могла быть скрыта фильтром.</summary>
-    protected override ListItemNode? AfterRemove(int index) => null;
+    /// <summary>Системы без фильтра сохраняют прежний выбор соседа. При поиске он может быть скрыт.</summary>
+    protected override ListItemNode? AfterRemove(int index) =>
+        IsSystems && string.IsNullOrWhiteSpace(Filter) ? base.AfterRemove(index) : null;
 
     public bool NeedsType => HasTypeFilter && ActiveType is null;
 
@@ -1256,6 +1276,7 @@ public enum ColumnKind
     Status,
     /// <summary>id моноширинным и точка «не сохранено» (HasChanges) рядом, 0.7.17.</summary>
     Id,
+    IdWithType,
 }
 
 /// <summary>
@@ -1372,7 +1393,7 @@ public sealed class SectionNode(string title, string icon, IReadOnlyList<ConfigN
     public string Page { get; } = page;
     public string Icon { get; } = icon;
     public IReadOnlyList<ConfigNode> Nodes { get; } = nodes;
-    public bool IsSourceList => Nodes is [SourceListNode];
+    public bool HasOwnScroll => Nodes is [SourceListNode or ObjectTableNode];
 
     private bool hasChanges;
 
@@ -1453,8 +1474,7 @@ public static class NodeFactory
     [
         new("", "IsEnabledItem", 36, ColumnKind.Check),
         new("", "StatusKey", 28, ColumnKind.Status),
-        new("Тип", "TypeText", 84),
-        new("id", "[Id]", 150, ColumnKind.Id),
+        new("id / Тип", "[Id]", 150, ColumnKind.IdWithType),
         new("Название", "[Title]", 200),
         new("Найти по", "FindText", 160, ColumnKind.Mono, Star: true),
     ];
@@ -1463,6 +1483,12 @@ public static class NodeFactory
     private static readonly TableTypes RegistryTypes = new(
         Tools.C4Gen.Engine.RegistryRows.FilterTypes,
         (item, type) => item is Tools.C4Gen.Config.ElementEntry e && Tools.C4Gen.Engine.RegistryRows.MatchesType(e, type));
+
+    private static readonly TableColumn[] SystemColumns =
+    [
+        new("id", "[Id]", 150, ColumnKind.Id),
+        new("Название", "[Title]", 200, Star: true),
+    ];
 
     /// <summary>Акторы — та же разметка: id с точкой, название, «Работает с» (тянется); описание — в карточке.</summary>
     private static readonly TableColumn[] ActorColumns =
@@ -1510,6 +1536,10 @@ public static class NodeFactory
             .Select(p => BuildProperty(obj, p, ctx)).OfType<ConfigNode>().ToList(), hidden);
         if (obj is Tools.C4Gen.Config.ElementEntry or Tools.C4Gen.Config.ActorConfig)
             result.ArrangeCard(obj is Tools.C4Gen.Config.ElementEntry && string.IsNullOrWhiteSpace(type));
+        else if (obj is Tools.C4Gen.Config.SystemConfig)
+            result.ArrangeDetails("id");
+        else if (obj is Tools.C4Gen.Config.ElementLink)
+            result.ArrangeDetails("to");
         else if (obj is Tools.C4Gen.Config.SourceConfig)
             result.ArrangeSource();
         return result;
@@ -1591,7 +1621,8 @@ public static class NodeFactory
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>) && value is IList list)
         {
             var itemType = type.GetGenericArguments()[0];
-            // реестр и акторы — таблица с поиском; остальные списки — список с карточкой
+            if (itemType == typeof(Tools.C4Gen.Config.SystemConfig))
+                return new ObjectTableNode(list, itemType, name, description, ctx, SystemColumns);
             // заготовок в реестре нет (решение 16.12): «+» — пустая запись типа из фильтра
             if (itemType == typeof(Tools.C4Gen.Config.ElementEntry))
                 return new ObjectTableNode(list, itemType, name, description, ctx, RegistryColumns, RegistryTypes);

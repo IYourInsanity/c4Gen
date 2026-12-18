@@ -6,6 +6,14 @@ namespace Tools.C4Gen.Tests;
 
 public class CardLayoutTests
 {
+    [Theory]
+    [InlineData("id", "title", true)]
+    [InlineData("to", "title", true)]
+    [InlineData("type", "title", false)]
+    [InlineData("id", "description", false)]
+    public void Title_shares_a_row_with_identity_or_link_target(string first, string second, bool expected) =>
+        Assert.Equal(expected, CardLayout.ShareTitle(first, second));
+
     [Fact]
     public void No_filter_requires_an_explicit_choice()
     {
