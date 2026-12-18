@@ -673,6 +673,21 @@ public sealed class ObjectNode : ConfigNode
         MoreRows = more.Select(k => new CardRow(fields[k], null)).ToList();
     }
 
+    internal void ArrangeSource()
+    {
+        var fields = Children.ToDictionary(n => n.Name);
+        var layout = new List<CardRow>();
+        foreach (var group in new[] { new[] { "analyzer", "kind" }, new[] { "path" }, new[] { "system", "id" } })
+        {
+            var nodes = group.Where(fields.ContainsKey).Select(key => fields[key]).ToArray();
+            layout.AddRange(CardRow.Pair(nodes));
+            foreach (var key in group) fields.Remove(key);
+        }
+        // Исключения и новые поля схемы остаются доступны. Enabled уже есть в списке.
+        layout.AddRange(fields.Values.Where(n => n.Name != "enabled").Select(n => new CardRow(n, null)));
+        rows = layout;
+    }
+
     internal void RevealErrors()
     {
         if (!HasMore) return;
@@ -1344,6 +1359,7 @@ public sealed class SectionNode(string title, string icon, IReadOnlyList<ConfigN
     public string Page { get; } = page;
     public string Icon { get; } = icon;
     public IReadOnlyList<ConfigNode> Nodes { get; } = nodes;
+    public bool IsSourceList => Nodes is [SourceListNode];
 
     private bool hasChanges;
 
@@ -1481,6 +1497,8 @@ public static class NodeFactory
             .Select(p => BuildProperty(obj, p, ctx)).OfType<ConfigNode>().ToList(), hidden);
         if (obj is Tools.C4Gen.Config.ElementEntry or Tools.C4Gen.Config.ActorConfig)
             result.ArrangeCard(obj is Tools.C4Gen.Config.ElementEntry && string.IsNullOrWhiteSpace(type));
+        else if (obj is Tools.C4Gen.Config.SourceConfig)
+            result.ArrangeSource();
         return result;
     }
 
@@ -1567,8 +1585,8 @@ public static class NodeFactory
             if (itemType == typeof(Tools.C4Gen.Config.ActorConfig))
                 return new ObjectTableNode(list, itemType, name, description, ctx, ActorColumns);
             if (itemType == typeof(Tools.C4Gen.Config.SourceConfig))
-                return new SourceListNode(list, name, description, ctx, PresetsFor(itemType, list, ctx));
-            return new ObjectListNode(list, itemType, name, description, ctx, PresetsFor(itemType, list, ctx));
+                return new SourceListNode(list, name, description, ctx);
+            return new ObjectListNode(list, itemType, name, description, ctx);
         }
 
         if (type.IsClass && type.Namespace?.StartsWith("Tools.C4Gen", StringComparison.Ordinal) == true)
@@ -1593,20 +1611,6 @@ public static class NodeFactory
 
     private static readonly Lazy<IReadOnlyList<Tools.C4Gen.Protocol.AnalyzerManifest>> Manifests =
         new(() => Tools.C4Gen.Orchestration.AnalyzerDiscovery.Installed());
-
-    /// <summary>
-    /// «Добавить из заготовки»: источники — что нашлось в папке
-    /// профиля по заготовкам анализаторов (солюшены, пакеты npm, папки модов). Считается при первом открытии списка.
-    /// </summary>
-    private static Func<IReadOnlyList<ListPreset>>? PresetsFor(Type itemType, IList list, EditorContext ctx)
-    {
-        if (itemType == typeof(Tools.C4Gen.Config.SourceConfig))
-            return () => Tools.C4Gen.Orchestration.SourceCandidates
-                .Find(Manifests.Value, ctx.Root, ctx.ConfigDir, list.OfType<Tools.C4Gen.Config.SourceConfig>())
-                .Select(c => new ListPreset(c.Title, () => c.ToSource()))
-                .ToList();
-        return null;
-    }
 
     private static (string, string)? SplitPair(string line)
     {

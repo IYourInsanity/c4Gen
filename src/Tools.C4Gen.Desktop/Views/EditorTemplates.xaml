@@ -134,118 +134,179 @@
     </Expander>
   </DataTemplate>
 
-  <!-- список объектов: слева записи, справа карточка выбранной -->
+  <DataTemplate x:Key="CardScalar">
+    <StackPanel Margin="0,0,0,10">
+      <TextBlock Text="{Binding CardLabel}" Style="{StaticResource FieldNameMono}" ToolTip="{Binding CardTip}" />
+      <Border Style="{StaticResource ProblemBorder}" Margin="0,4,0,0">
+        <Grid>
+          <TextBox MinHeight="40" Style="{StaticResource Field}" ToolTip="{Binding Description}"
+                   Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=300}"
+                   v:FieldEdit.Track="True"
+                   Visibility="{Binding HasChoices, Converter={StaticResource InverseBoolToVis}}" />
+          <ComboBox MinHeight="40" IsEditable="True" ItemsSource="{Binding Choices}" ToolTip="{Binding Description}"
+                    Style="{DynamicResource MaterialDesignOutlinedComboBox}" Padding="10,6"
+                    Text="{Binding Text, UpdateSourceTrigger=LostFocus}"
+                    Visibility="{Binding HasChoices, Converter={StaticResource BoolToVis}}" />
+        </Grid>
+      </Border>
+      <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FieldProblem}" HorizontalContentAlignment="Stretch" Focusable="False" />
+    </StackPanel>
+  </DataTemplate>
+
+  <DataTemplate x:Key="CardFieldRow">
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="12" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <ContentPresenter x:Name="left" Content="{Binding Left}" Grid.ColumnSpan="3" />
+      <ContentPresenter Grid.Column="2" Content="{Binding Right}"
+                        Visibility="{Binding IsPair, Converter={StaticResource BoolToVis}}" />
+    </Grid>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding IsPair}" Value="True">
+        <Setter TargetName="left" Property="Grid.ColumnSpan" Value="1" />
+      </DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+
   <DataTemplate DataType="{x:Type ed:SourceListNode}">
-    <StackPanel Margin="0,4,0,16">
-      <TextBlock Text="{Binding Description}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
-      <DockPanel Margin="0,6">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
         <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Command="{Binding RemoveCommand}"
                 IsEnabled="{Binding HasSelection}" Content="Удалить" />
         <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Command="{Binding AddCommand}" Content="＋ Добавить" />
-        <TextBlock DockPanel.Dock="Left" Text="{Binding Caption}" VerticalAlignment="Center" Margin="0,0,12,0" />
-        <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding PickedPreset}" DisplayMemberPath="Title"
-                  md:HintAssist.Hint="Добавить из заготовки…" MaxDropDownHeight="420"
-                  Visibility="{Binding HasPresets, Converter={StaticResource BoolToVis}}" />
+        <TextBlock Text="Источники" FontSize="20" VerticalAlignment="Center" ToolTip="{Binding Description}" />
+        <TextBlock Text="{Binding Items.Count}" VerticalAlignment="Center" Margin="10,0" Foreground="{StaticResource C.TextSoft}" />
+        <TextBlock Text="{Binding Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       </DockPanel>
-      <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" AutoGenerateColumns="False"
-                CellStyle="{StaticResource RegistryCell}" IsReadOnly="True" HeadersVisibility="Column"
-                CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False"
-                SelectionMode="Single" SelectionUnit="FullRow" MaxHeight="310" HorizontalScrollBarVisibility="Disabled">
-        <DataGrid.Columns>
-          <DataGridTemplateColumn Header="Вкл" Width="54">
-            <DataGridTemplateColumn.CellTemplate>
-              <DataTemplate>
-                <CheckBox IsChecked="{Binding IsEnabledItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                          HorizontalAlignment="Center" ToolTip="Разбирать источник" />
-              </DataTemplate>
-            </DataGridTemplateColumn.CellTemplate>
-          </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Анализатор" Binding="{Binding [Analyzer], Mode=OneWay}" ElementStyle="{StaticResource CellText}" Width="1.1*" />
-          <DataGridTextColumn Header="Вид" Binding="{Binding [Kind], Mode=OneWay}" ElementStyle="{StaticResource CellText}" Width="*" />
-          <DataGridTemplateColumn Header="Путь" Width="2*">
-            <DataGridTemplateColumn.CellTemplate>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="1.08*" />
+          <ColumnDefinition Width="14" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <DockPanel>
+          <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="180" VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <TextBlock Text="Нет явных источников. Добавьте запись или используйте поиск по соглашениям.">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                        <Setter Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+              <StackPanel Visibility="{Binding HasConventions, Converter={StaticResource BoolToVis}}" Margin="0,8">
+                <TextBlock Text="По соглашениям" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Conventions}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Expander HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                          <TextBlock TextWrapping="Wrap"><Run Text="{Binding Analyzer, Mode=OneWay}" FontWeight="SemiBold" /> · <Run Text="{Binding Details.Summary, Mode=OneWay}" /></TextBlock>
+                        </Expander.Header>
+                        <StackPanel>
+                          <Button HorizontalAlignment="Left" Content="Анализаторы" Style="{StaticResource TextButton}"
+                                  Command="{Binding DataContext.OpenAnalyzersCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                  Visibility="{Binding Details.ShowAnalyzers, Converter={StaticResource BoolToVis}}" />
+                          <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <TextBlock Text="{Binding Details.Units}" TextWrapping="Wrap" />
+                          </ScrollViewer>
+                        </StackPanel>
+                      </Expander>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+          <v:SourceListBox Style="{StaticResource NavList}" ItemsSource="{Binding Items}"
+                           SelectedItem="{Binding SelectedItem}" Background="{StaticResource C.Card}">
+            <ListBox.ItemTemplate>
               <DataTemplate>
                 <DockPanel>
-                  <Ellipse DockPanel.Dock="Right" Width="7" Height="7" Margin="4,0" Fill="{StaticResource C.Accent}"
+                  <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                            IsChecked="{Binding IsEnabledItem, Mode=TwoWay}" ToolTip="Разбирать источник" />
+                  <Ellipse DockPanel.Dock="Right" Width="7" Height="7" Margin="6,0,0,0" Fill="{StaticResource C.Accent}"
                            ToolTip="Изменено, не сохранено" Visibility="{Binding HasChanges, Converter={StaticResource BoolToVis}}" />
-                  <TextBlock Text="{Binding [Path], Mode=OneWay}" Style="{StaticResource CellMono}" />
+                  <StackPanel>
+                    <TextBlock FontFamily="{StaticResource F.Mono}" TextTrimming="CharacterEllipsis" ToolTip="{Binding [Path]}">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Text" Value="{Binding [Path]}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding [Path]}" Value="">
+                              <Setter Property="Text" Value="{Binding Header}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Margin="0,3" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{StaticResource C.TextSoft}">
+                      <Run Text="{Binding [Analyzer], Mode=OneWay}" />  <Run Text="{Binding [Kind], Mode=OneWay}" />  <Run Text="{Binding [System], Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding SourceResult.Summary}" FontSize="12" TextWrapping="Wrap">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding SourceResult.Stale}" Value="True">
+                              <Setter Property="Foreground" Value="{StaticResource C.SevWarning}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </StackPanel>
                 </DockPanel>
               </DataTemplate>
-            </DataGridTemplateColumn.CellTemplate>
-          </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Система" Binding="{Binding [System], Mode=OneWay}" ElementStyle="{StaticResource CellText}" Width="*" />
-          <DataGridTemplateColumn Header="Последняя генерация" Width="2.6*">
-            <DataGridTemplateColumn.CellTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding SourceResult.Summary}">
-                  <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
-                      <Style.Triggers>
-                        <DataTrigger Binding="{Binding SourceResult.Stale}" Value="True">
-                          <Setter Property="Foreground" Value="{StaticResource C.SevWarning}" />
-                        </DataTrigger>
-                      </Style.Triggers>
-                    </Style>
-                  </TextBlock.Style>
-                </TextBlock>
-              </DataTemplate>
-            </DataGridTemplateColumn.CellTemplate>
-          </DataGridTemplateColumn>
-        </DataGrid.Columns>
-      </DataGrid>
-      <TextBlock Text="Нет явных источников. Добавьте запись или используйте поиск по соглашениям.">
-        <TextBlock.Style>
-          <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
-            <Setter Property="Visibility" Value="Collapsed" />
-            <Style.Triggers>
-              <DataTrigger Binding="{Binding Items.Count}" Value="0">
-                <Setter Property="Visibility" Value="Visible" />
-              </DataTrigger>
-            </Style.Triggers>
-          </Style>
-        </TextBlock.Style>
-      </TextBlock>
-      <StackPanel Visibility="{Binding HasConventions, Converter={StaticResource BoolToVis}}" Margin="0,8">
-        <TextBlock Text="По соглашениям" FontWeight="SemiBold" />
-        <ItemsControl ItemsSource="{Binding Conventions}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Expander HorizontalContentAlignment="Stretch">
-                <Expander.Header>
-                  <TextBlock TextWrapping="Wrap"><Run Text="{Binding Analyzer, Mode=OneWay}" FontWeight="SemiBold" /> · <Run Text="{Binding Details.Summary, Mode=OneWay}" /></TextBlock>
-                </Expander.Header>
-                <StackPanel>
-                  <Button HorizontalAlignment="Left" Content="Анализаторы" Style="{StaticResource TextButton}"
-                          Command="{Binding DataContext.OpenAnalyzersCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                          Visibility="{Binding Details.ShowAnalyzers, Converter={StaticResource BoolToVis}}" />
-                  <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <TextBlock Text="{Binding Details.Units}" TextWrapping="Wrap" />
-                  </ScrollViewer>
-                </StackPanel>
-              </Expander>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-      <Border Style="{StaticResource Card}" Margin="0,8,0,0" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
-        <StackPanel>
-          <TextBlock Text="{Binding SelectedItem.Header}" Style="{StaticResource CellMono}" FontWeight="SemiBold" />
-          <TextBlock Text="{Binding SelectedItem.SourceResult.Summary}" TextWrapping="Wrap" Margin="0,4" />
-          <Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Content="Что найдёт маска" Command="{Binding PreviewMaskCommand}"
-                  Visibility="{Binding SelectedItem.SourceResult.ShowMask, Converter={StaticResource BoolToVis}}" />
-          <Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Content="Анализаторы" Command="{Binding OpenAnalyzersCommand}"
-                  Visibility="{Binding SelectedItem.SourceResult.ShowAnalyzers, Converter={StaticResource BoolToVis}}" />
-          <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" Visibility="{Binding Preview, Converter={StaticResource NullToVis}}" />
-          <Expander Header="Что дал источник" HorizontalContentAlignment="Stretch" Margin="0,4,0,8"
-                    Visibility="{Binding SelectedItem.SourceResult.Units, Converter={StaticResource NullToVis}}">
-            <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-              <TextBlock Text="{Binding SelectedItem.SourceResult.Units}" TextWrapping="Wrap" />
-            </ScrollViewer>
-          </Expander>
-          <ItemsControl ItemsSource="{Binding SelectedItem.Node.Children}" Focusable="False" />
-        </StackPanel>
-      </Border>
-    </StackPanel>
+            </ListBox.ItemTemplate>
+          </v:SourceListBox>
+        </DockPanel>
+        <Border Grid.Column="2" Style="{StaticResource Card}" Padding="14" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedItem.Header}" FontWeight="SemiBold"
+                       FontFamily="{StaticResource F.Mono}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectedItem[Path]}" />
+            <ListBox DockPanel.Dock="Top" Style="{StaticResource ChipList}" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}" Margin="0,10,0,6">
+              <ListBoxItem Content="Параметры" />
+              <ListBoxItem Content="Что дал источник" />
+            </ListBox>
+            <TabControl Style="{StaticResource HeaderlessTabs}" SelectedIndex="{Binding SelectedTab, Mode=OneWay}">
+              <TabItem>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <ItemsControl ItemsSource="{Binding SelectedItem.Node.Rows}" ItemTemplate="{StaticResource CardFieldRow}" Focusable="False" Margin="0,0,6,0">
+                    <ItemsControl.Resources>
+                      <DataTemplate DataType="{x:Type ed:ScalarNode}">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CardScalar}" />
+                      </DataTemplate>
+                    </ItemsControl.Resources>
+                  </ItemsControl>
+                </ScrollViewer>
+              </TabItem>
+              <TabItem>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel Margin="0,0,6,0">
+                    <TextBlock Text="{Binding SelectedItem.SourceResult.Summary}" TextWrapping="Wrap" Margin="0,4" />
+                    <Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Content="Что найдёт маска" Command="{Binding PreviewMaskCommand}"
+                            Visibility="{Binding SelectedItem.SourceResult.ShowMask, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Content="Анализаторы" Command="{Binding OpenAnalyzersCommand}"
+                            Visibility="{Binding SelectedItem.SourceResult.ShowAnalyzers, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" Visibility="{Binding Preview, Converter={StaticResource NullToVis}}" />
+                    <TextBlock Text="{Binding SelectedItem.SourceResult.Units}" TextWrapping="Wrap" Margin="0,10,0,0" />
+                  </StackPanel>
+                </ScrollViewer>
+              </TabItem>
+            </TabControl>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </DockPanel>
   </DataTemplate>
 
   <DataTemplate DataType="{x:Type ed:ObjectListNode}">
@@ -583,22 +644,7 @@
                 <StackPanel.Resources>
                   <!-- поля карточки компактно: подсказка — в ToolTip, поле во всю ширину своей колонки -->
                   <DataTemplate DataType="{x:Type ed:ScalarNode}">
-                    <StackPanel Margin="0,0,0,10">
-                      <TextBlock Text="{Binding CardLabel}" Style="{StaticResource FieldNameMono}" ToolTip="{Binding CardTip}" />
-                      <Border Style="{StaticResource ProblemBorder}" Margin="0,4,0,0">
-                        <Grid>
-                          <TextBox MinHeight="40" Style="{StaticResource Field}" ToolTip="{Binding Description}"
-                                   Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=300}"
-                                   v:FieldEdit.Track="True"
-                                   Visibility="{Binding HasChoices, Converter={StaticResource InverseBoolToVis}}" />
-                          <ComboBox MinHeight="40" IsEditable="True" ItemsSource="{Binding Choices}" ToolTip="{Binding Description}"
-                                    Style="{DynamicResource MaterialDesignOutlinedComboBox}" Padding="10,6"
-                                    Text="{Binding Text, UpdateSourceTrigger=LostFocus}"
-                                    Visibility="{Binding HasChoices, Converter={StaticResource BoolToVis}}" />
-                        </Grid>
-                      </Border>
-                      <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FieldProblem}" HorizontalContentAlignment="Stretch" Focusable="False" />
-                    </StackPanel>
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CardScalar}" />
                   </DataTemplate>
                   <DataTemplate DataType="{x:Type ed:BoolNode}">
                     <CheckBox IsChecked="{Binding Value}" Margin="0,22,0,10" VerticalAlignment="Top" ToolTip="{Binding Description}">
@@ -633,32 +679,14 @@
                       <Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Command="{Binding AddCommand}" Content="＋ Добавить связь" />
                     </StackPanel>
                   </DataTemplate>
-                  <DataTemplate x:Key="RegistryRow">
-                    <Grid>
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="*" />
-                      </Grid.ColumnDefinitions>
-                      <ContentPresenter x:Name="left" Content="{Binding Left}" Grid.ColumnSpan="3" />
-                      <ContentPresenter Grid.Column="2" Content="{Binding Right}"
-                                        Visibility="{Binding IsPair, Converter={StaticResource BoolToVis}}" />
-                    </Grid>
-                    <DataTemplate.Triggers>
-                      <DataTrigger Binding="{Binding IsPair}" Value="True">
-                        <Setter TargetName="left" Property="Grid.ColumnSpan" Value="1" />
-                      </DataTrigger>
-                    </DataTemplate.Triggers>
-                  </DataTemplate>
-
                 </StackPanel.Resources>
-                <ItemsControl ItemsSource="{Binding SelectedItem.Node.Rows}" ItemTemplate="{StaticResource RegistryRow}" Focusable="False" />
+                <ItemsControl ItemsSource="{Binding SelectedItem.Node.Rows}" ItemTemplate="{StaticResource CardFieldRow}" Focusable="False" />
                 <ContentControl Content="{Binding SelectedItem.Gateway}" HorizontalContentAlignment="Stretch" Focusable="False"
                                 Visibility="{Binding SelectedItem.Gateway, Converter={StaticResource NullToVis}}" />
                 <Expander Header="Ещё" IsExpanded="{Binding SelectedItem.Node.MoreExpanded, Mode=TwoWay}"
                           Visibility="{Binding SelectedItem.Node.HasMore, Converter={StaticResource BoolToVis}}"
                           HorizontalContentAlignment="Stretch" Padding="0" Background="Transparent">
-                  <ItemsControl ItemsSource="{Binding SelectedItem.Node.MoreRows}" ItemTemplate="{StaticResource RegistryRow}" Focusable="False" />
+                  <ItemsControl ItemsSource="{Binding SelectedItem.Node.MoreRows}" ItemTemplate="{StaticResource CardFieldRow}" Focusable="False" />
                 </Expander>
               </StackPanel>
               <!-- «Скрытые поля со значениями» (0.7.16): поле не своего типа, значение лежит в файле зря -->

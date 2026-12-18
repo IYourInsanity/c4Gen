@@ -56,7 +56,7 @@ internal static class Program
                         window.Show();
                         await Run(window, root, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 21 PNG");
+                        Console.WriteLine("Acme: 24 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -103,7 +103,15 @@ internal static class Program
             await gallery.Capture(window, name);
             try
             {
+                if (list is SourceListNode sources)
+                {
+                    if (sources.HasPresets) throw new InvalidOperationException("Заготовки источников включены");
+                    sources.SelectedTab = 1;
+                    await gallery.Capture(window, "sources-result");
+                }
                 list.AddCommand.Execute(null);
+                if (list is SourceListNode { SelectedTab: not 0 })
+                    throw new InvalidOperationException("После добавления не открылись параметры источника");
                 if (list.SelectedItem != list.Items.Last()) throw new InvalidOperationException(title);
                 // Не зависеть от таймера проверки полей при смене размера окна.
                 vm.Editor.Refresh();

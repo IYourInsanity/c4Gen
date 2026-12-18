@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>27 · Источники и результаты обнаружения</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+body{padding:14px 20px}
+button,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer;background:var(--card);border:0;border-radius:8px;padding:8px 13px;color:var(--primary)}
+button:hover,summary:hover{background:var(--hover)}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{background:var(--selected);color:white}
+.toggle{display:none}
+#demo,header,.bar,footer,.pair{display:flex;align-items:center;gap:12px}
+#demo{margin:0 auto 12px;max-width:1440px;flex-wrap:wrap}
+#demo strong{color:#8eddd1;font-weight:500}
+.push{margin-left:auto}.pair{align-items:flex-start}
+.layout{overflow:hidden}
+.window{grid-template-rows:56px minmax(0,1fr);transform-origin:top left}
+.body{grid-template-columns:112px 1fr}
+.rail{overflow-y:auto}
+.main{padding:16px 20px 0;gap:14px}
+header{height:40px}
+small,.muted{color:var(--text-soft);font-size:12px}
+h2,h3{margin:0;font-weight:500;font-size:20px}
+h3{font-size:16px}
+.workspace{display:grid;grid-template-columns:186px minmax(0,1fr);gap:20px;flex:1;min-height:0}
+.sections{background:var(--rail);border-radius:12px;padding:6px;align-self:start}
+.sections div{padding:10px 14px;border-radius:8px}
+.sections div:nth-child(2){background:var(--selected);color:white;font-weight:600}
+section{display:flex;flex-direction:column;min-width:0;min-height:0;gap:12px}
+.columns{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:14px;min-height:0;flex:1}
+#list,article{overflow:auto;scrollbar-color:#786f84 transparent;min-width:0}
+article,.records,details{border-radius:12px;background:var(--card);border:1px solid var(--outline)}
+.records{overflow:hidden}
+.record{display:flex;align-items:center;padding:2px 12px;gap:10px;border-bottom:1px solid var(--outline)}
+.record:last-child{border:0}
+.record.active{background:#44366b;box-shadow:inset 4px 0 var(--primary)}
+.record button{text-align:left;min-width:0;flex:1;color:inherit;padding:11px 2px;display:grid;gap:4px}
+.record b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.record input{opacity:1;accent-color:var(--primary);width:16px;height:16px;flex:none}
+.active small{color:#e2d9fc}
+.ok{color:#92dfc6}.warn{color:#ffd08c}.err{color:var(--error)}
+details{margin-top:12px;padding:13px 16px}
+summary{cursor:pointer}
+article{padding:16px 18px;overflow-wrap:anywhere}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--outline);margin:10px 0 14px}
+.tabs button{background:none;color:var(--text-soft);border-radius:0;padding:9px 2px;border-bottom:3px solid transparent}
+.tabs button[aria-pressed=true]{border-color:var(--primary);color:var(--primary)}
+label{display:block;color:var(--text-soft);font-size:12px;margin:0 0 12px;flex:1;min-width:0}
+label input{display:block;background:var(--bg);border:1px solid #736d7c;border-radius:7px;padding:9px 10px;width:100%;margin-top:5px;color:var(--text);font:13px monospace}
+label input.invalid{border-color:var(--error)}
+.unit{padding:12px 0;border-bottom:1px solid var(--outline);display:flex;gap:12px;justify-content:space-between}
+footer{min-height:34px;background:var(--rail);padding:7px 18px;margin:0 -20px}
+#before{display:block;width:100%}
+[hidden]{display:none!important}
+#missing{padding:20px}
+</style></head>
+<body data-title="27 · Источники и результаты обнаружения" data-tab="settings" data-rail="grouped" data-badge="2">
+<div id="demo">
+<button id="old">v62 · снимок WPF</button><button id="proposed">v63 · макет</button>
+<select aria-label="Сценарий" id="scenario">
+<option value="base">Acme · первый источник</option><option value="new">Новый источник</option>
+<option value="long">Длинные пути · 40 строк</option><option value="stale">Изменены исключения</option>
+<option value="mask">Маска без совпадений</option><option value="off">Анализатор выключен</option>
+<option value="empty">Только по соглашениям</option><option value="none">До первой генерации</option>
+</select>
+<strong id="mode"></strong>
+<select class="push" id="size" aria-label="Размер окна"><option>1280×720</option><option>1440×900</option></select>
+</div>
+<template id="main">
+<header><div><h2>c4gen.json</h2><small class="mono">Acme / c4gen.json</small></div>
+<span class="push">◯　JSON　　ⓘ　 ↗</span><span class="pill text">✦ Конфиг из проекта</span><span class="pill outlined">Перечитать</span></header>
+<div class="workspace">
+<div class="sections"><div>⚙　Общее</div><div>⌕　Источники</div><div>◫　Системы</div><div>◇　Элементы</div><div>♧　Акторы</div></div>
+<section>
+<div class="bar"><h2>Источники</h2><small id="count"></small><span class="push muted" id="date"></span><button id="add">＋ Добавить</button><span class="muted">Удалить</span></div>
+<div class="columns"><div id="list"></div><article id="card"></article></div>
+</section></div><footer></footer>
+</template>
+<div class="notes">
+<div class="note idea"><h3>Сравнение с v62</h3><p>Выберите первый или новый источник и переключите версию. В v62 карточка начинается под результатами. В v63 список и карточка прокручиваются отдельно.</p></div>
+<div class="note idea"><h3>Что можно проверить</h3><p>Выберите строку, откройте «Что дал источник» или разверните «По соглашениям». «Добавить» показывает новую запись. Длинные пути видны целиком в карточке.</p></div>
+<div class="note idea"><h3>Границы макета</h3><p>Сводные числа Acme взяты со снимков. Детали и дополнительные сценарии иллюстративны. Поля и команды приложения показаны для оценки компоновки. Макет не меняет конфиг.</p></div>
+</div>
+<script src="assets/shell.js"></script>
+<script>
+const $=s=>document.querySelector(s), frame=$('.window'), layout=$('.layout')
+const scenario=$('#scenario'),size=$('#size'),old=$('#old'),proposed=$('#proposed')
+$('.page-head').after($('#demo'))
+layout.insertAdjacentHTML('beforeend','<img id="before" alt="Снимок Windows CI v62"><div id="missing" hidden>Выберите <b></b> из галереи v62 <input type="file" accept="image/png"></div>')
+const before=$('#before'),missing=$('#missing'),embedded={}
+let previous=false,selected=0,result=false
+function fit(){
+ const [w,h]=size.value.split('×').map(Number)
+ layout.style.maxWidth=w+'px'
+ const scale=layout.clientWidth/w
+ frame.style.cssText='width:'+w+'px;height:'+h+'px;transform:scale('+scale+')'
+ layout.style.height=previous?'auto':h*scale+'px'
+}
+function compare(show){
+ previous=show
+ const file='sources'+(scenario.value==='new'?'-new':'')+'-'+size.value.replace('×','x')+'.png'
+ old.disabled=selected!==(scenario.value==="new"?2:0)||!['base','new'].includes(scenario.value)
+ old.setAttribute('aria-pressed',show)
+ proposed.setAttribute('aria-pressed',!show)
+ frame.hidden=show
+ before.hidden=!show
+ missing.hidden=true
+ if(show){
+   before.onerror=()=>{if(previous){before.hidden=true;missing.hidden=false}}
+   before.src=embedded[file]||'../../artifacts/desktop/'+file
+   $('#missing b').textContent=file
+   $('#missing input').onchange=e=>{
+     const f=e.target.files[0]
+     if(f && f.name===file){embedded[file]=URL.createObjectURL(f);compare(true)}
+   }
+ }
+ $('#mode').textContent=show?'Windows CI · v62':old.disabled?'Пример · без снимка v62':'Предложение · v63'
+ fit()
+}
+function draw(){
+ const state=scenario.value, fresh=state==='new', empty=state==='empty'
+ const names=['Acme.Internal.slnx','Acme.External.slnx']
+ if(fresh)names.push('')
+ if(empty)names.length=0
+ if(state==='long')names.splice(0,2,...Array.from({length:40},(_,i)=>'solutions/insurance/underwriting/internal/Acme.Policy.Management.Region'+(i+1)+'.slnx'))
+ if(state==='mask')names[0]='services/**/*.slnx'
+ const sys=i=>i===1?'external':'internal'
+ const status=i=>{
+   if(stale(i))return 'Источник изменён после генерации'
+   if(!names[i]||state==='none'||state==='long')return 'Нет данных для этой строки'
+   if(i===0&&state==='mask')return 'Маска не нашла файлов'
+   if(state==='off')return 'Анализатор выключен'
+   return 'Файлов 1 · единиц '+(i?4:5)+' → контейнеров '+(i?2:3)+' · библиотек 2'
+ }
+ const stale=i=>state==='stale'&&i===0
+ $("#count").textContent=names.length
+ $('#date').textContent=state==='none'?'Нет данных последней генерации':'Генерация 18.12.2026 03:26'
+ $('#list').innerHTML=(empty?'<p>Нет явных источников. Добавьте запись или используйте поиск по соглашениям.</p>':
+ '<div class="records">'+names.map((n,i)=>`<div class="record ${selected===i?'active':''}">
+ <input type="checkbox" checked disabled aria-label="Включён">
+ <button data-index="${i}" aria-pressed="${selected===i}"><b class="mono" title="${n}">${n||'Новый источник •'}</b>
+ <small>${n?'dotnet　·　solution　·　'+sys(i):'Параметры не заданы'}</small>
+ <span class="${stale(i)||state==='off'||(state==='mask'&&!i)?'warn':''}">${stale(i)?'Устарело · ':''}${status(i)}</span></button></div>`).join('')+'</div>')+
+ (state==='none'?'':'<details '+(empty?'open':'')+'><summary>По соглашениям　·　node</summary><p>Файлов 1 · единиц 1 → контейнеров 1</p><code>acme-portal → контейнер</code><p class="muted">Только чтение</p></details>')
+ document.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>{
+   selected=Number(b.dataset.index);result=false;draw();old.disabled=selected!==(fresh?2:0)||!["base","new"].includes(state)
+   $('[data-index="'+selected+'"]').focus({preventScroll:true})
+ })
+ const card=$('#card'),n=names[selected]
+ const projects=['Acme.Payments.Api',selected?'Acme.ExternalGateway':'Acme.InternalGateway',...selected?[]:['Acme.History.Api'],'Acme.Payments.Application','Acme.Shared.Contracts']
+ const field=(k,v,error=false)=>`<label>${k}<input readonly class="${error?'invalid':''}" value="${v}">${error?'<span class="err">Укажите анализатор</span>':''}</label>`
+ const action=state==='mask'&&!selected?'<details><summary>Что найдёт маска</summary><p>Совпадений нет</p></details>':state==='off'?'<p class="pill text">Анализаторы →</p>':''
+ const units=action||stale(selected)||!n||['none','long'].includes(state)?'':projects.map((p,i)=>`<div class="unit"><code>${p}</code><small>${i<projects.length-2?'Контейнер':'Библиотека'}</small></div>`).join('')
+ card.innerHTML=empty?'<h3>Источники по соглашениям</h3><p>Результаты доступны слева. Для редактирования добавьте явный источник.</p>':
+ `<h3 class="mono">${n||'Новый источник'}</h3>
+ <div class="tabs"><button aria-pressed="${!result}">Параметры</button><button aria-pressed="${result}">Что дал источник</button></div>
+ ${result?`<p>${stale(selected)?'<span class="warn">Результат устарел. Источник изменён после генерации.</span><br>':''}${status(selected)}</p>${action}${units}`:
+ `<div class="pair">${field('analyzer',n?'dotnet':'',!n)}${field('kind',n?'solution':'')}</div>
+ ${field('path',n)}<div class="pair">${field('system',n?sys(selected):'')}${field('id','')}</div>
+ ${field('exclude',stale(selected)?'**/Tests/**':'')}<small>Если id пуст, используется имя файла или папки.</small>`}`
+ card.scrollTop=0
+ document.querySelectorAll('.tabs button').forEach((b,i)=>b.onclick=()=>{result=!!i;draw();document.querySelectorAll('.tabs button')[i].focus()})
+ $('footer').innerHTML=fresh?'<span>●　1 изменение не сохранено</span><span class="err">1 ошибка</span><span>Показать　　Записать целиком　　Что изменится</span><span class="push pill outlined">Сохранить</span><span class="pill primary">Сохранить и сгенерировать</span>':'<small>'+(state==='none'?'Готово':'Генерация завершена')+'</small>'
+}
+scenario.onchange=()=>{
+ selected=scenario.value==='new'?2:0
+ result=['mask','off','stale'].includes(scenario.value)
+ $('#list').scrollTop=0
+ draw();compare(false)
+}
+$('#add').onclick=()=>{scenario.value='new';scenario.onchange()}
+old.onclick=()=>compare(true)
+proposed.onclick=()=>{scenario.onchange()}
+size.onchange=()=>compare(previous)
+window.addEventListener('resize',fit)
+scenario.onchange()
+</script></body></html>

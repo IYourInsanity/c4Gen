@@ -1,5 +1,6 @@
 using System.Collections;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Tools.C4Gen.Config;
 using Tools.C4Gen.Desktop.Services;
 using Tools.C4Gen.Orchestration;
@@ -14,15 +15,19 @@ public sealed partial class SourceListNode : ObjectListNode
     private RunLog? log;
     private Action? openAnalyzers;
 
-    public SourceListNode(IList list, string name, string? description, EditorContext ctx,
-        Func<IReadOnlyList<ListPreset>>? presets)
-        : base(list, typeof(SourceConfig), name, description, ctx, presets)
+    [ObservableProperty]
+    private int selectedTab;
+
+    public SourceListNode(IList list, string name, string? description, EditorContext ctx)
+        : base(list, typeof(SourceConfig), name, description, ctx)
     {
         context = ctx;
         Items.CollectionChanged += (_, _) => RefreshRows();
         PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName == nameof(SelectedItem)) ResetPreview();
+            if (args.PropertyName != nameof(SelectedItem)) return;
+            SelectedTab = 0;
+            ResetPreview();
         };
     }
 
