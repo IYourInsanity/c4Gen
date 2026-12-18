@@ -582,31 +582,64 @@
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
               <TextBlock Text="Модель" Style="{StaticResource H1}" VerticalAlignment="Center" Margin="0,0,16,0" />
               <!-- вкладки «Модели»: бывшие пункты «Результат», «Элементы», «Связи»; поиск у элементов и связей общий -->
-              <ListBox Style="{StaticResource ChipList}" ItemsSource="{Binding Nav.ModelViews}" SelectedIndex="{Binding Nav.ModelViewIndex}" VerticalAlignment="Center" />
+              <ListBox Style="{StaticResource ChipList}" IsEnabled="{Binding HasResult}" ItemsSource="{Binding Nav.ModelViews}" SelectedIndex="{Binding Nav.ModelViewIndex}" VerticalAlignment="Center" />
             </WrapPanel>
             <TabControl Style="{StaticResource HeaderlessTabs}" SelectedIndex="{Binding Nav.ModelViewIndex}">
               <!-- ==================== Сводка -->
               <TabItem>
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                  <StackPanel Margin="4,4,4,20">
+                <Grid Margin="4">
+                  <Grid.Resources>
+                    <Style x:Key="SummaryValue" TargetType="TextBox">
+                      <Setter Property="IsReadOnly" Value="True" />
+                      <Setter Property="Background" Value="Transparent" />
+                      <Setter Property="Foreground" Value="{StaticResource C.TextSoft}" />
+                      <Setter Property="BorderThickness" Value="0" />
+                      <Setter Property="Padding" Value="0" />
+                      <Setter Property="FontSize" Value="13" />
+                      <Setter Property="TextWrapping" Value="Wrap" />
+                    </Style>
+                    <Style x:Key="SummaryHeading" TargetType="TextBlock">
+                      <Setter Property="FontSize" Value="16" />
+                      <Setter Property="FontWeight" Value="SemiBold" />
+                      <Setter Property="Margin" Value="0,0,0,8" />
+                    </Style>
+                  </Grid.Resources>
+                  <TextBlock Visibility="{Binding HasResult, Converter={StaticResource InverseBoolToVis}}"
+                             Style="{StaticResource EmptyHint}" TextWrapping="Wrap"
+                             Text="Сводка появится после запуска. Нажмите «Сгенерировать» или «Проверить» на верхней панели." />
+                  <DockPanel Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Style="{StaticResource PrimaryPill}" Command="{Binding PreviewCommand}" ToolTip="npx likec4 start + браузер" Content="Предпросмотр LikeC4" />
+                        <Button Style="{StaticResource OutlinedPill}" Command="{Binding OpenOutputCommand}" Content="Папка модели" Margin="8,0,0,0" />
+                        <Button Style="{StaticResource OutlinedPill}" Command="{Binding OpenReportCommand}" Content="c4gen-report.md" Margin="8,0,0,0" />
+                      </StackPanel>
+                      <TextBlock Text="{Binding Summary.Status}" TextWrapping="Wrap" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock" BasedOn="{StaticResource SummaryHeading}">
+                            <Setter Property="Margin" Value="0,0,8,0" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Summary.IsStale}" Value="True">
+                                <Setter Property="Foreground" Value="#FFCB83" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                    </DockPanel>
                     <!-- плашка «найдено N новых» — только здесь; то же — категория «Реестр» в «Проблемах» -->
-                    <Border Style="{StaticResource Card}" Padding="16,10" Margin="0,0,0,14"
+                    <Border Style="{StaticResource Card}" DockPanel.Dock="Top" Padding="16,6" Margin="0,0,0,10"
                             Visibility="{Binding ShowRegistryNewsBanner, Converter={StaticResource BoolToVis}}">
                       <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                          <Button Style="{StaticResource PrimaryPill}" Command="{Binding ShowRegistryNewsCommand}" Content="Посмотреть и добавить…" />
+                          <Button Style="{StaticResource TextButton}" Command="{Binding ShowRegistryNewsCommand}" Content="Посмотреть и добавить…" />
                           <Button Style="{StaticResource TextButton}" Command="{Binding DismissRegistryNewsCommand}" Content="Скрыть" Margin="8,0,0,0" />
                         </StackPanel>
                         <md:PackIcon Kind="PlaylistPlus" Width="20" Height="20" Foreground="{StaticResource C.Primary}" Margin="0,0,10,0" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding RegistryNewsText}" VerticalAlignment="Center" TextWrapping="Wrap" />
                       </DockPanel>
                     </Border>
-                    <WrapPanel Margin="0,0,0,14">
-                      <Button Style="{StaticResource PrimaryPill}" Command="{Binding PreviewCommand}" ToolTip="npx likec4 start + браузер" Content="Предпросмотр LikeC4" />
-                      <Button Style="{StaticResource OutlinedPill}" Command="{Binding OpenOutputCommand}" Content="Папка модели" Margin="8,0,0,0" />
-                      <Button Style="{StaticResource OutlinedPill}" Command="{Binding OpenReportCommand}" Content="c4gen-report.md" Margin="8,0,0,0" />
-                    </WrapPanel>
-                    <ItemsControl ItemsSource="{Binding Tiles}" Margin="0,0,0,14">
+                    <ItemsControl ItemsSource="{Binding Tiles}" DockPanel.Dock="Top" Margin="-5,0,-5,10">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                           <UniformGrid Rows="1" />
@@ -615,12 +648,16 @@
                       <ItemsControl.ItemTemplate>
                         <!-- плитка с командой — ссылка: проблемы → «Проблемы», связи и догадки → «Связи», контейнеры и базы → «Элементы» -->
                         <DataTemplate>
-                          <Button Style="{StaticResource SummaryTileButton}" Command="{Binding Open}" Focusable="{Binding IsLink}" Margin="0,0,12,0" ToolTip="{x:Null}">
-                            <Border x:Name="tile" Style="{StaticResource Card}" Padding="16,14">
-                              <StackPanel>
-                                <TextBlock Text="{Binding Value}" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource C.Text}" />
+                          <Button Style="{StaticResource SummaryTileButton}" Command="{Binding Open}" Focusable="{Binding IsLink}" Margin="5,0" ToolTip="{x:Null}">
+                            <Border x:Name="tile" Style="{StaticResource Card}" Padding="14,10">
+                              <Grid>
+                                  <TextBlock Text="↗" Foreground="{StaticResource C.Primary}" HorizontalAlignment="Right"
+                                             Visibility="{Binding IsLink, Converter={StaticResource BoolToVis}}" />
+                                  <StackPanel>
+                                <TextBlock Text="{Binding Value}" TextWrapping="Wrap" FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource C.Text}" />
                                 <TextBlock x:Name="label" Text="{Binding Label}" Style="{StaticResource Hint}" Margin="0" />
                               </StackPanel>
+                                </Grid>
                             </Border>
                           </Button>
                           <DataTemplate.Triggers>
@@ -632,13 +669,67 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Border Style="{StaticResource Card}">
-                      <TextBox Text="{Binding Summary, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
-                               Foreground="{StaticResource C.TextSoft}" FontFamily="{StaticResource F.Mono}" FontSize="13" TextWrapping="Wrap"
-                               Style="{x:Null}" />
-                    </Border>
-                  </StackPanel>
-                </ScrollViewer>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.04*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <Border Style="{StaticResource Card}" Padding="16,12">
+                        <DockPanel>
+                          <DockPanel DockPanel.Dock="Top">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Summary.FileCount}" Style="{StaticResource Hint}" />
+                            <TextBlock Text="{Binding Summary.FilesTitle}" Style="{StaticResource SummaryHeading}" />
+                          </DockPanel>
+                          <TextBox Style="{StaticResource SummaryValue}" Text="{Binding Summary.Files, Mode=OneWay}"
+                                   AutomationProperties.Name="{Binding Summary.FilesTitle}" FontFamily="{StaticResource F.Mono}"
+                                   VerticalScrollBarVisibility="Auto" TextBlock.LineHeight="23" />
+                        </DockPanel>
+                      </Border>
+                      <Border Grid.Column="2" Style="{StaticResource Card}" Padding="16,12">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                          <StackPanel>
+                            <TextBlock Text="Состав модели" Style="{StaticResource SummaryHeading}" />
+                            <DockPanel Margin="0,3">
+                              <TextBlock Width="100" Foreground="{StaticResource C.TextMuted}" Text="Элементы" />
+                              <TextBox Style="{StaticResource SummaryValue}" Text="{Binding Summary.Elements, Mode=OneWay}" AutomationProperties.Name="Элементы" />
+                            </DockPanel>
+                            <DockPanel Margin="0,3">
+                              <TextBlock Width="100" Foreground="{StaticResource C.TextMuted}" Text="Типы связей" />
+                              <TextBox Style="{StaticResource SummaryValue}" Text="{Binding Summary.Kinds, Mode=OneWay}" AutomationProperties.Name="Типы связей" />
+                            </DockPanel>
+                            <DockPanel Margin="0,3">
+                              <TextBlock Width="100" Foreground="{StaticResource C.TextMuted}" Text="Кэш" />
+                              <TextBox Style="{StaticResource SummaryValue}" Text="{Binding Summary.Cache, Mode=OneWay}" AutomationProperties.Name="Кэш" />
+                            </DockPanel>
+                            <Expander Header="Источники" IsExpanded="True" Margin="0,4">
+                              <TextBox Style="{StaticResource SummaryValue}" Text="{Binding Summary.Sources, Mode=OneWay}"
+                                       AutomationProperties.Name="Источники" Margin="0,4,0,0" />
+                            </Expander>
+                            <Separator Margin="0,6,0,10" />
+                            <TextBlock Text="Пути и солюшены" Style="{StaticResource SummaryHeading}" />
+                            <DockPanel Margin="0,3">
+                              <TextBlock Width="100" Foreground="{StaticResource C.TextMuted}" Text="Солюшены" />
+                              <TextBox Style="{StaticResource SummaryValue}" Text="{Binding Summary.Solutions, Mode=OneWay}" AutomationProperties.Name="Солюшены" />
+                            </DockPanel>
+                            <DockPanel Margin="0,3">
+                              <TextBlock Width="100" Foreground="{StaticResource C.TextMuted}" Text="Корень" />
+                              <TextBox Style="{StaticResource SummaryValue}" Text="{Binding Summary.Root, Mode=OneWay}" AutomationProperties.Name="Корень" />
+                            </DockPanel>
+                            <DockPanel Margin="0,3">
+                              <TextBlock Width="100" Foreground="{StaticResource C.TextMuted}" Text="Конфиг" />
+                              <TextBox Style="{StaticResource SummaryValue}" Text="{Binding Summary.Config, Mode=OneWay}" AutomationProperties.Name="Конфиг" />
+                            </DockPanel>
+                            <DockPanel Margin="0,3">
+                              <TextBlock Width="100" Foreground="{StaticResource C.TextMuted}" Text="Модель" />
+                              <TextBox Style="{StaticResource SummaryValue}" Text="{Binding Summary.Output, Mode=OneWay}" AutomationProperties.Name="Модель" />
+                            </DockPanel>
+                          </StackPanel>
+                        </ScrollViewer>
+                      </Border>
+                    </Grid>
+                  </DockPanel>
+                </Grid>
               </TabItem>
 
               <!-- ==================== Элементы -->

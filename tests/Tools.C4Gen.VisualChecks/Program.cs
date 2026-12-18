@@ -56,7 +56,7 @@ internal static class Program
                         window.Show();
                         await Run(window, root, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 30 PNG");
+                        Console.WriteLine("Acme: 36 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -89,10 +89,20 @@ internal static class Program
     private static async Task Run(MainWindow window, string root, Gallery gallery)
     {
         var vm = (MainViewModel)window.DataContext;
+        if (vm.HasResult || !vm.Nav.Item(NavPage.Model).IsEnabled || vm.Nav.ModelView != ModelView.Summary)
+            throw new InvalidOperationException("Сводка недоступна до запуска");
+        vm.Nav.Open(NavPage.Model);
+        await gallery.Capture(window, "summary-empty", summary: true);
         await vm.GenerateCommand.ExecuteAsync(null);
         if (!vm.HasResult || vm.Tiles.Count != 6) throw new InvalidOperationException(vm.Status);
         vm.Nav.OpenModel(ModelView.Summary);
         await gallery.Capture(window, "summary", summary: true);
+        var generated = vm.Summary;
+        await vm.CheckCommand.ExecuteAsync(null);
+        if (vm.Summary is null || ReferenceEquals(generated, vm.Summary) || vm.Summary.FilesTitle != "Что изменится")
+            throw new InvalidOperationException("После проверки сводка не обновилась");
+        vm.Nav.OpenModel(ModelView.Summary);
+        await gallery.Capture(window, "summary-check", summary: true);
         vm.Nav.Open(NavPage.Settings);
         foreach (var (title, name) in new[] { ("Источники", "sources"), ("Системы", "systems"), ("Элементы", "elements"), ("Акторы", "actors") })
         {

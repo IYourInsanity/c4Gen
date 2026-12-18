@@ -125,6 +125,19 @@ internal sealed class Gallery(string output)
             }
             if (summary)
             {
+                var tabs = controls.OfType<ListBox>().Single(b => b.ItemsSource is IReadOnlyList<string> labels
+                    && labels.Count == 3 && labels[0] == "Сводка");
+                if (name == "summary-empty")
+                {
+                    if (tabs.IsEnabled || !controls.OfType<TextBlock>().Any(t => t.Text.StartsWith("Сводка появится", StringComparison.Ordinal)))
+                        throw new InvalidOperationException(id + " · нет подсказки до запуска или доступны другие вкладки");
+                    continue;
+                }
+                var model = (MainViewModel)window.DataContext;
+                if (!tabs.IsEnabled || model.Summary is not { } info
+                    || !controls.OfType<TextBlock>().Any(t => t.Text == info.Status)
+                    || !controls.OfType<TextBox>().Any(t => t.Text == info.Files && t.ActualHeight > 0))
+                    throw new InvalidOperationException(id + " · нет результата или списка файлов");
                 var tiles = controls.OfType<Button>().Where(b => b.DataContext is ResultTile).ToList();
                 if (tiles.Count != 6) throw new InvalidOperationException($"{id}: плиток {tiles.Count} из 6");
                 foreach (var button in tiles)

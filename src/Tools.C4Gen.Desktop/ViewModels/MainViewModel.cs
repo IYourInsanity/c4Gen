@@ -535,7 +535,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private IRelayCommand OpenModel(ModelView view, bool? onlyInferred) => new RelayCommand(() => Nav.OpenModel(view, onlyInferred));
 
     [ObservableProperty]
-    private string summary = "";
+    private ModelSummary? summary;
 
     public ObservableCollection<IssueItem> Issues { get; } = [];
     public ICollectionView IssuesView { get; }
@@ -587,7 +587,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private void ClearResults()
     {
         Result = null;
-        Summary = "";
+        Summary = null;
         Issues.Clear();
         Relations.Clear();
         Elements.Clear();
@@ -620,24 +620,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
                  }))
             Issues.Add(issue);
 
-        var kinds = r.Relations.GroupBy(x => x.KindText).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}");
-        Summary = string.Join(Environment.NewLine, new[]
-        {
-            $"Корень: {r.RootDir}",
-            $"Конфиг: {r.ConfigPath ?? "нет (умолчания)"}",
-            $"Солюшены: {string.Join(", ", r.Solutions.Select(x => Path.GetFileName(x)))}",
-            $"Модель: {r.OutputDir}",
-            "",
-            $"Контейнеров: {r.Elements.Count(e => e.Kind == "container")}, элементов всего: {r.Elements.Count}",
-            $"Связей: {r.Relations.Count} ({string.Join(", ", kinds)}); по догадке: {r.Relations.Count(x => x.Inferred)}",
-            $"Источники: {string.Join(", ", r.Sources.Select(s => $"{s.Key} {s.Value}"))}",
-            $"Кэш: {r.CacheHits} из кэша, {r.CacheMisses} разобрано",
-            "",
-            check
-                ? (r.UpToDate ? "Модель актуальна." : $"Модель устарела: изменится файлов — {r.Changes.Count}")
-                : (r.UpToDate ? "Изменений в модели нет." : $"Изменено файлов: {r.Changes.Count}"),
-        });
-        if (r.Changes.Count > 0) Summary += Environment.NewLine + string.Join(Environment.NewLine, r.Changes.Take(30).Select(c => "  " + c));
+        Summary = new ModelSummary(r, check);
 
         // «найдено N новых» — плашка на «Сводке» и категория «Реестр» в «Проблемах»: реестр пополняется по выбору, без автозаписи
         RegistryNews = r.Registry is { New.Count: > 0 } registry ? registry : null;
@@ -657,12 +640,12 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         RebuildCategories(selectFirst: true);
 
         // плитки — ссылки: проблемы → «Проблемы», связи и догадки → «Модель › Связи», контейнеры и базы → «Модель › Элементы»
-        Tiles.Add(new ResultTile(Issues.Count.ToString(), "проблем", new RelayCommand(() => Nav.Open(NavPage.Problems))));
-        Tiles.Add(new ResultTile(r.Elements.Count(e => e.Kind == "container").ToString(), "контейнеров", OpenModel(ModelView.Elements, null)));
-        Tiles.Add(new ResultTile(r.Relations.Count.ToString(), "связей", OpenModel(ModelView.Relations, false)));
-        Tiles.Add(new ResultTile(r.Relations.Count(x => x.Inferred).ToString(), "по догадке", OpenModel(ModelView.Relations, true)));
-        Tiles.Add(new ResultTile(r.Elements.Count(e => e.Kind == "database").ToString(), "баз данных", OpenModel(ModelView.Elements, null)));
-        Tiles.Add(new ResultTile($"{r.CacheHits} / {r.CacheHits + r.CacheMisses}", "проектов из кэша"));
+        Tiles.Add(new ResultTile(Issues.Count.ToString(), "Проблемы", new RelayCommand(() => Nav.Open(NavPage.Problems))));
+        Tiles.Add(new ResultTile(r.Elements.Count(e => e.Kind == "container").ToString(), "Контейнеры", OpenModel(ModelView.Elements, null)));
+        Tiles.Add(new ResultTile(r.Relations.Count.ToString(), "Связи", OpenModel(ModelView.Relations, false)));
+        Tiles.Add(new ResultTile(r.Relations.Count(x => x.Inferred).ToString(), "По догадке", OpenModel(ModelView.Relations, true)));
+        Tiles.Add(new ResultTile(r.Elements.Count(e => e.Kind == "database").ToString(), "Базы данных", OpenModel(ModelView.Elements, null)));
+        Tiles.Add(new ResultTile($"{r.CacheHits} / {r.CacheHits + r.CacheMisses}", "Проекты из кэша"));
 
         // после генерации: есть что решать — «Проблемы», иначе «Модель › Сводка» (новое для реестра видно плашкой на «Сводке»)
         if (Issues.Any(i => i.HasActions && i != registryNewsIssue && i.Category != ConfigCategory)) Nav.Open(NavPage.Problems);
