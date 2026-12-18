@@ -1,0 +1,62 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>29 · Сводка модели</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+body{padding:10px} .page-head,.toggle,[hidden]{display:none!important}
+#controls,.row{display:flex;align-items:center;gap:10px}
+#controls{margin:0 auto 12px;max-width:1440px}button,select,.tab{background:var(--card);border:1px solid var(--outline);color:inherit;font:inherit;padding:6px 12px;border-radius:8px}button,select,summary{cursor:pointer}
+.active{background:var(--selected)}.end{margin-left:auto}
+.window{grid-template-rows:56px 1fr 30px}.body{grid-template-columns:112px 1fr}.rail{overflow:auto}.rail .it{font-size:12px}.rail .badge{background:var(--accent);color:black;left:67px}
+.logo:after{content:'c4gen';margin-left:34px;font-size:17px;font-weight:bold}.logo{margin-right:50px}
+.main{padding:15px 22px;gap:12px;overflow:auto}.main>*{flex:none}
+footer{padding:6px 22px;background:var(--rail);font-size:12px;color:var(--text-muted)}
+h2,h3{margin:0;font-weight:600}h2{font-size:21px;margin-right:8px}h3{font-size:16px}
+.notice,article,.metrics>div{background:var(--card);border-radius:12px;padding:14px 18px}
+.notice{padding:9px 16px}.link,summary{color:var(--primary)}.notice button{border:0;color:var(--primary)}
+.metrics,.cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.metrics>div{padding:11px 15px;font-size:13px;color:var(--primary)}.metrics>div:last-child{color:var(--text-soft)}
+.metrics b{display:block;color:var(--text);font-size:25px;overflow-wrap:anywhere}.metrics i{float:right;font-style:normal}
+.cols{grid-template-columns:1.04fr 1fr;flex:1;min-height:320px}
+article{min-width:0;display:flex;flex-direction:column;gap:10px}
+.files{flex:1;overflow:auto;height:0;min-height:180px}
+.files div,code{font:13px/1.55 Consolas,monospace;overflow-wrap:anywhere}
+.files div{padding:4px 0;border-top:1px solid #ffffff0f;color:var(--text-soft)}
+small{font-size:12px;color:var(--text-muted)}.kv{display:grid;grid-template-columns:100px 1fr;gap:7px;font-size:13px;overflow-wrap:anywhere}.kv span{color:var(--text-muted)}
+hr{border:none;border-top:1px solid var(--outline);width:100%;margin:2px 0}
+details{font-size:13px}summary{margin-bottom:5px}.warn{color:#ffcb83}
+#before{display:block;margin:auto}
+</style>
+<body data-tab="model" data-rail="grouped" data-badge="2">
+<div id="controls"><b>29 · Сводка модели</b><button id="old">v64 · Windows CI</button><button id="newer">v65 · макет</button>
+<select id="scenario"><option>Acme · генерация</option><option>Проверка · модель устарела</option><option>Повторный запуск · без изменений</option><option>Длинные пути · 126 файлов</option><option>До запуска</option></select>
+<select id="size" class="end"><option>1280×720</option><option>1440×900</option></select></div>
+<img id="before" alt="Сводка v64 на Acme">
+<template id="main"></template>
+<script src="assets/shell.js"></script>
+<script>
+const $=s=>document.querySelector(s), win=$('.window'), main=$('.main'), controls=$('#controls'), scenario=$('#scenario'),size=$('#size');
+$('.layout').before(controls);win.append(document.createElement('footer'));
+let legacy=false;
+const files=['_spec/spec.c4',...['External','Internal'].flatMap(x=>['1-context/views','2-containers/model','2-containers/views'].map(y=>'Acme.'+x+'/'+y+'.c4')),'Acme.Internal/3-components/payments.c4',...['actors','external-systems','infrastructure','shared-libs','systems','views'].map(x=>'_landscape/'+x+'.c4')];
+function render(){
+const [w,h]=size.value.split('×'),n=scenario.selectedIndex,check=n===1,same=n===2,long=n===3;
+win.style.width=w+'px';win.style.height=h+'px';$('.layout').style.width=w+'px';
+$('#before').src='assets/summary-'+w+'x'+h+'.png';$('#before').hidden=!legacy;win.hidden=legacy;
+$('#old').className=legacy?'active':'';$('#newer').className=legacy?'':'active';scenario.disabled=legacy;
+$('.badge').hidden=n===4;
+$('footer').textContent=n===4?'Готово':check?'Проверка завершена':same||long?'Генерация завершена':'Генерация: готово за 6.8 с';
+main.innerHTML='<div class="row"><h2>Модель</h2><span class="tab active">Сводка</span><span class="tab">Элементы</span><span class="tab">Связи</span></div>';
+if(n===4){main.innerHTML+='<article><h3>Сводка появится после запуска</h3>Нажмите «Сгенерировать» или «Проверить» на верхней панели.</article>';return}
+const root=String.raw`C:\Users\runneradmin\AppData\Local\Temp\c4gen-visual-mlto5t01.je0\Acme`+(long?'\\Insurance.Platform'.repeat(7):'');
+const paths=long?Array.from({length:30},(_,i)=>'Insurance.Internal.'+i+'/3-components/'+('payment-processing-'.repeat(5))+'.c4'):same?[]:files;
+main.innerHTML+=`<div class="row"><h3 class="${check?'warn':''}">${check?'Модель устарела · изменится файлов: 14':same?'Изменений в модели нет':'Изменено файлов: '+(long?126:14)}</h3>
+<span class="pill primary end">Предпросмотр LikeC4</span><span class="pill outlined">Папка модели</span><span class="pill outlined">c4gen-report.md</span></div>
+${same?'':'<div class="row notice"><span class="link">☷ ＋</span>Найдено новых элементов: 8 — их нет в реестре «Элементы».<span class="link end">Посмотреть и добавить…</span><button onclick="this.parentNode.remove()">Скрыть</button></div>'}
+<div class="metrics">${['Проблемы','Контейнеры','Связи','По догадке','Базы данных','Проекты из кэша'].map((l,i)=>`<div>${i<5?'<i>↗</i>':''}<b>${[2,5,13,0,1,same?'6 / 6':'0 / 6'][i]}</b>${l}</div>`).join('')}</div>
+<div class="cols"><article><div class="row"><h3>${check?'Что изменится':'Изменённые файлы'}</h3><small class="end">${long?'Первые 30 из 126':same?'':'14 из 14'}</small></div>
+<div class="files" tabindex="0">${same?'Все файлы совпадают с предыдущей версией.':paths.map(x=>'<div>'+x+'</div>').join('')}</div></article>
+<article><h3>Состав модели</h3><div class="kv"><span>Элементы</span>16 всего<span>Типы связей</span>async 1 · depends 4 · http 3 · proxy 2 · uses 3<span>Кэш</span>${same?'6 из кэша, 0 разобрано':'0 из кэша, 6 разобрано'}</div>
+<details open><summary>Источники</summary>.csproj 6 · C#-файлы 8 · OpenAPI-спеки 1 · c4gen.json 1 · интеграционные события 1 · конфиги (appsettings и др.) 3 · маршруты шлюзов 2 · солюшены 2</details>
+<hr><h3>Пути и солюшены</h3><div class="kv"><span>Солюшены</span>Acme.Internal.slnx, Acme.External.slnx<span>Корень</span><code>${root}</code><span>Конфиг</span><code>${root}\\c4gen.json</code><span>Модель</span><code>${root}\\docs\\c4</code></div></article></div>`;
+}
+$('#old').onclick=()=>{legacy=true;render()};$('#newer').onclick=()=>{legacy=false;render()};size.onchange=scenario.onchange=render;render();
+</script></body></html>

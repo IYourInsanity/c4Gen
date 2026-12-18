@@ -106,7 +106,7 @@ public sealed partial class NavigationViewModel : ObservableObject
             new("Смотреть",
             [
                 Make(NavPage.Schema, "Схема", "EyeOutline", NavNeeds.Result),
-                Make(NavPage.Model, "Модель", "ShapeOutline", NavNeeds.Result),
+                Make(NavPage.Model, "Модель", "ShapeOutline", NavNeeds.Profile),
                 Make(NavPage.Changes, "Изменения", "SourceBranch", NavNeeds.Profile),
             ]),
             new("Чинить",
@@ -172,6 +172,7 @@ public sealed partial class NavigationViewModel : ObservableObject
     /// <summary>Доступность пунктов: без профиля открыты «Профиль» и «Журнал», без генерации — то, что не смотрит на модель.</summary>
     public void Update(bool hasProfile, bool hasResult)
     {
+        if (!hasResult) ModelView = ModelView.Summary;
         foreach (var item in Items)
             item.IsEnabled = item.Needs switch
             {
