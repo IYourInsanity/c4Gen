@@ -25,8 +25,12 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Браузер для экспорта PNG
-        run: npx -y playwright install --with-deps chromium
+      - name: LikeC4 и браузер для экспорта PNG
+        run: |
+          npm install -g likec4@1.62.0
+          cli=$(find "$(npm root -g)/likec4" -path '*playwright-core/cli.js' | head -1)
+          echo "playwright: $cli"
+          node "$cli" install --with-deps chromium chromium-headless-shell
       - name: Демо на Acme
         shell: pwsh
         run: ./site/demo/acme-demo.ps1 -Png -Out "$env:RUNNER_TEMP/demo"

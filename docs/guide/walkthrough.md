@@ -25,7 +25,19 @@ Copy-Item tests/fixtures/Acme $env:TEMP/acme -Recurse
 c4gen $env:TEMP/acme
 ```
 
-<!-- demo:generate -->
+Вывод (пути сокращены):
+
+```text
+Конфиг:    acme/c4gen.json
+Кэш:       0 из кэша, 6 разобрано
+Источники: .csproj 6, C#-файлы 8, OpenAPI-спеки 1, c4gen.json 1, интеграционные события 1, конфиги (appsettings и др.) 3, маршруты шлюзов 2, солюшены 2
+Изменено файлов: 15
+Модель:    систем 2, контейнеров 5, компонентов 3, связей 13
+Шлюзы:     маршрутов 2, не сопоставлено 0
+Внимание:  1 пунктов требуют разметки — см. c4gen-report.md
+```
+
+В `docs/c4` появились файлы LikeC4 по солюшенам и уровням, общий ландшафт и отчёт. Единственный пункт «Требует внимания» в отчёте — путь фронта `/api/reports/monthly`, для которого нет ни маршрута шлюза, ни спеки. На Acme он оставлен намеренно. Догадок (`#inferred`) на чистом стенде нет.
 
 ![Контейнеры Acme в LikeC4](images/acme-containers.png)
 
@@ -37,7 +49,48 @@ c4gen $env:TEMP/acme
 c4gen explain Acme.Payments.Api $env:TEMP/acme
 ```
 
-<!-- demo:explain -->
+```text
+internal.payments  [container] Payments
+  технология: ASP.NET Core (net10.0)
+  project: Acme.Payments.Api
+  solutions: Acme.Internal, Acme.External
+
+  исходящие (5):
+    -[depends]-> shared_libs.shared_contracts  «зависит от»
+        • src/Services/Payments/Acme.Payments.Application/Acme.Payments.Application.csproj — ProjectReference Acme.Shared.Contracts
+    -[async]-> internal.history  «PaymentCreated»
+        • src/Services/History/Acme.History.Api/PaymentCreatedHandler.cs:7 — обрабатывает PaymentCreated
+        • src/Services/Payments/Acme.Payments.Application/Features/CreatePayment/CreatePaymentHandler.cs:13 — публикует PaymentCreated
+    -[http]-> scoring  «Scoring, Скоринг партнёра»
+        • src/Services/Payments/Acme.Payments.Api/appsettings.json — секция ExternalHttp:Routes:Scoring:Address = https://scoring.partner.example/api
+    -[uses]-> internal.payments_db  «читает/пишет»
+        • src/Services/Payments/Acme.Payments.Application/Acme.Payments.Application.csproj — пакет Npgsql.EntityFrameworkCore.PostgreSQL
+        • src/Services/Payments/Acme.Payments.Application/PaymentsDbContext.cs:5 — DbContext PaymentsDbContext
+    -[uses]-> keycloak  «получение токена»
+        • src/Services/Payments/Acme.Payments.Api/appsettings.json — ExternalHttp:Routes:Scoring:Security:IdentityProviderAddress
+
+  входящие (1):
+    -[proxy]-> external.external_gateway  «/api/payments/**»
+        • src/Gateways/Acme.ExternalGateway/ocelot.json — маршрут /api/payments/{everything} (кластер payments)
+```
+
+Стрелка `async` к History держится на двух местах: `CreatePaymentHandler.cs`, строка 13, публикует `PaymentCreated`, а `PaymentCreatedHandler.cs`, строка 7, его обрабатывает. Это подтверждённая связь. Внешний скоринг найден по записи реестра `scoring` в `c4gen.json`, поэтому в доказательстве указана сработавшая секция. Вывод сокращён: метаданные элемента и компонент Api опущены.
+
+Шлюз объясняет ещё и свои маршруты:
+
+```text
+$ c4gen explain InternalGateway
+internal.internal_gateway  [container] InternalGateway
+  Шлюз: файлов 1, маршрутов из кода 0, всего 1
+    src/Gateways/Acme.InternalGateway/appsettings.json · ReverseProxy · маршрутов 1, кластеров 1
+    history-route /api/history → internal.history [host] · http://acme-history-api:8080/
+
+  исходящие (1):
+    -[proxy]-> internal.history  «/api/history/**»
+        • src/Gateways/Acme.InternalGateway/appsettings.json — маршрут history-route (хост acme-history-api)
+```
+
+`[host]` означает, что цель найдена по точному хосту: `acme-history-api` → History.
 
 ## 4. Ручная правка догадки
 
@@ -51,7 +104,23 @@ c4gen explain Acme.Payments.Api $env:TEMP/acme
 }
 ```
 
-<!-- demo:inferred -->
+После генерации у Payments появилась новая стрелка, и она помечена как догадка:
+
+```text
+$ c4gen explain Acme.Payments.Api
+    -[http]-> internal.history  «History»  #inferred
+        • src/Services/Payments/Acme.Payments.Api/appsettings.json — ExternalHttp:Routes:History:Address = http://history-reader:8080/api
+```
+
+Хост `history-reader` не совпал ни с одним сервисом, поэтому c4gen угадал адресат по имени маршрута `History`. В отчёте связь попала в отдельный раздел с подсказкой, как её подтвердить:
+
+```text
+## Связи по догадке (1)
+
+| Откуда | Куда | Вид | Основание |
+|---|---|---|---|
+| `internal.payments` | `internal.history` | http | src/Services/Payments/Acme.Payments.Api/appsettings.json — ExternalHttp:Routes:History:Address = http://history-reader:8080/api |
+```
 
 Мы знаем, что `history-reader` — это сервис History. Скажем об этом c4gen записью в реестре `c4gen.json`: способ `section` описывает адрес, под которым сервис вызывают другие.
 
@@ -73,7 +142,30 @@ c4gen explain Acme.Payments.Api $env:TEMP/acme
 c4gen diff $env:TEMP/acme --from prev
 ```
 
-<!-- demo:confirmed -->
+Связь осталась, но пометка `#inferred` ушла, а к доказательствам добавилась сработавшая запись реестра:
+
+```text
+    -[http]-> internal.history  «History»
+        • src/Services/Payments/Acme.Payments.Api/appsettings.json — ExternalHttp:Routes:History:Address = http://history-reader:8080/api
+        • src/Services/Payments/Acme.Payments.Api/appsettings.json — секция ExternalHttp:Routes:History:Address = http://history-reader:8080/api
+```
+
+`diff` показывает переход явно:
+
+```text
+## Изменения C4-модели: 20261219-091307 → 20261219-091311
+
+### Связи
+
+- 🔄 `internal.payments` -[http]-> `internal.history` «History» — подтверждено (было #inferred)
+
+### Файлы модели
+
+- `Acme.Internal/2-containers/model.c4` +1 −2
+- `_spec/spec.c4` +0 −1
+```
+
+`c4gen check` после этого отвечает «LikeC4-модель актуальна» с кодом 0: всё взято из кэша, модель совпадает с кодом и конфигом.
 
 ## Итог
 
@@ -82,6 +174,6 @@ c4gen diff $env:TEMP/acme --from prev
 | Payments → History, `async` | Подтверждённая | Событие публикуется в `CreatePaymentHandler.cs` и обрабатывается в History |
 | InternalGateway → History, `proxy` | Подтверждённая | Хост `acme-history-api` совпал с сервисом History |
 | Payments → History, `http`, до правки | Предположение `#inferred` | Хост `history-reader` неизвестен, адресат угадан по имени |
-| Payments → History, `http`, после правки | Ручная правка | Адрес `*history-reader*` записан у сервиса в реестре |
+| Payments → History, `http`, после правки | Подтверждённая ручной правкой | Адрес `*history-reader*` записан у сервиса в реестре |
 
 Дальше: [как читать схему](reading.md) и [все ручные поправки](config.md#ручные-поправки).

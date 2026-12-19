@@ -114,7 +114,9 @@ C4 @('check-config', $bad)
 if ($Png) {
     Section 'likec4: export png'
     $pngDir = Join-Path $Out 'png'
-    & npx -y "likec4@$LikeC4" export png -o $pngDir (Join-Path $acme 'docs/c4')
+    $likec4 = Get-Command likec4 -ErrorAction SilentlyContinue
+    if ($likec4) { & likec4 export png -o $pngDir (Join-Path $acme 'docs/c4') }
+    else { & npx -y "likec4@$LikeC4" export png -o $pngDir (Join-Path $acme 'docs/c4') }
     Write-Host "(export: код выхода $LASTEXITCODE)"
     if (Test-Path $pngDir) {
         Get-ChildItem $pngDir -Recurse -File | ForEach-Object { "$([IO.Path]::GetRelativePath($pngDir, $_.FullName)) $($_.Length)" }
@@ -123,3 +125,4 @@ if ($Png) {
 
 Write-Host ''
 Write-Host "Готово: $Out"
+exit 0
