@@ -120,6 +120,23 @@ internal sealed class Gallery(string output)
                 }
                 continue;
             }
+            if (name == "views-focus")
+            {
+                // UI-02: оба поля с поиском видны и не уже исходных; добавленное исключение — чипом с id
+                var node = controls.OfType<ListBox>().Select(l => l.DataContext).OfType<ViewsNode>().FirstOrDefault()
+                    ?? throw new InvalidOperationException(id + " · нет формы схем");
+                var pickers = controls.OfType<Tools.C4Gen.Desktop.Views.ElementPicker>().ToArray();
+                if (pickers.Count(p => !p.AddsToList) != 1 || pickers.Count(p => p.AddsToList) != 1)
+                    LayoutError($"{id} · ожидались поля «Элемент» и «Кроме элементов» с поиском");
+                foreach (var picker in pickers)
+                    if (picker.ActualWidth < 158 || picker.ActualHeight < 30
+                        || picker.TranslatePoint(new Point(picker.ActualWidth, 0), surface).X > width)
+                        LayoutError($"{id} · поле поиска {picker.ActualWidth:F0} × {picker.ActualHeight:F0} или за правым краем");
+                var except = node.Selected?.View?.Except.Elements.SingleOrDefault();
+                if (except is null || !controls.OfType<TextBlock>().Any(t => t.Text == except && t.ActualWidth > 0))
+                    LayoutError($"{id} · не видно добавленного исключения");
+                continue;
+            }
             if (name.StartsWith("views", StringComparison.Ordinal))
             {
                 var node = controls.OfType<ListBox>().Select(l => l.DataContext).OfType<ViewsNode>().FirstOrDefault();
@@ -295,7 +312,7 @@ internal sealed class Gallery(string output)
         File.WriteAllText(Path.Combine(output, "index.html"), html);
     }
 
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    internal static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
