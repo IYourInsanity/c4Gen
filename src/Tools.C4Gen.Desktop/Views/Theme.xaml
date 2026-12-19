@@ -37,6 +37,8 @@
   <FontFamily x:Key="F.Ui">Segoe UI Variable Text, Segoe UI</FontFamily>
   <FontFamily x:Key="F.Mono">Cascadia Mono, Consolas</FontFamily>
 
+  <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+
   <!-- ============================================================ карточки и текст -->
 
   <Style x:Key="Card" TargetType="Border">
@@ -73,13 +75,13 @@
 
   <!--
     Кнопки без рамок: наведение затемняет фон, нажатие — ещё сильнее, фокус с клавиатуры — как наведение.
-    Скругление — через Tag (число): пилюли 20, кнопки-иконки 8.
+    Для всех кнопок используется общий радиус контролов.
   -->
   <ControlTemplate x:Key="FlatButtonTemplate" TargetType="Button">
     <Grid>
-      <Border x:Name="bg" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=20, FallbackValue=20}"
+      <Border x:Name="bg" CornerRadius="{StaticResource ControlCornerRadius}"
               Background="{TemplateBinding Background}" />
-      <Border x:Name="shade" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=20, FallbackValue=20}"
+      <Border x:Name="shade" CornerRadius="{StaticResource ControlCornerRadius}"
               Background="Black" Opacity="0" />
       <ContentPresenter Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"
                         HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -152,7 +154,6 @@
   <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource PillBase}">
     <Setter Property="Foreground" Value="{StaticResource C.Primary}" />
     <Setter Property="Padding" Value="7" />
-    <Setter Property="Tag" Value="8" />
   </Style>
 
   <!-- ячейка таблицы: до двух строк, дальше многоточие; полный текст — в подсказке -->
@@ -224,7 +225,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="TextBox">
           <Border x:Name="box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="1" CornerRadius="6">
+                  BorderThickness="1" CornerRadius="{StaticResource ControlCornerRadius}">
             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False"
                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
           </Border>
@@ -262,7 +263,7 @@
 
   <!-- ============================================================ навигация -->
 
-  <!-- пункт левой панели: иконка над подписью, «таблетка» у выбранного -->
+  <!-- пункт левой панели: иконка над подписью, фон выделения у выбранного -->
   <Style x:Key="RailItem" TargetType="RadioButton">
     <Setter Property="GroupName" Value="rail" />
     <Setter Property="Foreground" Value="{StaticResource C.TextSoft}" />
@@ -274,7 +275,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
           <!-- 11 пунктов и 3 заголовка групп помещаются при 900 по высоте; ниже — прокрутка панели -->
-          <Border x:Name="pill" CornerRadius="16" Padding="0,7" Background="Transparent">
+          <Border x:Name="pill" CornerRadius="{StaticResource ControlCornerRadius}" Padding="0,7" Background="Transparent">
             <ContentPresenter HorizontalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
@@ -306,7 +307,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">
-          <Border x:Name="row" CornerRadius="8" Padding="{TemplateBinding Padding}" Background="Transparent">
+          <Border x:Name="row" CornerRadius="{StaticResource ControlCornerRadius}" Padding="{TemplateBinding Padding}" Background="Transparent">
             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
           </Border>
           <ControlTemplate.Triggers>
@@ -334,7 +335,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">
-          <Border x:Name="chip" CornerRadius="8" Padding="12,5" BorderThickness="1" BorderBrush="{StaticResource C.Outline}" Background="Transparent">
+          <Border x:Name="chip" CornerRadius="{StaticResource ControlCornerRadius}" Padding="12,5" BorderThickness="1" BorderBrush="{StaticResource C.Outline}" Background="Transparent">
             <ContentPresenter />
           </Border>
           <ControlTemplate.Triggers>
