@@ -55,8 +55,9 @@ internal static class Program
                         window.Content = new Canvas { Children = { surface } };
                         window.Show();
                         await Run(window, root, gallery);
+                        await HelpChecks.Run(window, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 75 PNG");
+                        Console.WriteLine("Acme: 81 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)

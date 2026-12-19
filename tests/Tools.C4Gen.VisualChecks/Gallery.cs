@@ -22,7 +22,7 @@ internal sealed class Gallery(string output)
         if (layoutErrors > 0) throw new InvalidOperationException($"Ошибки компоновки: {layoutErrors}. См. index.html");
     }
 
-    private void LayoutError(string message)
+    public void LayoutError(string message)
     {
         layoutErrors++;
         Warn(message);
@@ -292,6 +292,20 @@ internal sealed class Gallery(string output)
                 }
             }
         }
+    }
+
+    /// <summary>Снимок отдельного окна (справка): поверхность уже размещена в Canvas нужного размера.</summary>
+    public void CaptureElement(FrameworkElement surface, string id)
+    {
+        Console.WriteLine(id);
+        var width = (int)Math.Round(surface.ActualWidth);
+        var height = (int)Math.Round(surface.ActualHeight);
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(surface);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using (var stream = File.Create(Path.Combine(output, id + ".png"))) encoder.Save(stream);
+        pages.Add(id);
     }
 
     private void Warn(string message)

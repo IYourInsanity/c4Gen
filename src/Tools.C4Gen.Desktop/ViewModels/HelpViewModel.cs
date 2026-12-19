@@ -4,14 +4,10 @@ using System.IO;
 using System.Windows.Data;
 using System.Windows.Documents;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Tools.C4Gen.Desktop.Views;
 
 namespace Tools.C4Gen.Desktop.ViewModels;
-
-public sealed record HelpTopic(string Id, string Title, int Level, string Text)
-{
-    public string Indented => (Level > 0 ? "    " : "") + Title;
-}
 
 /// <summary>Справка: Help\*.md рядом с приложением; поиск по тексту; ссылки c4gen:… ведут в приложение.</summary>
 public sealed partial class HelpViewModel : ObservableObject
@@ -48,8 +44,7 @@ public sealed partial class HelpViewModel : ObservableObject
         this.navigate = navigate;
         foreach (var topic in LoadTopics()) Topics.Add(topic);
         TopicsView = CollectionViewSource.GetDefaultView(Topics);
-        TopicsView.Filter = o => o is HelpTopic t && (string.IsNullOrWhiteSpace(Search)
-            || Search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => t.Text.Contains(w, StringComparison.OrdinalIgnoreCase)));
+        TopicsView.Filter = o => o is HelpTopic t && HelpSearch.Matches(t, Search);
         SelectedTopic = Topics.FirstOrDefault();
     }
 
@@ -57,7 +52,20 @@ public sealed partial class HelpViewModel : ObservableObject
     public ICollectionView TopicsView { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearch))]
     private string search = "";
+
+    /// <summary>Запрос не пуст: прячет подсказку в поле и показывает кнопку очистки.</summary>
+    public bool HasSearch => Search.Length > 0;
+
+    /// <summary>Ни одна статья не подошла: вместо пустой панели — сообщение.</summary>
+    [ObservableProperty]
+    private bool noMatches;
+
+    public string NoMatchesText => HelpSearch.NoMatchesText(Search);
+
+    /// <summary>Последняя открытая статья: после очистки запроса к ней возвращаемся.</summary>
+    private HelpTopic? lastTopic;
 
     [ObservableProperty]
     private HelpTopic? selectedTopic;
@@ -69,15 +77,33 @@ public sealed partial class HelpViewModel : ObservableObject
 
     partial void OnSearchChanged(string value)
     {
+        // статья до обновления: Refresh может сбросить выбор списка или сдвинуть его на первую строку
+        var keep = SelectedTopic ?? lastTopic;
         TopicsView.Refresh();
-        if (SelectedTopic is not null && !TopicsView.Filter(SelectedTopic))
-            SelectedTopic = TopicsView.Cast<HelpTopic>().FirstOrDefault();
+        var visible = TopicsView.Cast<HelpTopic>().ToList();
+        NoMatches = Topics.Count > 0 && visible.Count == 0;
+        OnPropertyChanged(nameof(NoMatchesText));
+        SelectedTopic = keep is not null && visible.Contains(keep) ? keep : visible.FirstOrDefault();
+        if (SelectedTopic is null) lastTopic = keep;
     }
 
-    partial void OnSelectedTopicChanged(HelpTopic? value) =>
+    partial void OnSelectedTopicChanged(HelpTopic? value)
+    {
+        if (value is not null) lastTopic = value;
         Document = value is null ? null : MarkdownRenderer.Render(value.Text, navigate);
+    }
 
-    public void Open(string id) => SelectedTopic = Topics.FirstOrDefault(t => t.Id == id) ?? SelectedTopic;
+    [RelayCommand]
+    private void ClearSearch() => Search = "";
+
+    /// <summary>Открыть статью (F1, ссылка): если её скрывает запрос, запрос сбрасывается.</summary>
+    public void Open(string id)
+    {
+        var topic = Topics.FirstOrDefault(t => t.Id == id);
+        if (topic is null) return;
+        if (!HelpSearch.Matches(topic, Search)) Search = "";
+        SelectedTopic = topic;
+    }
 
     private static IEnumerable<HelpTopic> LoadTopics()
     {
