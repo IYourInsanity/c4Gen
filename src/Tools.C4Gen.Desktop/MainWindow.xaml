@@ -49,7 +49,7 @@
             <Image x:Name="titleIcon" Style="{StaticResource TitleIcon}" Width="26" Height="26" ToolTip="Меню окна" />
             <TextBlock Grid.Column="1" Text="c4gen" FontSize="18" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Margin="10,0,24,0"
                        shell:WindowChrome.IsHitTestVisibleInChrome="False" IsHitTestVisible="False" />
-            <Border Grid.Column="2" BorderBrush="{StaticResource C.TopBarOutline}" BorderThickness="1" CornerRadius="6" Padding="12,0,4,0"
+            <Border Grid.Column="2" BorderBrush="{StaticResource C.TopBarOutline}" BorderThickness="1" CornerRadius="{StaticResource ControlCornerRadius}" Padding="12,0,4,0"
                     Height="40" VerticalAlignment="Center">
               <DockPanel>
                 <TextBlock Text="Профиль" FontSize="11" Foreground="#CFBCFF" VerticalAlignment="Center" Margin="0,0,10,0" />
@@ -58,12 +58,12 @@
                           Style="{DynamicResource MaterialDesignComboBox}" md:TextFieldAssist.DecorationVisibility="Hidden" />
               </DockPanel>
             </Border>
-            <Button Grid.Column="3" Style="{StaticResource BarButton}" Padding="10,3" Margin="8,0,0,0" Click="OpenEnvironment"
+            <Button x:Name="environmentChip" Grid.Column="3" Style="{StaticResource BarButton}" Padding="10,3" Margin="8,0,0,0" Click="OpenEnvironment"
                     Visibility="{Binding HasProfile, Converter={StaticResource BoolToVis}}" ToolTip="{Binding EnvironmentHint}"
                     AutomationProperties.Name="{Binding EnvironmentHint}">
               <StackPanel Orientation="Horizontal">
                 <md:PackIcon Kind="LayersOutline" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <StackPanel MaxWidth="116">
+                <StackPanel MaxWidth="160">
                   <TextBlock Text="{Binding EnvironmentName}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Text="{Binding EnvironmentSource}" Foreground="#CFBCFF" FontSize="11" />
                 </StackPanel>
@@ -452,7 +452,7 @@
                   <ItemsControl ItemsSource="{Binding Editor.FormatProblems}" Focusable="False">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <Button Style="{StaticResource TextButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="6,4" Margin="-6,0,0,2" Tag="6"
+                        <Button Style="{StaticResource TextButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="6,4" Margin="-6,0,0,2"
                                 Command="{Binding DataContext.Editor.GoToProblemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 CommandParameter="{Binding}" ToolTip="Открыть сырой JSON на этой строке">
                           <StackPanel>
