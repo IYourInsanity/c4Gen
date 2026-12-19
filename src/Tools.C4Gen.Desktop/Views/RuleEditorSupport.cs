@@ -174,3 +174,13 @@ public static class RuleCompletion
 
     private static bool IsWord(char c) => char.IsLetterOrDigit(c) || c == '_';
 }
+
+internal sealed class RuleErrorHighlight(Func<int> lineNumber) : ICSharpCode.AvalonEdit.Rendering.DocumentColorizingTransformer
+{
+    protected override void ColorizeLine(DocumentLine line)
+    {
+        if (line.LineNumber == lineNumber() && line.Length > 0)
+            ChangeLinePart(line.Offset, line.EndOffset,
+                part => part.TextRunProperties.SetBackgroundBrush(Brushes.DarkRed));
+    }
+}

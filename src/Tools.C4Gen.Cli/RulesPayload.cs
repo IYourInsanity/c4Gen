@@ -12,7 +12,7 @@ internal static class RulesPayload
     private static JsonArray Items(IEnumerable<JsonObject> items) => new(items.Select(i => (JsonNode?)i).ToArray());
 
     /// <summary>{type: rules, files: [...], warnings: [...], text}. Ссылки элементов заменены заголовками.</summary>
-    public static JsonObject Test(string id, RulesRun? run, EngineResult result)
+    public static JsonObject Test(string id, RulesRun? run, EngineResult result, string? selected = null, ModelDiffResult? diff = null)
     {
         if (run is null)
             return new JsonObject { ["id"] = id, ["type"] = "rules", ["files"] = new JsonArray(), ["warnings"] = new JsonArray(),
@@ -26,6 +26,9 @@ internal static class RulesPayload
         var files = run.Files.Select(f => new JsonObject
         {
             ["name"] = f.Name,
+            ["unchanged"] = diff?.IsEmpty == true && string.Equals(f.Name, selected, StringComparison.OrdinalIgnoreCase),
+            ["difference"] = diff is not null && string.Equals(f.Name, selected, StringComparison.OrdinalIgnoreCase)
+                ? Strings(Difference(diff)) : null,
             ["elapsedMs"] = (int)f.Elapsed.TotalMilliseconds,
             ["error"] = f.Error,
             ["produced"] = f.Produced,
@@ -90,6 +93,18 @@ internal static class RulesPayload
             ["warnings"] = Strings(run.Warnings()),
             ["text"] = run.Render(),
         };
+    }
+
+    private static IEnumerable<string> Difference(ModelDiffResult diff)
+    {
+        static string Sign(ChangeKind kind) => kind switch { ChangeKind.Added => "+", ChangeKind.Removed => "−", _ => "~" };
+        if (diff.IsEmpty) yield return "Модель не изменится.";
+        if (diff.Relations.Count > 0)
+            yield return $"Связи: +{diff.Relations.Count(r => r.Kind == ChangeKind.Added)} · −{diff.Relations.Count(r => r.Kind == ChangeKind.Removed)} · изменено {diff.Relations.Count(r => r.Kind == ChangeKind.Changed)}";
+        foreach (var e in diff.Elements)
+            yield return $"{Sign(e.Kind)} {e.Fqn} · {e.Title} {e.Detail}".TrimEnd();
+        foreach (var r in diff.Relations)
+            yield return $"{Sign(r.Kind)} {r.Source} → {r.Target} [{r.RelationKind ?? "зависимость"}] {r.Title} {r.Detail}".TrimEnd();
     }
 
     /// <summary>{type: facts, kinds: [{kind, count}], facts: [...] вида kind (до limit)}. Без kind — только виды.</summary>

@@ -1,11 +1,9 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.IO;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Windows;
-using System.Windows.Data;
+using Tools.C4Gen.Desktop.Views;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tools.C4Gen.Config;
@@ -43,8 +41,13 @@ public sealed partial class RuleFileRow : ObservableObject
     [ObservableProperty]
     private bool hasChanges;
 
+    [ObservableProperty]
+    private string description = "";
+
     public void ReadOverrides(string code)
     {
+        var first = code.Split('\n', 2)[0].Trim();
+        Description = first.StartsWith("--", StringComparison.Ordinal) ? first[2..].Trim() : "";
         var names = RuleRunner.OverridesIn(code);
         Overrides = names.Count == 0 ? "" : "override " + string.Join(", ", names);
     }
@@ -64,7 +67,7 @@ public sealed class RuleResultLine
 }
 
 /// <summary>
-/// Вкладка «Правила»: файлы .c4gen/rules/*.lua — список (вкл/выкл), редактор, проверка (как c4gen rules test) и факты.
+/// Вкладка «Правила»: файлы .c4gen/rules/*.lua — список (вкл/выкл), редактор, проверка (как c4gen rules test) и разница модели.
 /// Правила — обычные файлы репозитория: их можно править и здесь, и во внешнем редакторе (список и текст перечитываются).
 /// </summary>
 public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUnsavedSource
@@ -96,8 +99,6 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     private bool loading;
     private CancellationTokenSource? runCts;
     private RulesReply? lastTest;
-    private List<FactRowDto> allFacts = [];
-
     public RulesViewModel(WorkerClient worker, Func<Profile?> profile, Action<string> notify, Action<string, int> openExternal,
         Func<Action<C4GenConfig>, ConfigEditResult> editConfig, Func<string, C4GenConfig?> editorConfig)
     {
@@ -107,28 +108,24 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         this.openExternal = openExternal;
         this.editConfig = editConfig;
         this.editorConfig = editorConfig;
-        FactsView = CollectionViewSource.GetDefaultView(FactRows);
     }
 
     /// <summary>Перейти к строке в редакторе (строки с 1).</summary>
     public event Action<int>? GoToLineRequested;
 
-    /// <summary>Вставить текст в редактор в место курсора.</summary>
-    public event Action<string>? InsertRequested;
-
     public ObservableCollection<RuleFileRow> Files { get; } = [];
     public ObservableCollection<RuleResultLine> Results { get; } = [];
-    public ObservableCollection<FactKindDto> FactKinds { get; } = [];
-    public ObservableCollection<FactRowDto> FactRows { get; } = [];
-    public ICollectionView FactsView { get; }
-
-    /// <summary>Заготовки «Нового правила»: пустое и примеры из справки.</summary>
-    public IReadOnlyList<string> Templates { get; } = ["пустое", .. RuleRunner.Templates];
-
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFile))]
+    [NotifyPropertyChangedFor(nameof(HasFile), nameof(Selection))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(TestFileCommand), nameof(ToggleEnabledCommand), nameof(OpenExternalCommand), nameof(DeleteCommand))]
     private RuleFileRow? selectedFile;
+
+    // При обновлении ItemsSource WPF сбрасывает выделение. Черновик того же файла остаётся в памяти.
+    public RuleFileRow? Selection
+    {
+        get => SelectedFile;
+        set { if (value is not null) SelectedFile = value; }
+    }
 
     public bool HasFile => SelectedFile is not null;
 
@@ -160,13 +157,20 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     void IUnsavedSource.Refresh() => Changed?.Invoke();
 
     string? IUnsavedSource.Save() =>
-        SelectedFile is { } row && IsDirty && !Write(row, Text) ? "не удалось записать " + row.FileName : null;
+        SelectedFile is { } row && IsDirty && SaveRule(row) is null ? "не удалось записать " + row.FileName : null;
 
-    void IUnsavedSource.Revert() => LoadText(SelectedFile);
+    void IUnsavedSource.Revert()
+    {
+        InvalidateResult();
+        LoadText(SelectedFile);
+        SelectedFile?.ReadOverrides(Text);
+    }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(TestFileCommand), nameof(TestAllCommand), nameof(LoadFactsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(TestFileCommand), nameof(TestAllCommand))]
+    [NotifyPropertyChangedFor(nameof(CanEdit))]
     private bool isRunning;
+    public bool CanEdit => !IsRunning;
 
     [ObservableProperty]
     private string status = "";
@@ -178,26 +182,6 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     [ObservableProperty]
     private string rulesDir = "";
 
-    [ObservableProperty]
-    private string newName = "";
-
-    [ObservableProperty]
-    private string newTemplate = "пустое";
-
-    [ObservableProperty]
-    private string reportText = "";
-
-    [ObservableProperty]
-    private FactKindDto? selectedKind;
-
-    [ObservableProperty]
-    private string factsWhere = "file_not=**/obj/**";
-
-    [ObservableProperty]
-    private string factsStatus = "Факты ещё не загружены — «Загрузить» (анализ из кэша, без записи).";
-
-    [ObservableProperty]
-    private FactRowDto? selectedFact;
 
     public bool HasFiles => Files.Count > 0;
 
@@ -264,13 +248,10 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     /// <summary>Профиль сменился: всё сначала.</summary>
     public void Reset()
     {
+        runCts?.Cancel();
+        Deleted = null;
         lastTest = null;
-        allFacts = [];
-        FactKinds.Clear();
-        FactRows.Clear();
         Results.Clear();
-        ReportText = "";
-        FactsStatus = "Факты ещё не загружены — «Загрузить» (анализ из кэша, без записи).";
         Status = "";
         SelectedFile = null;
         Refresh();
@@ -283,8 +264,14 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         selectedFile = row;
 #pragma warning restore MVVMTK0034
         OnPropertyChanged(nameof(SelectedFile));
+        OnPropertyChanged(nameof(Selection));
         OnPropertyChanged(nameof(HasFile));
         if (!IsDirty) LoadText(row);
+        else
+        {
+            row.HasChanges = true;
+            row.ReadOverrides(Text);
+        }
         ShowResults();
     }
 
@@ -293,12 +280,13 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         if (IsDirty && SelectedFile is { } current && value != current && !loading)
         {
             var answer = MessageBox.Show($"Сохранить изменения в {current.FileName}?", "c4gen", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (answer == MessageBoxResult.Yes) Write(current, Text);
+            if (answer == MessageBoxResult.Yes) _ = SaveRule(current);
         }
     }
 
     partial void OnSelectedFileChanged(RuleFileRow? value)
     {
+        // Смена выделения после сохранения не отменяет результат для предыдущего файла.
         LoadText(value);
         ShowResults();
     }
@@ -324,18 +312,20 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
 
     partial void OnTextChanged(string value)
     {
-        if (!loading) IsDirty = value != loadedText;
+        if (loading) return;
+        IsDirty = value != loadedText;
+        SelectedFile?.ReadOverrides(value);
+        InvalidateResult();
     }
 
     private bool CanSave() => SelectedFile is not null && IsDirty;
 
     [RelayCommand(CanExecute = nameof(CanSave))]
-    private async Task SaveAsync()
-    {
-        if (SelectedFile is not { } row) return;
-        if (!Write(row, Text)) return;
-        if (TestOnSave) await TestAsync(row);
-    }
+    private Task SaveAsync() => SelectedFile is { } row ? SaveRule(row) ?? Task.CompletedTask : Task.CompletedTask;
+
+    // Общая полоса ожидает синхронный итог записи. Редактор дополнительно ждёт проверку.
+    private Task? SaveRule(RuleFileRow row) =>
+        RuleSave.Run(() => Write(row, Text), TestOnSave, () => TestAsync(row));
 
     private bool Write(RuleFileRow row, string content)
     {
@@ -363,30 +353,18 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     private void NewRule()
     {
         if (Context() is not { } ctx) return;
-        var name = NewName.Trim();
-        if (name.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
-        if (name.Length == 0)
-        {
-            notify("Имя правила: например, grpc.");
-            return;
-        }
-        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains('/') || name.Contains('\\'))
-        {
-            notify("В имени правила недопустимые символы.");
-            return;
-        }
         var dir = RuleRunner.RulesDir(ctx.Config.Rules, ctx.BaseDir);
+        var dialog = new RuleNameDialog("Новое правило", "Создать и открыть", "", true,
+            name => RuleNames.Problem(name, dir, ctx.Config.Rules, ctx.BaseDir));
+        if (dialog.ShowDialog() != true) return;
+        var name = dialog.RuleName;
         var path = Path.Combine(dir, name + ".lua");
-        if (File.Exists(path))
-        {
-            notify($"{name}.lua уже есть.");
-            return;
-        }
         try
         {
             Directory.CreateDirectory(dir);
-            var template = NewTemplate == "пустое" ? null : NewTemplate;
-            File.WriteAllText(path, RuleRunner.Template(template, name), new UTF8Encoding(false));
+            var content = RuleRunner.Template(dialog.TemplateKey, name);
+            using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+                stream.Write(Encoding.UTF8.GetBytes(content));
             EnsureHints(dir);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or C4GenException)
@@ -394,10 +372,9 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
             notify("Не удалось создать правило: " + ex.Message);
             return;
         }
-        NewName = "";
         Refresh();
         SelectedFile = Files.FirstOrDefault(f => string.Equals(f.FullPath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
-        Status = $"Создано: {name}.lua. Ctrl+S — сохранить и проверить.";
+        Status = $"Создано: {name}.lua. Ctrl+Enter — проверить.";
     }
 
     /// <summary>c4gen.d.lua, .luarc.json и README рядом с правилами — для VS Code (как c4gen rules init).</summary>
@@ -437,30 +414,131 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         if (SelectedFile is not { } row || profile() is null) return;
         var enable = !row.Enabled;
         var state = enable ? "включено" : "выключено";
-        var edit = editConfig(c => ConfigChanges.SetRuleEnabled(c, row.FileName, enable));
+        if (Context() is not { } ctx) return;
+        var key = Files.Count(f => string.Equals(f.FileName, row.FileName, StringComparison.OrdinalIgnoreCase)) > 1
+            ? RuleRunner.NameOf(row.FullPath, ctx.BaseDir) : row.FileName;
+        if (enable && !ctx.Config.Rules.Disabled.Contains(key, StringComparer.OrdinalIgnoreCase))
+        {
+            notify("Правило выключено маской или путём. Проверьте rules.disabled в настройках правил.");
+            Refresh();
+            return;
+        }
+        var edit = editConfig(c => ConfigChanges.SetRuleEnabled(c, key, enable));
         notify(edit.Kind switch
         {
             ConfigEditKind.Pending => $"{row.FileName}: {state} в конфиге (rules.disabled), не сохранено: «Сохранить» внизу окна, Ctrl+S или F5.",
             _ => $"{row.FileName}: не {state} — {edit.Problem}",
         });
-        if (edit.Kind != ConfigEditKind.Refused) Refresh();
+        Refresh();
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUndoDelete))]
+    private (string Path, byte[] Bytes)? deleted;
+
+    public bool CanUndoDelete => Deleted.HasValue;
+
+    private bool CanMove(RuleFileRow row)
+    {
+        if (IsDirty)
+        {
+            notify("Сначала сохраните или отмените правки текста правила.");
+            return false;
+        }
+        if (Context() is not { } ctx || profile() is not { } p) return false;
+        var path = p.EffectiveConfigPath;
+        var blocked = RuleNames.Protected(row.FullPath, ctx.Config.Rules, ctx.BaseDir);
+        try
+        {
+            if (File.Exists(path))
+                blocked |= RuleNames.Protected(row.FullPath, C4GenConfig.Load(path).Rules, ctx.BaseDir);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or C4GenException or JsonException)
+        {
+            notify("Не удалось проверить ссылки правила: " + ex.Message);
+            return false;
+        }
+        if (blocked) notify("Файл указан явно или выключен. Проверьте rules.files и rules.disabled в настройках правил и сохраните конфиг.");
+        return !blocked;
+    }
+
+    [RelayCommand]
+    private void Rename() => CopyOrRename(false);
+
+    [RelayCommand]
+    private void Duplicate() => CopyOrRename(true);
+
+    private void CopyOrRename(bool copy)
+    {
+        if (SelectedFile is not { } row || Context() is not { } ctx || IsRunning) return;
+        if (copy && IsDirty)
+        {
+            notify("Сначала сохраните или отмените правки текста правила.");
+            return;
+        }
+        if (!copy && !CanMove(row)) return;
+        var dir = Path.GetDirectoryName(row.FullPath)!;
+        var initial = Path.GetFileNameWithoutExtension(row.FileName) + (copy ? "-copy" : "");
+        var dialog = new RuleNameDialog(copy ? "Дублировать правило" : "Переименовать правило",
+            copy ? "Создать копию" : "Переименовать", initial, false,
+            name => RuleNames.Problem(name, dir, ctx.Config.Rules, ctx.BaseDir));
+        if (dialog.ShowDialog() != true) return;
+        var path = Path.Combine(dir, dialog.RuleName + ".lua");
+        try
+        {
+            if (copy) File.Copy(row.FullPath, path);
+            else File.Move(row.FullPath, path);
+            Refresh();
+            SelectedFile = Files.FirstOrDefault(f => string.Equals(f.FullPath, path, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            notify("Не удалось изменить файл: " + ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void RevealFile()
+    {
+        if (SelectedFile is { } row) Shell.OpenFolder(Path.GetDirectoryName(row.FullPath)!);
     }
 
     [RelayCommand(CanExecute = nameof(HasFile))]
     private void Delete()
     {
-        if (SelectedFile is not { } row) return;
-        if (MessageBox.Show($"Удалить {row.Name}?", "c4gen", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (SelectedFile is not { } row || !CanMove(row)) return;
+        if (MessageBox.Show($"Удалить {row.Name}? Отмена доступна до следующего удаления или смены профиля.",
+                "c4gen", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         try
         {
-            IsDirty = false;
+            var bytes = File.ReadAllBytes(row.FullPath);
             File.Delete(row.FullPath);
+            Deleted = (row.FullPath, bytes);
+            InvalidateResult();
             SelectedFile = null;
             Refresh();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             notify("Не удалось удалить: " + ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void UndoDelete()
+    {
+        if (Deleted is not { } item) return;
+        try
+        {
+            using (var stream = new FileStream(item.Path, FileMode.CreateNew, FileAccess.Write))
+                stream.Write(item.Bytes);
+            Deleted = null;
+            Refresh();
+            Status = "Восстановлено: " + Path.GetFileName(item.Path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            notify("Не удалось восстановить правило: " + ex.Message);
         }
     }
 
@@ -517,6 +595,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
                     return; // файл ещё пишется — придёт следующее событие
                 }
                 if (disk == loadedText) return;
+                InvalidateResult();
                 LoadText(row);
                 Status = $"{row.Name} изменён снаружи — перечитан.";
             }
@@ -542,16 +621,27 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     private async Task TestAsync(RuleFileRow? row)
     {
         if (profile() is not { } p || IsRunning) return;
-        if (row is not null && row == SelectedFile && IsDirty && !Write(row, Text)) return;
+        InvalidateResult();
         IsRunning = true;
         runCts = new CancellationTokenSource();
         Status = row is null ? "Проверка всех правил…" : $"Проверка {row.FileName}…";
         var progress = new Progress<WorkerProgress>(w => Status = $"{w.Stage}: {w.Message}");
         try
         {
-            var only = row is null ? null : Path.GetFileNameWithoutExtension(row.FullPath);
-            var reply = await worker.RulesTestAsync(p, only, progress, runCts.Token);
-            Apply(reply, partial: row is not null);
+            var revision = editRevision;
+            var reply = await worker.RulesTestAsync(p, SelectedFile?.Name, Text, row is null, progress, runCts.Token);
+            runCts.Token.ThrowIfCancellationRequested();
+            if (revision != editRevision)
+            {
+                Status = "Текст изменился. Проверьте правило ещё раз.";
+                return;
+            }
+            Apply(reply);
+            if (row is null || row.Name == SelectedFile?.Name)
+            {
+                ResultTab = 0;
+                Expanded = true;
+            }
             var errors = reply.Files.Count(f => f.Error is not null);
             Status = reply.Files.Count == 0
                 ? "Правил нет или они выключены."
@@ -574,36 +664,28 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     }
 
     /// <summary>Итог проверки → статусы в списке и строки отчёта выбранного файла.</summary>
-    private void Apply(RulesReply reply, bool partial)
+    private void Apply(RulesReply reply)
     {
-        if (partial && lastTest is not null)
-        {
-            // проверили один файл — заменить его результат, остальные оставить
-            var names = reply.Files.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            lastTest.Files.RemoveAll(f => names.Contains(f.Name));
-            lastTest.Files.AddRange(reply.Files);
-            lastTest.Text = reply.Text;
-        }
-        else lastTest = reply;
-
+        lastTest = reply;
         foreach (var row in Files)
         {
-            if (!row.Enabled && reply.Files.All(f => !Same(f.Name, row))) continue;
             var file = lastTest.Files.FirstOrDefault(f => Same(f.Name, row));
-            if (file is null) continue;
+            if (file is null)
+            {
+                (row.Tone, row.Summary) = ("off", "не участвовало по сохранённому конфигу");
+                continue;
+            }
             (row.Tone, row.Summary) = file.Error is not null
-                ? ("error", "ошибка: " + FirstLine(file.Error))
+                ? ("error", AtOf(file.Error) is { Length: > 0 } at ? "ошибка · строка " + at.Split(':').Last() : FirstLine(file.Error))
                 : file.Produced
                     ? ("on", SummaryOf(file))
                     : ("empty", "ничего не дало" + LinkHint(file));
         }
-        ReportText = reply.Text;
         ShowResults();
     }
 
     private static bool Same(string name, RuleFileRow row) =>
-        string.Equals(name, row.Name, StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith("/" + row.FileName, StringComparison.OrdinalIgnoreCase);
+        string.Equals(name, row.Name, StringComparison.OrdinalIgnoreCase);
 
     private static string FirstLine(string text) => text.Split('\n')[0].Trim();
 
@@ -622,13 +704,64 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     private static string LinkHint(RuleFileReplyDto f) =>
         f.Links.Count == 0 ? "" : $": link без пары {f.Links.Sum(l => l.UnmatchedFromCount)} / {f.Links.Sum(l => l.UnmatchedToCount)}";
 
+    private int editRevision;
+
+    [ObservableProperty]
+    private int errorLine;
+
+    [ObservableProperty]
+    private int resultTab;
+
+    [ObservableProperty]
+    private bool expanded = true;
+
+    partial void OnResultTabChanged(int value) => ShowResults();
+
+    private void InvalidateResult()
+    {
+        editRevision++;
+        if (SelectedFile is { } row)
+        {
+            lastTest?.Files.RemoveAll(f => Same(f.Name, row));
+            (row.Tone, row.Summary) = row.Enabled ? ("idle", "не проверялось") : ("off", "выключено");
+        }
+        ErrorLine = 0;
+        Results.Clear();
+    }
+
     /// <summary>Строки отчёта выбранного файла: ошибка, объявления, связи, контракты, поправки, link, вывод.</summary>
     private void ShowResults()
     {
         Results.Clear();
+        ErrorLine = 0;
         if (SelectedFile is not { } row || lastTest?.Files.FirstOrDefault(f => Same(f.Name, row)) is not { } file) return;
-
-        if (file.Error is not null) Results.Add(new RuleResultLine { Tone = "error", Glyph = "✗", Text = file.Error, At = AtOf(file.Error) });
+        var at = file.Error is null ? "" : AtOf(file.Error);
+        if (int.TryParse(at.Split(':').Last(), out var line)) ErrorLine = line;
+        if (ResultTab == 1)
+        {
+            if (file.Difference is null)
+                Results.Add(new RuleResultLine { Text = file.Error is null ? "Для сравнения нажмите «Проверить» над кодом." : "Сравнение недоступно. Исправьте ошибку правила." });
+            else
+                foreach (var change in file.Difference)
+                    Results.Add(new RuleResultLine { Text = change, Tone = change.StartsWith('−') ? "remove" : "add" });
+            return;
+        }
+        if (ResultTab == 2)
+        {
+            foreach (var o in file.Output.Where(o => o.Kind != "warn"))
+                Results.Add(new RuleResultLine { Tone = "output", Glyph = o.Kind == "show" ? "▤" : "›", Text = o.Text, At = o.At });
+            if (Results.Count == 0) Results.Add(new RuleResultLine { Text = "Нет вывода show() или print()." });
+            return;
+        }
+        if (file.Error is not null)
+        {
+            var reason = at.Length == 0 ? file.Error : file.Error[at.Length..].TrimStart(':', ' ');
+            reason = reason.Replace("unexpected symbol near ", "Неожиданный символ около ", StringComparison.Ordinal)
+                .Replace("unexpected end of file", "Неожиданный конец файла. Проверьте закрывающие скобки и end", StringComparison.Ordinal);
+            Results.Add(new RuleResultLine { Tone = "error", Glyph = "✗", Text = (ErrorLine > 0 ? $"Ошибка в строке {ErrorLine}: " : "Ошибка: ") + reason, At = at });
+        }
+        else if (file.Difference is not null)
+            Results.Add(new RuleResultLine { Glyph = "✓", Text = file.Unchanged ? "Модель не изменится." : "Есть изменения. Откройте «Разница модели»." });
         foreach (var d in file.Declarations) Results.Add(new RuleResultLine { Tone = "declare", Glyph = "§", Text = d.What, At = d.At });
         foreach (var e in file.Elements)
             Results.Add(new RuleResultLine { Tone = "add", Glyph = "+", Text = $"элемент {e.Title} [{e.C4}]" + (e.Parent.Length > 0 ? $" в {e.Parent}" : ""), At = e.At });
@@ -663,8 +796,8 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
                          + (l.UnmatchedToCount > 0 ? $"to без пары ({l.UnmatchedToCount}): {string.Join(", ", l.UnmatchedTo.Take(15))}{(l.UnmatchedToCount > 15 ? ", …" : "")}" : ""),
                 At = l.At,
             });
-        foreach (var o in file.Output)
-            Results.Add(new RuleResultLine { Tone = o.Kind == "warn" ? "warn" : "output", Glyph = o.Kind == "show" ? "▤" : o.Kind == "warn" ? "!" : "›", Text = o.Text, At = o.At });
+        foreach (var o in file.Output.Where(o => o.Kind == "warn"))
+            Results.Add(new RuleResultLine { Tone = "warn", Glyph = "!", Text = o.Text, At = o.At });
         if (Results.Count == 0)
             Results.Add(new RuleResultLine { Tone = "warn", Glyph = "∅", Text = "Правило ничего не дало: нет связей, контрактов, элементов и поправок. show(…) покажет, что выбирает правило." });
     }
@@ -672,7 +805,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     /// <summary>«.c4gen/rules/grpc.lua:7: текст» → «.c4gen/rules/grpc.lua:7».</summary>
     private static string AtOf(string error)
     {
-        var match = System.Text.RegularExpressions.Regex.Match(error, @"^(?<at>[^\s:]+(?::[^\s:]+)*?\.lua:\d+)");
+        var match = System.Text.RegularExpressions.Regex.Match(error, @"^(?<at>.+?\.lua:\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         return match.Success ? match.Groups["at"].Value : "";
     }
 
@@ -688,127 +821,6 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         if (row is null) return;
         if (row != SelectedFile) SelectedFile = row;
         if (row == SelectedFile) GoToLineRequested?.Invoke(line);
-    }
-
-    // ================================================================== факты
-
-    private bool CanLoadFacts() => !IsRunning && profile() is not null;
-
-    /// <summary>Загрузить виды фактов и (если выбран) факты вида — анализ из кэша, без записи.</summary>
-    [RelayCommand(CanExecute = nameof(CanLoadFacts))]
-    private async Task LoadFactsAsync()
-    {
-        if (profile() is not { } p) return;
-        IsRunning = true;
-        runCts = new CancellationTokenSource();
-        FactsStatus = "Загрузка фактов…";
-        var progress = new Progress<WorkerProgress>(w => FactsStatus = $"{w.Stage}: {w.Message}");
-        try
-        {
-            var kind = SelectedKind?.Kind;
-            var reply = await worker.RulesFactsAsync(p, kind, progress, runCts.Token);
-            var keep = kind;
-            FactKinds.Clear();
-            foreach (var k in reply.Kinds) FactKinds.Add(k);
-#pragma warning disable MVVMTK0034
-            selectedKind = FactKinds.FirstOrDefault(k => k.Kind == keep);
-#pragma warning restore MVVMTK0034
-            OnPropertyChanged(nameof(SelectedKind));
-            allFacts = reply.Facts;
-            FilterFacts();
-            FactsStatus = keep is null
-                ? $"Видов фактов: {reply.Kinds.Count}. Выберите вид."
-                : $"{SelectedKind?.Field ?? keep}: всего {reply.Total}" + (reply.Total > reply.Facts.Count ? $", загружено {reply.Facts.Count}" : "");
-        }
-        catch (OperationCanceledException)
-        {
-            FactsStatus = "Загрузка отменена.";
-        }
-        catch (Exception ex)
-        {
-            FactsStatus = "Факты не загрузились: " + ex.Message;
-        }
-        finally
-        {
-            IsRunning = false;
-            runCts?.Dispose();
-            runCts = null;
-        }
-    }
-
-    partial void OnSelectedKindChanged(FactKindDto? value)
-    {
-        if (value is not null && !IsRunning) _ = LoadFactsAsync();
-    }
-
-    partial void OnFactsWhereChanged(string value) => FilterFacts();
-
-    /// <summary>Фильтр как в правиле: «file_not=**/obj/**;project=*.Api» — по полям value, detail, extra, file, project, owner, analyzer.</summary>
-    private void FilterFacts()
-    {
-        FactRows.Clear();
-        List<RuleRunner.WhereCondition> conditions;
-        try
-        {
-            conditions = RuleRunner.ParseWhere(FactsWhere);
-        }
-        catch (C4GenException ex)
-        {
-            FactsStatus = "Условие: " + ex.Message;
-            return;
-        }
-        IEnumerable<string?> Field(FactRowDto f, string key) => key switch
-        {
-            "value" => [f.Value],
-            "detail" => [f.Detail],
-            "extra" => [f.Extra],
-            "file" => [f.File],
-            "project" => [f.Project],
-            "owner" => [f.Owner],
-            "analyzer" => [f.Analyzer],
-            "kind" => [f.Kind],
-            _ => [],
-        };
-        var shown = 0;
-        foreach (var f in allFacts)
-        {
-            if (!RuleRunner.Matches(conditions, key => Field(f, key))) continue;
-            if (++shown > 2000) break;
-            FactRows.Add(f);
-        }
-        if (allFacts.Count > 0)
-            FactsStatus = $"{SelectedKind?.Field}: показано {Math.Min(shown, 2000)} из {allFacts.Count}" + (shown > 2000 ? " (уточните условие)" : "");
-    }
-
-    /// <summary>Вставить в правило выборку: facts.grpc_client:where { file_not = { "**/obj/**" } }.</summary>
-    [RelayCommand]
-    private void InsertSelection()
-    {
-        if (SelectedKind is not { } kind) return;
-        try
-        {
-            InsertRequested?.Invoke(RuleRunner.FactsSnippet(kind.Field, FactsWhere));
-        }
-        catch (C4GenException ex)
-        {
-            notify(ex.Message);
-        }
-    }
-
-    /// <summary>Вставить значение факта строкой Lua.</summary>
-    [RelayCommand]
-    private void InsertValue(FactRowDto? fact)
-    {
-        fact ??= SelectedFact;
-        if (fact is null) return;
-        InsertRequested?.Invoke("\"" + fact.Value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"");
-    }
-
-    [RelayCommand]
-    private void OpenFact(FactRowDto? fact)
-    {
-        fact ??= SelectedFact;
-        if (fact?.File is { } file && profile() is { } p) openExternal(Path.Combine(p.RootDirectory, file), Math.Max(1, fact.Line));
     }
 
     public void Dispose()
