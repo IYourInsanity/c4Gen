@@ -52,6 +52,8 @@ public sealed class ViewsNode : ConfigNode
     {
         catalog = result is null ? [] : views;
         elements = result?.Elements.Select(e => new ViewElement(e.Fqn, e.Kind, e.Title, e.Tags)).ToArray() ?? [];
+        // Один массив на результат: обновление привязок формы не сбрасывает открытый список поиска.
+        ElementChoices = elements.OrderBy(e => e.Fqn, StringComparer.Ordinal).Select(e => new ElementChoice(e.Fqn, e.Title)).ToArray();
         graph = result is null ? null : new ViewFilter(elements,
             result.Relations.Select(r => new ViewEdge(r.Source, r.Target, r.Kind, r.Title)));
         Build(Selected?.View, Selected?.Key);
@@ -142,6 +144,8 @@ public sealed class ViewsNode : ConfigNode
     }
 
     public string[] ElementIds => elements.Select(e => e.Fqn).Order().ToArray();
+    /// <summary>Элементы для поиска в «Элемент» и «Кроме элементов» (UI-02).</summary>
+    public ElementChoice[] ElementChoices { get; private set; } = [];
     public List<SchemeTerms> Terms { get; private set; } = [];
     public string Summary { get; private set; } = "";
     public string Included { get; private set; } = "";
@@ -180,7 +184,7 @@ public sealed class ViewsNode : ConfigNode
                 Terms.Add(new("С тегом", v.Tags, tags, Changed));
             }
             Terms.Add(new("Кроме тегов", v.Except.Tags, tags, Changed));
-            Terms.Add(new("Кроме элементов", v.Except.Elements, ElementIds, Changed));
+            Terms.Add(new("Кроме элементов", v.Except.Elements, ElementIds, Changed, ElementChoices));
         }
         else if (Selected is { Manual: false, Key: "container" })
             Terms.Add(new("Кроме контейнеров", config.Auto.Container.Except,
@@ -246,10 +250,14 @@ public sealed class SchemeRow(string group, string key, string title, Func<bool>
     }
 }
 
-public sealed class SchemeTerms(string label, List<string> values, string[] choices, Action changed) : ObservableObject
+public sealed class SchemeTerms(string label, List<string> values, string[] choices, Action changed,
+    ElementChoice[]? elements = null) : ObservableObject
 {
     public string Label => label;
     public string[] Choices => choices;
+    /// <summary>Список элементов модели с поиском по названию и id; null — обычный список значений.</summary>
+    public ElementChoice[]? Elements => elements;
+    public bool Searchable => elements is not null;
     public ObservableCollection<string> Chips { get; } = new(values);
     public void Add(string text)
     {

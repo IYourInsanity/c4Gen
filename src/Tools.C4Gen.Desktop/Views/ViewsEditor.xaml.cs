@@ -54,6 +54,16 @@ public partial class ViewsEditor : UserControl
         e.Handled = true;
     }
 
+    private void SearchSubmitted(object sender, RoutedEventArgs e)
+    {
+        if (sender is ElementPicker { DataContext: SchemeTerms terms } && e is ElementSubmittedEventArgs added) terms.Add(added.Id);
+    }
+
+    private void AddSearch(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ElementPicker picker }) picker.Submit();
+    }
+
     private void RemoveTerm(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: SchemeTerms terms, DataContext: string value }) terms.Remove(value);

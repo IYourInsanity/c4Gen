@@ -1,6 +1,7 @@
 <UserControl x:Class="Tools.C4Gen.Desktop.Views.ViewsEditor"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Tools.C4Gen.Desktop.Views"
              Loaded="Attach" DataContextChanged="OnNodeChanged">
   <Grid>
     <Grid.ColumnDefinitions><ColumnDefinition Width="264"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -57,8 +58,7 @@
             <TextBlock Text="Что показывать" Margin="0,10,0,4" FontWeight="SemiBold"/>
             <DockPanel Visibility="{Binding Selected.IsFocus, Converter={StaticResource BoolToVis}}" Margin="0,4">
               <TextBlock Text="Элемент" Width="132" VerticalAlignment="Center"/>
-              <ComboBox IsEditable="True" Style="{DynamicResource MaterialDesignOutlinedComboBox}" Padding="8,4"
-                        ItemsSource="{Binding ElementIds}" Text="{Binding Focus, UpdateSourceTrigger=PropertyChanged}"/>
+              <v:ElementPicker Choices="{Binding ElementChoices}" Value="{Binding Focus, Mode=TwoWay}"/>
             </DockPanel>
           </StackPanel>
           <ItemsControl ItemsSource="{Binding Terms}">
@@ -78,10 +78,15 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding Searchable, Converter={StaticResource InverseBoolToVis}}">
                       <ComboBox x:Name="choice" IsEditable="True" Width="158" Style="{DynamicResource MaterialDesignOutlinedComboBox}"
                                 ItemsSource="{Binding Choices}" Padding="8,4" KeyDown="TermKey" ToolTip="Введите значение и нажмите Enter или плюс"/>
                       <Button Style="{StaticResource TextButton}" Padding="8,2" MinWidth="32" Content="＋" Tag="{Binding ElementName=choice}" Click="AddTerm"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding Searchable, Converter={StaticResource BoolToVis}}">
+                      <v:ElementPicker x:Name="search" Width="260" AddsToList="True" Choices="{Binding Elements}" Submitted="SearchSubmitted"/>
+                      <Button Style="{StaticResource TextButton}" Padding="8,2" MinWidth="32" Content="＋" Tag="{Binding ElementName=search}" Click="AddSearch"
+                              ToolTip="Добавить выбранный элемент"/>
                     </StackPanel>
                   </WrapPanel>
                 </DockPanel>

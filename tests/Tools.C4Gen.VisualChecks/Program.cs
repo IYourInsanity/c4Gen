@@ -56,7 +56,7 @@ internal static class Program
                         window.Show();
                         await Run(window, root, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 72 PNG");
+                        Console.WriteLine("Acme: 75 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -165,6 +165,7 @@ internal static class Program
         excluded.Remove("gateway");
         vm.Editor.Refresh();
         if (views.Empty || views.Selected?.Dirty != false) throw new InvalidOperationException("Фильтр не восстановился");
+        await CheckFocusSearch(window, vm, views, gallery);
 
         // 0.7.24: анализаторы — обзор, настройки по группам из схемы, чипы, ↺ без следа в конфиге
         vm.Nav.Open(NavPage.Analyzers);
@@ -322,6 +323,98 @@ internal static class Program
             table.Filter = "";
             vm.Editor.Load(Path.Combine(root, "c4gen.json"), () => root);
         }
+    }
+
+    /// <summary>UI-02: поиск в «Элемент» и «Кроме элементов» с клавиатуры; в конфиг попадают только выбранные id.</summary>
+    private static async Task CheckFocusSearch(MainWindow window, MainViewModel vm, ViewsNode views, Gallery gallery)
+    {
+        var dirty = vm.Editor.IsDirty;
+        views.AddFocus.Execute(null);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        window.UpdateLayout();
+        var focus = views.Selected?.View ?? throw new InvalidOperationException("Не добавлена схема фокуса");
+        var pickers = Gallery.Descendants(window).OfType<Tools.C4Gen.Desktop.Views.ElementPicker>().Where(p => p.IsVisible).ToArray();
+        var element = pickers.Single(p => !p.AddsToList);
+        var except = pickers.Single(p => p.AddsToList);
+        if (views.ElementChoices.Length < 3) throw new InvalidOperationException("Мало элементов для поиска");
+        var start = focus.Focus;
+        var target = views.ElementChoices.Last(c => c.Id != start && c.Id.Contains('.'));
+        // часть id без префикса системы, в другом регистре
+        var part = target.Id[(target.Id.LastIndexOf('.') + 1)..];
+        var queries = new[] { part.ToUpperInvariant(), part.ToLowerInvariant() };
+
+        void Fail(string message) => throw new InvalidOperationException($"Поиск в фокусе: {message}");
+        static TextBox Input(Tools.C4Gen.Desktop.Views.ElementPicker picker) => Gallery.Descendants(picker).OfType<TextBox>().First();
+        static void TypeText(Tools.C4Gen.Desktop.Views.ElementPicker picker, string text) => Input(picker).Text = text;
+        static void Press(Tools.C4Gen.Desktop.Views.ElementPicker picker, System.Windows.Input.Key key)
+        {
+            var box = Input(picker);
+            var source = PresentationSource.FromVisual(box) ?? throw new InvalidOperationException("Поле поиска не в окне");
+            box.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, 0, key)
+                { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
+        }
+        void Walk(Tools.C4Gen.Desktop.Views.ElementPicker picker)
+        {
+            for (var i = 0; picker.Highlighted != target; i++)
+            {
+                if (i > picker.Shown.Count) Fail($"стрелками не дойти до {target.Id}");
+                Press(picker, System.Windows.Input.Key.Down);
+            }
+        }
+
+        // «Элемент»: запрос фильтрует, но не меняет конфиг; выбор — стрелки и Enter
+        foreach (var query in queries)
+        {
+            TypeText(element, query);
+            if (!element.IsListOpen || !element.Shown.Contains(target) || element.Shown.Any(c => !c.Matches(query)))
+                Fail($"«Элемент» не отфильтрован по {query}");
+            if (focus.Focus != start) Fail("текст поиска попал в «Элемент»");
+            Walk(element);
+            Press(element, System.Windows.Input.Key.Enter);
+            if (focus.Focus != target.Id || element.IsListOpen || element.Text != target.Id) Fail("Enter не выбрал элемент");
+            element.Value = start;
+            if (focus.Focus != start || element.Text != start) Fail("не вернулся исходный элемент");
+        }
+        TypeText(element, part);
+        Walk(element);
+        Press(element, System.Windows.Input.Key.Enter);
+        TypeText(element, "zz-nothing-matches");
+        if (!element.IsListOpen || !element.NothingFound || element.Shown.Count != 0) Fail("нет «Ничего не найдено»");
+        Press(element, System.Windows.Input.Key.Enter);
+        Press(element, System.Windows.Input.Key.Escape);
+        if (element.IsListOpen || element.Text != target.Id || focus.Focus != target.Id) Fail("Esc сбросил «Элемент»");
+        TypeText(element, "");
+        if (element.Shown.Count != views.ElementChoices.Length || element.Highlighted?.Id != target.Id) Fail("пустой запрос не показал весь список");
+        Press(element, System.Windows.Input.Key.Escape);
+        if (focus.Focus != target.Id) Fail("очистка поиска сбросила «Элемент»");
+
+        // «Кроме элементов»: Enter подставляет id, Enter или «+» добавляет; текст поиска не добавляется
+        var excluded = focus.Except.Elements;
+        foreach (var query in queries)
+        {
+            TypeText(except, query);
+            if (!except.Shown.Contains(target) || excluded.Count != 0) Fail($"«Кроме элементов» по {query}");
+            Press(except, System.Windows.Input.Key.Escape);
+        }
+        if (except.Submit() || excluded.Count != 0) Fail("«+» добавил текст поиска");
+        Walk(except);
+        Press(except, System.Windows.Input.Key.Enter);
+        if (except.Text != target.Id || excluded.Count != 0) Fail("выбор не подставил id в поле");
+        Press(except, System.Windows.Input.Key.Enter);
+        if (excluded.Count != 1 || excluded[0] != target.Id || except.Text != "") Fail("Enter не добавил исключение");
+        TypeText(except, "zz-nothing-matches");
+        if (!except.NothingFound || except.Submit()) Fail("нет «Ничего не найдено» в «Кроме элементов»");
+        Press(except, System.Windows.Input.Key.Escape);
+        TypeText(except, "");
+        Press(except, System.Windows.Input.Key.Escape);
+        if (excluded.Count != 1 || focus.Focus != target.Id) Fail("Esc или очистка сбросили исключения");
+        vm.Editor.Refresh();
+        await gallery.Capture(window, "views-focus");
+
+        views.Remove.Execute(null);
+        vm.Editor.Refresh();
+        if (vm.Editor.IsDirty != dirty) Fail("после удаления схемы фокуса остались правки");
+        views.Select("domain_gateways");
     }
 
     private static void CopyFixture(string from, string to)

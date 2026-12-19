@@ -1,0 +1,35 @@
+<UserControl x:Class="Tools.C4Gen.Desktop.Views.ElementPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- UI-02: поле с поиском по названию и id. Текст запроса в конфиг не попадает, значение меняется только выбором. -->
+  <Grid>
+    <TextBox x:Name="input" Style="{StaticResource FieldMono}" Padding="10,6,30,6" MinHeight="36"
+             PreviewKeyDown="InputKey" TextChanged="InputChanged" LostKeyboardFocus="InputLeft"
+             ToolTip="Введите часть названия или id. Стрелки — выбор, Enter — подтвердить, Esc — закрыть список" />
+    <Button x:Name="toggle" HorizontalAlignment="Right" Width="28" Margin="0,1,1,1" Focusable="False" Click="ToggleList"
+            Style="{StaticResource TextButton}" Padding="0" Content="▾" ToolTip="Показать список" />
+    <Popup x:Name="popup" PlacementTarget="{Binding ElementName=input}" Placement="Bottom" StaysOpen="False"
+           AllowsTransparency="True" Opened="PopupOpened" Closed="PopupClosed">
+      <Border Background="{StaticResource C.Card}" BorderBrush="{StaticResource C.OutlineHi}" BorderThickness="1"
+              CornerRadius="{StaticResource ControlCornerRadius}" Padding="4" Margin="0,2,0,0"
+              MinWidth="{Binding ActualWidth, ElementName=input}" MaxWidth="560">
+        <Grid>
+          <ListBox x:Name="list" Focusable="False" MaxHeight="320" Background="Transparent" BorderThickness="0"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+                   VirtualizingPanel.IsVirtualizing="True" PreviewMouseLeftButtonDown="ListClick">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="2,1" ToolTip="{Binding Id}">
+                  <TextBlock Text="{Binding Caption}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource C.Text}" />
+                  <TextBlock Text="{Binding Id}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource F.Mono}" FontSize="12"
+                             Foreground="{StaticResource C.TextMuted}" Visibility="{Binding HasTitle, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock x:Name="nothing" Text="Ничего не найдено" Style="{StaticResource EmptyHint}" Margin="8,6" Visibility="Collapsed" />
+        </Grid>
+      </Border>
+    </Popup>
+  </Grid>
+</UserControl>
