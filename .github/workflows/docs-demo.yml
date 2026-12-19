@@ -85,7 +85,8 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          foreach ($name in 'summary', 'quality', 'elements') {
+          Get-ChildItem artifacts/desktop -Filter *.png | ForEach-Object { $_.Name }
+          foreach ($name in 'summary-1440x900', 'quality-1440x900') {
             $file = "artifacts/desktop/$name.png"
             if (-not (Test-Path $file)) { Write-Host "нет $file"; continue }
             $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file))

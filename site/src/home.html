@@ -30,11 +30,19 @@
 <section class="demo" id="demo">
   <h2>Демо на Acme</h2>
   <p>Acme — небольшой искусственный репозиторий из состава c4gen: два контура, шлюзы YARP и Ocelot, событие <code>PaymentCreated</code>, PostgreSQL, Keycloak, внешний партнёр и React-фронт. Схема ниже построена командой <code>c4gen</code> без ручной правки.</p>
-  <figure class="shot"><img src="images/acme-containers.png" alt="Контейнеры демо-стенда Acme в LikeC4" loading="lazy"></figure>
+  <figure class="shot"><img src="images/acme-containers.png" alt="Внутренний контур демо-стенда Acme в LikeC4" loading="lazy"></figure>
   <div class="grid2">
     <div>
       <h3>Откуда эта стрелка</h3>
-      <!-- explain -->
+      <pre><code>$ c4gen explain Acme.Payments.Api
+  исходящие (5):
+    -[async]-> internal.history  «PaymentCreated»
+        • src/Services/History/Acme.History.Api/PaymentCreatedHandler.cs:7 — обрабатывает PaymentCreated
+        • src/Services/Payments/Acme.Payments.Application/Features/CreatePayment/CreatePaymentHandler.cs:13 — публикует PaymentCreated
+    -[uses]-> internal.payments_db  «читает/пишет»
+        • src/Services/Payments/Acme.Payments.Application/PaymentsDbContext.cs:5 — DbContext PaymentsDbContext
+    …</code></pre>
+      <p>Реальный вывод на Acme, сокращён. Каждая стрелка на схеме сводится к файлу и строке.</p>
     </div>
     <div>
       <h3>Три состояния связи</h3>
