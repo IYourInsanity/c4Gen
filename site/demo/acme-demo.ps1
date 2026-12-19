@@ -100,6 +100,16 @@ C4 @('diff', $walk, '--from', 'prev')
 Section 'walkthrough: check'
 C4 @('check', $walk)
 
+# ---------------------------------------------------------------- неизвестное поле в конфиге: сообщение и код выхода
+$bad = Join-Path $Out 'acme-bad-config'
+Copy-Item (Join-Path $root 'tests/fixtures/Acme') $bad -Recurse
+$badConfig = Join-Path $bad 'c4gen.json'
+(Get-Content $badConfig -Raw).Replace('"name": "Acme",', '"name": "Acme", "resources": [],') | Set-Content $badConfig -Encoding utf8
+Section 'bad-config: generate'
+C4 @($bad)
+Section 'bad-config: check-config'
+C4 @('check-config', $bad)
+
 # ---------------------------------------------------------------- dotnet tool из локального пакета
 Section 'tool: pack and install'
 $nupkg = Join-Path $Out 'nupkg'
