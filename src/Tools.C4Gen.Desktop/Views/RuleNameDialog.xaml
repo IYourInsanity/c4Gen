@@ -1,0 +1,26 @@
+<Window x:ClassModifier="internal" x:Class="Tools.C4Gen.Desktop.Views.RuleNameDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="530" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{StaticResource C.Bg}" Foreground="{StaticResource C.Text}" ShowInTaskbar="False">
+  <StackPanel Margin="22">
+    <TextBlock Text="Имя файла без .lua" Style="{StaticResource Hint}" />
+    <TextBox x:Name="fileName" Style="{StaticResource FieldMono}" Margin="0,6" />
+    <TextBlock x:Name="feedback" TextWrapping="Wrap" FontSize="13" />
+    <ListBox x:Name="templates" Margin="0,12,0,0" MaxHeight="310"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <StackPanel Margin="4">
+            <TextBlock Text="{Binding Key}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Value}" TextWrapping="Wrap" Style="{StaticResource Hint}" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+      <Button Content="Отмена" IsCancel="True" Style="{StaticResource TextButton}" Margin="0,0,10,0" />
+      <Button x:Name="accept" IsDefault="True" Style="{StaticResource PrimaryPill}" />
+    </StackPanel>
+  </StackPanel>
+</Window>

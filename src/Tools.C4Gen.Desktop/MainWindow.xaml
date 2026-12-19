@@ -1397,6 +1397,10 @@
             </WrapPanel>
             <Grid>
               <DockPanel DataContext="{Binding Rules}" Visibility="{Binding ShowSettings, Converter={StaticResource InverseBoolToVis}}">
+                <DockPanel.InputBindings>
+                  <KeyBinding Key="F2" Command="{Binding RenameCommand}" />
+                  <KeyBinding Gesture="Ctrl+Enter" Command="{Binding TestFileCommand}" />
+                </DockPanel.InputBindings>
                 <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                   <Button Style="{StaticResource PrimaryPill}" Command="{Binding TestAllCommand}" Margin="0,0,8,0"
                           ToolTip="Как c4gen rules test: анализ из кэша фактов, ничего не пишет">
@@ -1407,6 +1411,19 @@
                   </Button>
                   <Button Style="{StaticResource OutlinedPill}" Command="{Binding CancelCommand}" Content="Отменить" Margin="0,0,8,0"
                           Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
+                  <Button Style="{StaticResource TextButton}" Command="{Binding UndoDeleteCommand}" Content="Отменить удаление"
+                          Visibility="{Binding CanUndoDelete, Converter={StaticResource BoolToVis}}" />
+                  <md:PopupBox StaysOpen="False" PlacementMode="BottomAndAlignLeftEdges" VerticalAlignment="Center"
+                               ToolTip="Меню раздела «Правила»" AutomationProperties.Name="Меню раздела Правила">
+                    <md:PopupBox.ToggleContent>
+                      <md:PackIcon Kind="DotsHorizontal" Width="22" Height="22" Foreground="{StaticResource C.Primary}" />
+                    </md:PopupBox.ToggleContent>
+                    <StackPanel Margin="6">
+                      <CheckBox Content="Проверять при сохранении" Margin="10,6"
+                                IsChecked="{Binding TestOnSave, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="До закрытия приложения. При следующем запуске проверка снова включена." />
+                    </StackPanel>
+                  </md:PopupBox>
                   <Button Style="{StaticResource TextButton}" Command="{Binding OpenFolderCommand}" Content="Папка правил" ToolTip="{Binding RulesDir}" />
                   <Button Style="{StaticResource TextButton}" Command="{Binding InitHintsCommand}" Content="Подсказки для VS Code"
                           ToolTip="c4gen.d.lua и .luarc.json в папке правил: автодополнение и описание API в VS Code (расширение Lua)" />
@@ -1419,39 +1436,42 @@
                   <TextBlock Text="{Binding Status}" Style="{StaticResource Hint}" FontSize="12" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
 
-                <Grid>
+                <Grid IsEnabled="{Binding CanEdit}">
                   <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="270" MinWidth="200" />
+                    <ColumnDefinition Width="310" MinWidth="235" />
                     <ColumnDefinition Width="6" />
                     <ColumnDefinition Width="*" MinWidth="380" />
-                    <ColumnDefinition Width="6" />
-                    <ColumnDefinition Width="400" MinWidth="260" />
                   </Grid.ColumnDefinitions>
 
                   <!-- ======== файлы -->
                   <Border Style="{StaticResource Panel}">
                     <DockPanel>
-                      <StackPanel DockPanel.Dock="Top" Margin="10,10,10,6">
-                        <TextBlock Text="Новое правило" FontWeight="SemiBold" Margin="0,0,0,4" />
-                        <TextBox Style="{StaticResource FieldMono}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" md:HintAssist.Hint="имя, например grpc">
-                          <TextBox.InputBindings>
-                            <KeyBinding Key="Enter" Command="{Binding NewRuleCommand}" />
-                          </TextBox.InputBindings>
-                        </TextBox>
-                        <DockPanel Margin="0,6,0,0">
-                          <Button DockPanel.Dock="Right" Style="{StaticResource OutlinedPill}" Content="Создать" Command="{Binding NewRuleCommand}" Margin="8,0,0,0" />
-                          <ComboBox ItemsSource="{Binding Templates}" SelectedItem="{Binding NewTemplate}" ToolTip="Заготовка: пустое правило или пример из справки" />
-                        </DockPanel>
-                      </StackPanel>
-                      <TextBlock DockPanel.Dock="Top" Text="Файлы" FontWeight="SemiBold" Margin="10,8,10,2" />
+                      <Button DockPanel.Dock="Top" Style="{StaticResource OutlinedPill}" Content="＋ Новое правило"
+                              Command="{Binding NewRuleCommand}" Margin="10" />
+                      <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Text="Выполняются по имени файла" Margin="12,6" />
                       <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" FontSize="12" TextWrapping="Wrap" Margin="10,0,10,6"
                                  Visibility="{Binding HasFiles, Converter={StaticResource InverseBoolToVis}}"
                                  Text="Правил пока нет. Создайте первое: имя и заготовка (grpc — связать gRPC-клиенты и серверы)." />
-                      <ListBox Style="{StaticResource NavList}" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}"
+                      <ListBox Style="{StaticResource NavList}" ItemsSource="{Binding Files}" SelectedItem="{Binding Selection}"
                                ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                           <DataTemplate>
                             <DockPanel Margin="0,4">
+                              <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="⋯" Padding="6,0"
+                                      ToolTip="Действия с правилом" Click="RuleMenu" ContextMenuOpening="RuleMenu">
+                                <Button.ContextMenu>
+                                  <ContextMenu>
+                                    <MenuItem Header="Переименовать…" InputGestureText="F2" Command="{Binding RenameCommand}" />
+                                    <MenuItem Header="Дублировать…" Command="{Binding DuplicateCommand}" ToolTip="Копия сохранённого файла" />
+                                    <MenuItem Header="Открыть во внешнем редакторе" Command="{Binding OpenExternalCommand}" />
+                                    <MenuItem Header="Показать в папке" Command="{Binding RevealFileCommand}" />
+                                    <Separator />
+                                    <MenuItem Header="Удалить…" Command="{Binding DeleteCommand}" />
+                                  </ContextMenu>
+                                </Button.ContextMenu>
+                              </Button>
+                              <ToggleButton DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,0,6,0" Style="{DynamicResource MaterialDesignSwitchToggleButton}"
+                                            IsChecked="{Binding Enabled, Mode=OneWay}" Click="RuleToggle" ToolTip="Участие в генерации (rules.disabled)" />
                               <Ellipse DockPanel.Dock="Left" Width="9" Height="9" Margin="0,6,10,0" VerticalAlignment="Top">
                                 <Ellipse.Style>
                                   <Style TargetType="Ellipse">
@@ -1477,7 +1497,7 @@
                               <Ellipse DockPanel.Dock="Right" Width="7" Height="7" Margin="8,7,0,0" VerticalAlignment="Top" Fill="{StaticResource C.Accent}"
                                        ToolTip="Текст изменён, не сохранён" Visibility="{Binding HasChanges, Converter={StaticResource BoolToVis}}" />
                               <StackPanel>
-                                <TextBlock Text="{Binding FileName}" FontFamily="{StaticResource F.Mono}" FontSize="13">
+                                <TextBlock Text="{Binding FileName}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource F.Mono}" FontSize="13">
                                   <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                       <Style.Triggers>
@@ -1489,11 +1509,12 @@
                                     </Style>
                                   </TextBlock.Style>
                                 </TextBlock>
-                                <TextBlock Text="{Binding Overrides}" FontFamily="{StaticResource F.Mono}" FontSize="11" Margin="0,1,0,0"
+                                <TextBlock Text="{Binding Description}" ToolTip="{Binding Description}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource Hint}" FontSize="12" />
+                                <TextBlock Text="{Binding Overrides}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource F.Mono}" FontSize="11" Margin="0,1,0,0"
                                            Foreground="{StaticResource C.SevWarning}"
                                            Visibility="{Binding HasOverrides, Converter={StaticResource BoolToVis}}"
                                            ToolTip="Правило выключает встроенную связку: её связи даёт только оно. Если правило ничего не дало — это ошибка." />
-                                <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" FontSize="11" TextWrapping="Wrap" Margin="0,1,0,0" />
+                                <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" FontSize="11" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" Margin="0,1,0,0" />
                               </StackPanel>
                             </DockPanel>
                           </DataTemplate>
@@ -1509,35 +1530,23 @@
                     <Grid.RowDefinitions>
                       <RowDefinition Height="Auto" />
                       <RowDefinition Height="*" MinHeight="120" />
-                      <RowDefinition Height="6" />
-                      <RowDefinition Height="240" MinHeight="80" />
+                      <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <DockPanel Margin="0,0,0,6">
                       <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                        <CheckBox Content="Проверять при сохранении" IsChecked="{Binding TestOnSave}" Margin="0,0,12,0" VerticalAlignment="Center" FontSize="12" />
                         <Button Style="{StaticResource OutlinedPill}" Command="{Binding SaveCommand}" Content="Сохранить" Margin="0,0,6,0" ToolTip="Ctrl+S" />
-                        <Button Style="{StaticResource AccentPill}" Command="{Binding TestFileCommand}" Margin="0,0,6,0" ToolTip="Сохранить и проверить это правило">
+                        <Button Style="{StaticResource AccentPill}" Command="{Binding TestFileCommand}" Margin="0,0,6,0" ToolTip="Ctrl+Enter · проверить черновик без сохранения">
                           <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="Play" Margin="0,0,4,0" VerticalAlignment="Center" />
                             <TextBlock Text="Проверить" />
                           </StackPanel>
                         </Button>
-                        <md:PopupBox PlacementMode="BottomAndAlignRightEdges" StaysOpen="False" Foreground="{StaticResource C.Primary}">
-                          <StackPanel>
-                            <Button Command="{Binding ToggleEnabledCommand}" Content="Включить / выключить (rules.disabled)" />
-                            <Button Command="{Binding OpenExternalCommand}" Content="Открыть во внешнем редакторе" />
-                            <Button Command="{Binding DeleteCommand}" Content="Удалить файл" />
-                          </StackPanel>
-                        </md:PopupBox>
                       </WrapPanel>
-                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding SelectedFile.Name}" FontFamily="{StaticResource F.Mono}" FontSize="13" VerticalAlignment="Center" />
-                        <TextBlock Text=" ●" Foreground="{StaticResource C.SevWarning}" VerticalAlignment="Center" ToolTip="Есть несохранённые правки"
-                                   Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
-                        <TextBlock Text="  выключено" Style="{StaticResource Hint}" FontSize="12" VerticalAlignment="Center"
-                                   Visibility="{Binding SelectedFile.Enabled, Converter={StaticResource InverseBoolToVis}, FallbackValue=Collapsed}" />
-                      </StackPanel>
+                      <TextBlock DockPanel.Dock="Right" Text="не сохранено" Foreground="{StaticResource C.SevWarning}" VerticalAlignment="Center"
+                                 Margin="4,0,12,0" Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
+                      <TextBlock Text="{Binding SelectedFile.FileName}" ToolTip="{Binding SelectedFile.Name}" TextTrimming="CharacterEllipsis"
+                                 FontFamily="{StaticResource F.Mono}" FontSize="13" VerticalAlignment="Center" />
                     </DockPanel>
 
                     <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="0" IsEnabled="{Binding HasFile}">
@@ -1547,7 +1556,7 @@
                                        HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="6,4">
                           <ae:TextEditor.InputBindings>
                             <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
-                            <KeyBinding Gesture="F5" Command="{Binding TestFileCommand}" />
+                            <KeyBinding Gesture="Ctrl+Enter" Command="{Binding TestFileCommand}" />
                           </ae:TextEditor.InputBindings>
                         </ae:TextEditor>
                         <TextBlock Style="{StaticResource Hint}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
@@ -1556,18 +1565,15 @@
                       </Grid>
                     </Border>
 
-                    <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" Background="Transparent" />
-
-                    <Border Grid.Row="3" Style="{StaticResource Panel}" Padding="10,8">
-                      <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                          <Expander DockPanel.Dock="Right" Header="Полный отчёт" Padding="0" Margin="8,0,0,0" FontSize="12"
-                                    Visibility="{Binding ReportText, Converter={StaticResource NullToVis}}">
-                            <TextBox Style="{StaticResource FieldArea}" Text="{Binding ReportText, Mode=OneWay}" IsReadOnly="True" Height="200" Width="520"
-                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontSize="12" />
-                          </Expander>
-                          <TextBlock Text="Результат проверки" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </DockPanel>
+                    <Expander Grid.Row="2" IsExpanded="{Binding Expanded}" Margin="0,6,0,0">
+                      <Expander.Header>
+                        <ListBox Style="{StaticResource ChipList}" SelectedIndex="{Binding ResultTab}">
+                          <ListBoxItem Content="Результат" />
+                          <ListBoxItem Content="Разница модели" />
+                          <ListBoxItem Content="Вывод show()" />
+                        </ListBox>
+                      </Expander.Header>
+                      <Border Style="{StaticResource Panel}" Padding="10,8" MaxHeight="205" MinHeight="64">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                           <ItemsControl ItemsSource="{Binding Results}">
                             <ItemsControl.ItemTemplate>
@@ -1614,53 +1620,9 @@
                             </ItemsControl.ItemTemplate>
                           </ItemsControl>
                         </ScrollViewer>
-                      </DockPanel>
-                    </Border>
+                      </Border>
+                    </Expander>
                   </Grid>
-
-                  <GridSplitter Grid.Column="3" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
-
-                  <!-- ======== факты -->
-                  <Border Grid.Column="4" Style="{StaticResource Panel}" Padding="10,10">
-                    <DockPanel>
-                      <TextBlock DockPanel.Dock="Top" Text="Факты" FontWeight="SemiBold" />
-                      <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,6"
-                                 Text="Сырьё анализаторов, из которого правило строит связи. Как c4gen rules facts." />
-                      <DockPanel DockPanel.Dock="Top">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource OutlinedPill}" Content="Загрузить" Command="{Binding LoadFactsCommand}" Margin="8,0,0,0"
-                                ToolTip="Анализ из кэша фактов (секунды), ничего не пишет" />
-                        <ComboBox ItemsSource="{Binding FactKinds}" SelectedItem="{Binding SelectedKind}" DisplayMemberPath="Display"
-                                  md:HintAssist.Hint="вид фактов" FontFamily="{StaticResource F.Mono}" />
-                      </DockPanel>
-                      <TextBox DockPanel.Dock="Top" Style="{StaticResource FieldMono}" Margin="0,6,0,0" FontSize="12"
-                               Text="{Binding FactsWhere, UpdateSourceTrigger=PropertyChanged, Delay=300}"
-                               ToolTip="Условие как во where: ключ=маска;ключ_not=маска1,маска2. Ключи: value, detail, extra, file, project, owner, analyzer. ~ — регулярное выражение" />
-                      <DockPanel DockPanel.Dock="Top" Margin="0,6,0,6">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Вставить выборку в правило" Command="{Binding InsertSelectionCommand}"
-                                ToolTip="facts.вид:where { … } — в место курсора в редакторе" />
-                        <TextBlock Text="{Binding FactsStatus}" Style="{StaticResource Hint}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" />
-                      </DockPanel>
-                      <DataGrid ItemsSource="{Binding FactsView}" SelectedItem="{Binding SelectedFact}" AutoGenerateColumns="False"
-                                IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" HeadersVisibility="Column"
-                                Background="Transparent" EnableRowVirtualization="True" md:DataGridAssist.CellPadding="6,3" FontSize="12">
-                        <DataGrid.InputBindings>
-                          <MouseBinding Gesture="LeftDoubleClick" Command="{Binding InsertValueCommand}" />
-                        </DataGrid.InputBindings>
-                        <DataGrid.ContextMenu>
-                          <ContextMenu>
-                            <MenuItem Header="Вставить значение в правило" Command="{Binding InsertValueCommand}" />
-                            <MenuItem Header="Открыть файл" Command="{Binding OpenFactCommand}" />
-                          </ContextMenu>
-                        </DataGrid.ContextMenu>
-                        <DataGrid.Columns>
-                          <DataGridTextColumn Header="Значение" Binding="{Binding Value}" Width="2*" FontFamily="{StaticResource F.Mono}" />
-                          <DataGridTextColumn Header="Владелец" Binding="{Binding OwnerText}" Width="*" />
-                          <DataGridTextColumn Header="Проект" Binding="{Binding Project}" Width="*" />
-                          <DataGridTextColumn Header="Файл" Binding="{Binding Location}" Width="2*" FontFamily="{StaticResource F.Mono}" />
-                        </DataGrid.Columns>
-                      </DataGrid>
-                    </DockPanel>
-                  </Border>
                 </Grid>
               </DockPanel>
               <!-- ключи rules c4gen.json: форма редактора «Настроек» (один писатель), в «Настройках» этого раздела нет -->

@@ -119,25 +119,17 @@ public sealed class WorkerClient : IAsyncDisposable
         return reply["count"]?.GetValue<int>() ?? 0;
     }
 
-    /// <summary>Проверка правил проекта (как c4gen rules test): only — имя файла без .lua или null — все включённые.</summary>
-    public async Task<RulesReply> RulesTestAsync(Profile profile, string? only, IProgress<WorkerProgress>? progress, CancellationToken ct)
+    /// <summary>Черновик передаётся worker без промежуточного сохранения.</summary>
+    public async Task<RulesReply> RulesTestAsync(Profile profile, string? file, string code, bool all,
+        IProgress<WorkerProgress>? progress, CancellationToken ct)
     {
         var request = ProfileRequest("rules", profile);
-        request["mode"] = "test";
-        if (only is not null) request["only"] = only;
+        request["mode"] = "preview";
+        request["file"] = file;
+        request["code"] = code;
+        request["all"] = all;
         var reply = await SendAsync(request, progress, ct);
         return reply.Deserialize<RulesReply>(Json) ?? new RulesReply();
-    }
-
-    /// <summary>Факты для панели «Факты»: виды с числом и факты одного вида (kind = null — только виды).</summary>
-    public async Task<FactsReply> RulesFactsAsync(Profile profile, string? kind, IProgress<WorkerProgress>? progress, CancellationToken ct)
-    {
-        var request = ProfileRequest("rules", profile);
-        request["mode"] = "facts";
-        if (kind is not null) request["kind"] = kind;
-        request["limit"] = 20000;
-        var reply = await SendAsync(request, progress, ct);
-        return reply.Deserialize<FactsReply>(Json) ?? new FactsReply();
     }
 
     /// <summary>Режим сборки для worker: null — движок v2, «process» — через анализатор c4gen-dotnet.</summary>

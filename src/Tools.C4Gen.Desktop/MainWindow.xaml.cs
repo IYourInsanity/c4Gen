@@ -48,7 +48,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// TextEditor (AvalonEdit) не умеет привязку Text — синхронизация с RulesViewModel.Text в обе стороны,
-    /// подсветка Lua, автодополнение API, переход к строке и вставка из панели «Факты».
+    /// подсветка Lua, автодополнение API, переход к строке и подсветка ошибки.
     /// </summary>
     private void SetupRuleEditor()
     {
@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         ruleEditor.TextArea.Caret.CaretBrush = System.Windows.Media.Brushes.White;
         ruleEditor.Text = rules.Text;
         RuleCompletion.Attach(ruleEditor);
+        ruleEditor.TextArea.TextView.LineTransformers.Add(new RuleErrorHighlight(() => rules.ErrorLine));
 
         ruleEditor.TextChanged += (_, _) =>
         {
@@ -72,6 +73,7 @@ public partial class MainWindow : Window
         };
         rules.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(RulesViewModel.ErrorLine)) ruleEditor.TextArea.TextView.Redraw();
             if (e.PropertyName != nameof(RulesViewModel.Text) || syncingRule || ruleEditor.Text == rules.Text) return;
             syncingRule = true;
             ruleEditor.Text = rules.Text;
@@ -87,11 +89,23 @@ public partial class MainWindow : Window
             ruleEditor.Select(target.Offset, target.Length);
             ruleEditor.Focus();
         };
-        rules.InsertRequested += text =>
-        {
-            ruleEditor.Document.Insert(ruleEditor.CaretOffset, text);
-            ruleEditor.Focus();
-        };
+    }
+
+    private void RuleMenu(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: RuleFileRow row, ContextMenu: { } menu } button) return;
+        e.Handled = true;
+        vm.Rules.SelectedFile = row;
+        menu.DataContext = vm.Rules;
+        menu.PlacementTarget = button;
+        menu.IsOpen = true;
+    }
+
+    private void RuleToggle(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: RuleFileRow row }) return;
+        vm.Rules.SelectedFile = row;
+        vm.Rules.ToggleEnabledCommand.Execute(null);
     }
 
     /// <summary>Место из плашки формата → строка в сыром JSON: выделить и прокрутить (после того как поле стало видимым).</summary>

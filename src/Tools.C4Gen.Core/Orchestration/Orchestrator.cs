@@ -153,6 +153,7 @@ public static class Orchestrator
     /// <summary>Файлы правил: rules test --only, rules facts (одно правило из командной строки) или rules.files.</summary>
     private static List<RuleFile> RuleFilesOf(Config.C4GenConfig config, EngineOptions options, string baseDir, string rootDir)
     {
+        if (options.Check && options.PreviewFiles is { } preview) return [.. preview];
         if (options.RulesInline is { } inline) return [inline];
         return config.Rules.Enabled ? RuleRunner.FindFiles(config.Rules, baseDir, rootDir, options.RulesOnly) : [];
     }
