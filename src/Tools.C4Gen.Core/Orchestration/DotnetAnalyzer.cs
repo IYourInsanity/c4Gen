@@ -46,6 +46,7 @@ public sealed class DotnetAnalyzer : IAnalyzer
         var engineOptions = new EngineOptions
         {
             Inputs = inputs.Count > 0 ? inputs : [ctx.Root],
+            EnvironmentOverride = config["environment"]?.GetValue<string>(),
             ConfigPath = config["configPath"]?.GetValue<string>(),
             OutputDir = config["outputDir"]?.GetValue<string>(),
             NoCache = options.NoCache || config["noCache"]?.GetValue<bool>() == true,

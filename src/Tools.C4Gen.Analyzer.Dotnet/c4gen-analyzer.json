@@ -1,7 +1,7 @@
 {
   "id": "dotnet",
   "name": ".NET (MSBuild + Roslyn)",
-  "description": "Решения .NET (*.slnx, *.sln) или проекты без солюшена (*.csproj): проекты и их ссылки, пакеты, события, HTTP и gRPC, OpenAPI, шлюзы, ресурсы из кода и конфигов; правила кода NET (Outbox, Vertical Slice, DDD, async). Входы — analyzers.dotnet.solutions, иначе солюшены в папке профиля, а без них — проекты.",
+  "description": "Решения .NET (*.slnx, *.sln) или проекты без солюшена (*.csproj): проекты и их ссылки, пакеты, события, HTTP и gRPC, OpenAPI, шлюзы, ресурсы из кода и конфигов; правила кода NET (Outbox, Vertical Slice, DDD, async). Входы — записи dotnet в sources, иначе солюшены в папке профиля, а без них — проекты.",
   "version": "2.1.0",
   "protocol": "1",
   "command": [

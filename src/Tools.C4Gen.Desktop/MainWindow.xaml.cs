@@ -14,6 +14,16 @@ public partial class MainWindow : Window
     private int navigationId;
     private string? pendingStaticFolder;
 
+    private void OpenEnvironment(object sender, RoutedEventArgs e)
+    {
+        vm.Nav.Open(NavPage.Profile);
+        Dispatcher.InvokeAsync(() =>
+        {
+            environmentPicker.BringIntoView();
+            environmentPicker.Focus();
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
     public MainWindow()
     {
         InitializeComponent();

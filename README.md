@@ -107,6 +107,14 @@ dotnet run --project src/Tools.C4Gen.Cli -- C:\src\acme          # или dotnet
 - **rules** управляет файлами Lua. В «Правилах» Ctrl+Enter проверяет черновик, Ctrl+S в редакторе сохраняет файл. Изменения `rules.disabled` сохраняются вместе с конфигом.
 - **quality** — анализ качества: rules (уровень или off по id), ignore (`ID` или `ID:маска`; с причиной — `{ "rule", "reason" }`), layers (снизу вверх), publicLibraries, domainForbiddenPackages, outboxMarkers, maxSyncChain, maxFanOut, auditPackages, auditDevDependencies, external (внешние отчёты SARIF: Sonar, Roslynator, CA, ESLint…).
 
+### Окружение генерации
+
+Общее значение задаёт `analyzers.dotnet.settings.environment` в `c4gen.json`. Например, при `Staging` адреса и маршруты из `appsettings.Staging.json` имеют приоритет при совпадении ключей. Без значения все файлы равноправны. Старый конфиг менять не нужно.
+
+- В Desktop нажмите на чип рядом с профилем. «Как в конфиге» использует сохранённый файл, «Без приоритета» снимает приоритет, «Своё значение» задаёт имя только в профиле. Переменная CLI в Desktop не действует.
+- В консоли `c4gen generate tests/fixtures/Acme --environment Staging` переопределяет `C4GEN_ENVIRONMENT`. Если флаг отсутствует, используется непустая переменная, затем конфиг. Для `check` выбирайте то же окружение, что для генерации.
+- Чип показывает следующий выбор. Сводка, отчёт и снимок фиксируют выполненный запуск. В «Изменениях» появится предупреждение, если у выбранных снимков разные окружения.
+
 ## Качество (`analyze`)
 
 Правила работают по построенной модели, без компиляции:

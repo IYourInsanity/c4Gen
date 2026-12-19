@@ -14,6 +14,8 @@ public sealed class ModelSummary
         Status = check
             ? (IsStale ? $"Модель устарела · изменится файлов: {count}" : "Модель актуальна.")
             : (result.UpToDate ? "Изменений в модели нет." : $"Изменено файлов: {count}");
+        if (result.Environment is { } environment)
+            Status += $" · Окружение: {(environment.Length == 0 ? "без приоритета" : environment)}";
         FilesTitle = check ? "Что изменится" : "Изменённые файлы";
         FileCount = count > FileLimit ? $"Первые {FileLimit} из {count}" : $"{count} из {count}";
         Files = count == 0 ? "Нет изменений." : string.Join(Environment.NewLine, result.Changes.Take(FileLimit));

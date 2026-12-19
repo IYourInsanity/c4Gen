@@ -156,7 +156,9 @@
       "settings": {
         // что сканировать в проектах (маски от папки проекта)
         "configFiles": ["appsettings.json", "appsettings.*.json", "ocelot*.json", "yarp*.json"],
-        "environment": "Kube",                     // основное окружение: его адреса приоритетнее; пусто — все равноправны
+        // Для одинаковых ключей и маршрутов приоритет у appsettings.Kube.json. Без значения все файлы равноправны.
+        // Desktop: выбор профиля перекрывает конфиг. CLI: --environment, затем C4GEN_ENVIRONMENT, затем конфиг.
+        "environment": "Kube",
         "openApi": ["openapi/*.json"],             // спеки сервисов
         "disabled": [],                            // не разбирать: frontend, openapi, events, grpc, gateways, code, config
         // свои схемы внешних вызовов в конфигах сервисов: каждый ключ под «*» — одна зависимость
