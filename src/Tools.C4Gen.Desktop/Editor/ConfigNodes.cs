@@ -755,7 +755,24 @@ public sealed class ListItemNode : ObservableObject
 {
     public ListItemNode(object item) => Item = item;
 
+    /// <summary>
+    /// Строка «Авто» таблицы «Элементы» (UI-01): элемент найден по соглашениям анализатора. Запись не из c4gen.json —
+    /// её нельзя изменить, удалить или сохранить; карточка только для просмотра.
+    /// </summary>
+    public static ListItemNode ForAuto(AutoElement auto) =>
+        new(new Tools.C4Gen.Config.ElementEntry { Type = auto.Type, Id = auto.Id, Title = auto.Title, System = auto.SystemId })
+        {
+            Auto = auto,
+            Node = new ObjectNode("", null, Array.Empty<ConfigNode>()),
+        };
+
     public object Item { get; }
+
+    /// <summary>Найден по соглашениям (строка «Авто»); null — явная запись конфига.</summary>
+    public AutoElement? Auto { get; private init; }
+    public bool IsAuto => Auto is not null;
+    /// <summary>Флажок «вкл» есть только у явной записи.</summary>
+    public bool CanToggle => Auto is null;
 
     private ObjectNode node = null!;
     public ObjectNode Node
@@ -834,7 +851,7 @@ public sealed class ListItemNode : ObservableObject
     public string TypeText => Item is Tools.C4Gen.Config.ElementEntry entry ? Tools.C4Gen.Engine.RegistryRows.DisplayType(entry) ?? "" : ItemType ?? "";
 
     /// <summary>«Найти по» одной строкой («проект Acme.Payments.Api · секция ** = *payments-api*»); у других записей — пусто.</summary>
-    public string FindText => Item is Tools.C4Gen.Config.ElementEntry entry ? CardLayout.FindText(entry) : "";
+    public string FindText => Auto?.FindText ?? (Item is Tools.C4Gen.Config.ElementEntry entry ? CardLayout.FindText(entry) : "");
 
     /// <summary>Включён ли элемент (свойство Enabled), — флажок в строке таблицы; у элементов без Enabled всегда true.</summary>
     public bool IsEnabledItem
@@ -843,7 +860,7 @@ public sealed class ListItemNode : ObservableObject
         set
         {
             var property = Item.GetType().GetProperty("Enabled");
-            if (property is null || property.PropertyType != typeof(bool) || IsEnabledItem == value) return;
+            if (IsAuto || property is null || property.PropertyType != typeof(bool) || IsEnabledItem == value) return;
             property.SetValue(Item, value);
             if (Rebuild is not null) Node = Rebuild();   // карточка показывает то же значение
             Changed?.Invoke();
@@ -854,7 +871,8 @@ public sealed class ListItemNode : ObservableObject
     /// <summary>Текст для поиска по таблице: все ячейки строки.</summary>
     public string SearchText => string.Join(" ", Item.GetType().GetProperties()
         .Where(p => p.GetIndexParameters().Length == 0 && p.GetCustomAttribute<JsonIgnoreAttribute>() is null)
-        .Select(p => Format(p.GetValue(Item))));
+        .Select(p => Format(p.GetValue(Item)))
+        .Concat(Auto is null ? Array.Empty<string>() : new[] { "авто", Auto.FindText, Auto.Fqn }));
 
     public string CardHeader => Item switch
     {
@@ -1078,7 +1096,8 @@ public partial class ObjectListNode : ConfigNode
     [RelayCommand]
     private void Remove()
     {
-        if (SelectedItem is null) return;
+        // строка «Авто» и прочие строки не из списка конфига не удаляются
+        if (SelectedItem is null || !Items.Contains(SelectedItem)) return;
         var index = Items.IndexOf(SelectedItem);
         list.Remove(SelectedItem.Item);
         Items.Remove(SelectedItem);
@@ -1120,10 +1139,13 @@ public sealed partial class ObjectTableNode : ObjectListNode
         Columns = columns;
         this.types = types;
         TypeFilters = types is { Filters.Count: > 0 } ? new[] { AllTypes }.Concat(types.Filters).ToArray() : Array.Empty<string>();
-        View = System.Windows.Data.CollectionViewSource.GetDefaultView(Items);
+        foreach (var item in Items) Rows.Add(item);
+        View = System.Windows.Data.CollectionViewSource.GetDefaultView(Rows);
         View.Filter = o => o is ListItemNode item && Matches(item);
-        Items.CollectionChanged += (_, _) =>
+        Items.CollectionChanged += (_, args) =>
         {
+            MirrorItems(args);
+            ShowAuto();
             OnPropertyChanged(nameof(Summary));
             OnPropertyChanged(nameof(EmptyText));
         };
@@ -1133,12 +1155,76 @@ public sealed partial class ObjectTableNode : ObjectListNode
 
     public IReadOnlyList<TableColumn> Columns { get; }
 
+    /// <summary>Строки таблицы: записи конфига (<see cref="ObjectListNode.Items"/>), за ними — строки «Авто» (UI-01).</summary>
+    public ObservableCollection<ListItemNode> Rows { get; } = [];
+
     public ICollectionView View { get; }
+
+    // ------------------------------------------------------------ строки «Авто»
+
+    private IReadOnlyList<AutoElement> autoAll = Array.Empty<AutoElement>();
+    private readonly List<ListItemNode> autoRows = [];
+
+    /// <summary>Сколько строк «Авто» в таблице.</summary>
+    public int AutoCount => autoRows.Count;
+
+    /// <summary>Элементы по соглашениям из последней генерации: строки «Авто» после записей конфига; пусто — строк нет.</summary>
+    public void SetAuto(IReadOnlyList<AutoElement> elements)
+    {
+        autoAll = elements;
+        ShowAuto();
+    }
+
+    /// <summary>Записи конфига идут первыми в том же порядке: номера строк совпадают с номерами в списке.</summary>
+    private void MirrorItems(System.Collections.Specialized.NotifyCollectionChangedEventArgs args)
+    {
+        switch (args.Action)
+        {
+            case System.Collections.Specialized.NotifyCollectionChangedAction.Add when args.NewItems is { } added:
+                for (var i = 0; i < added.Count; i++) Rows.Insert(args.NewStartingIndex + i, (ListItemNode)added[i]!);
+                break;
+            case System.Collections.Specialized.NotifyCollectionChangedAction.Remove when args.OldItems is { } removed:
+                foreach (ListItemNode item in removed) Rows.Remove(item);
+                break;
+            default:
+                var keep = SelectedItem;
+                Rows.Clear();
+                foreach (var item in Items) Rows.Add(item);
+                foreach (var item in autoRows) Rows.Add(item);
+                SelectedItem = keep;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Пересобрать строки «Авто»: без id, занятых явными записями. Если набор не изменился, строки остаются прежними —
+    /// выбор и открытая карточка сохраняются.
+    /// </summary>
+    private void ShowAuto()
+    {
+        var visible = AutoElement.Visible(autoAll, Items.Select(i => (i.Item as Tools.C4Gen.Config.ElementEntry)?.Id));
+        if (visible.Select(a => a.Fqn).SequenceEqual(autoRows.Select(r => r.Auto!.Fqn), StringComparer.Ordinal)
+            && visible.Zip(autoRows).All(x => x.First == x.Second.Auto)) return;
+        var selected = SelectedItem?.Auto?.Fqn;
+        foreach (var row in autoRows) Rows.Remove(row);
+        autoRows.Clear();
+        foreach (var auto in visible)
+        {
+            var row = ListItemNode.ForAuto(auto);
+            autoRows.Add(row);
+            Rows.Add(row);
+        }
+        if (selected is not null)
+            SelectedItem = autoRows.FirstOrDefault(r => r.Auto!.Fqn == selected);
+        OnPropertyChanged(nameof(AutoCount));
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(EmptyText));
+    }
 
     /// <summary>Варианты фильтра по типу: «все типы», service, gateway, frontend…; пусто — у записей нет типа.</summary>
     public IReadOnlyList<string> TypeFilters { get; }
     public bool IsSystems => ItemType == typeof(Tools.C4Gen.Config.SystemConfig);
-    public string EmptyText => Items.Count == 0
+    public string EmptyText => Rows.Count == 0
         ? IsSystems
             ? "Систем нет. По умолчанию используется название проекта."
             : "Записей нет. Нажмите «＋ Добавить»."
@@ -1186,7 +1272,9 @@ public sealed partial class ObjectTableNode : ObjectListNode
         get
         {
             var shown = Items.Count(Matches);
-            return $"записей: {Items.Count}" + (shown != Items.Count ? $", показано: {shown}" : "");
+            var auto = autoRows.Count(Matches);
+            return $"записей: {Items.Count}" + (autoRows.Count > 0 ? $" · авто: {autoRows.Count}" : "")
+                + (shown != Items.Count || auto != autoRows.Count ? $", показано: {shown + auto}" : "");
         }
     }
 
@@ -1256,6 +1344,7 @@ public sealed partial class ObjectTableNode : ObjectListNode
 
     protected override void ItemChanged(ListItemNode item)
     {
+        ShowAuto();   // id записи поменяли: автострока с этим id скрывается или возвращается
         OnPropertyChanged(nameof(Summary));
         RefreshStatus();
     }
@@ -1373,7 +1462,8 @@ public sealed partial class DictionaryNode : ConfigNode
     [RelayCommand]
     private void Remove()
     {
-        if (SelectedItem is null) return;
+        // строка «Авто» и прочие строки не из списка конфига не удаляются
+        if (SelectedItem is null || !Items.Contains(SelectedItem)) return;
         dictionary.Remove(SelectedItem.Key);
         Items.Remove(SelectedItem);
         SelectedItem = Items.FirstOrDefault();

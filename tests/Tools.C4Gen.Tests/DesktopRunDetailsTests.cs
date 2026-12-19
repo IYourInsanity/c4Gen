@@ -104,4 +104,69 @@ public sealed class DesktopRunDetailsTests
         Assert.Contains("outside [external]", result.Routes);
         Assert.Equal("Маршруты не найдены", GatewayDetails.For(log, "other.gw")!.Routes);
     }
+
+    // ------------------------------------------------------------ UI-01: строки «Авто»
+
+    private static RunLog Conventions(params SourceUnit[] units) => new()
+    {
+        Sources =
+        [
+            Row(Source()),
+            new SourceRun(-1, "factorio", "По соглашениям", null, units.Length, units.Length, 0, 0, 0, null, units.ToList()),
+        ],
+    };
+
+    [Fact]
+    public void Auto_rows_need_a_generation()
+    {
+        Assert.Empty(AutoElement.From(null, null));
+        Assert.Empty(AutoElement.From(new RunLog(), null));
+    }
+
+    [Fact]
+    public void Auto_rows_are_convention_containers_with_system_and_id_from_the_model()
+    {
+        var log = Conventions(
+            new("Rail", "mods/rail/info.json", "container", "factorio.rail_mod", null),
+            new("Rail data", "mods/rail/data.lua", "container", "factorio.rail_mod", null),
+            new("Belts", "mods/belts/info.json", "container", "mods.belts", null),
+            new("Lib", "mods/lib/info.json", "library", null, null),
+            new("Other", "mods/other", "other", null, null),
+            new("Skipped", "mods/skip", "excluded", null, "исключено маской"));
+        var rows = AutoElement.From(log, null);
+        // явный источник (Index 0) — не строка «Авто»; агрегат анализатора — тоже; один элемент — одна строка
+        Assert.Equal(new[] { "factorio.rail_mod", "mods.belts" }, rows.Select(r => r.Fqn).ToArray());
+        var rail = rows[0];
+        Assert.Equal(("rail_mod", "factorio", "factorio", "Rail"), (rail.Id, rail.SystemId, rail.Analyzer, rail.Title));
+        Assert.Null(rail.Type);
+        Assert.Equal(2, rail.Units.Count);
+        Assert.Contains("mods/rail/data.lua", rail.UnitsText);
+        Assert.Equal("по соглашениям · factorio · система factorio", rail.FindText);
+        Assert.Equal("mods", rows[1].SystemId);
+    }
+
+    [Fact]
+    public void Auto_rows_take_type_and_title_from_registry_and_skip_bound_elements()
+    {
+        var log = Conventions(
+            new("Rail", "mods/rail/info.json", "container", "factorio.rail_mod", null),
+            new("Belts", "mods/belts/info.json", "container", "factorio.belts", null));
+        var registry = new Tools.C4Gen.Engine.RegistryState
+        {
+            Entries = [new() { Index = 0, Label = "belts", Element = "factorio.belts" }],
+            New = [new() { Fqn = "factorio.rail_mod", Entry = new ElementEntry { Type = "service", Id = "rail", Title = "Rail Mod" } }],
+        };
+        var row = Assert.Single(AutoElement.From(log, registry));
+        Assert.Equal(("rail", "service", "Rail Mod", "factorio"), (row.Id, row.Type, row.Title, row.SystemId));
+    }
+
+    [Fact]
+    public void Explicit_entry_with_the_same_id_hides_the_auto_row()
+    {
+        var rows = AutoElement.From(Conventions(
+            new("Rail", "mods/rail/info.json", "container", "factorio.rail", null),
+            new("Belts", "mods/belts/info.json", "container", "factorio.belts", null)), null);
+        Assert.Same(rows, AutoElement.Visible(rows, new string?[] { null, "" }));
+        Assert.Equal(new[] { "belts" }, AutoElement.Visible(rows, new[] { "RAIL" }).Select(r => r.Id).ToArray());
+    }
 }
