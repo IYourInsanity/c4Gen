@@ -199,45 +199,19 @@
           <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <DockPanel>
-          <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="180" VerticalScrollBarVisibility="Auto"
-                        HorizontalScrollBarVisibility="Disabled">
-            <StackPanel>
-              <TextBlock TextWrapping="Wrap" Text="Нет явных источников. Добавьте запись или используйте поиск по соглашениям.">
-                <TextBlock.Style>
-                  <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding Items.Count}" Value="0">
-                        <Setter Property="Visibility" Value="Visible" />
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </TextBlock.Style>
-              </TextBlock>
-              <StackPanel Visibility="{Binding HasConventions, Converter={StaticResource BoolToVis}}" Margin="0,8">
-                <TextBlock Text="По соглашениям" FontWeight="SemiBold" />
-                <ItemsControl ItemsSource="{Binding Conventions}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <Expander HorizontalContentAlignment="Stretch">
-                        <Expander.Header>
-                          <TextBlock TextWrapping="Wrap"><Run Text="{Binding Analyzer, Mode=OneWay}" FontWeight="SemiBold" /> · <Run Text="{Binding Details.Summary, Mode=OneWay}" /></TextBlock>
-                        </Expander.Header>
-                        <StackPanel>
-                          <Button HorizontalAlignment="Left" Content="Анализаторы" Style="{StaticResource TextButton}"
-                                  Command="{Binding DataContext.OpenAnalyzersCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                  Visibility="{Binding Details.ShowAnalyzers, Converter={StaticResource BoolToVis}}" />
-                          <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <TextBlock Text="{Binding Details.Units}" TextWrapping="Wrap" />
-                          </ScrollViewer>
-                        </StackPanel>
-                      </Expander>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </StackPanel>
-          </ScrollViewer>
+          <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="0,8,0,0"
+                     Text="Нет явных источников. Добавьте запись или используйте поиск по соглашениям: найденное видно в «Элементах» с пометкой «Авто».">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                    <Setter Property="Visibility" Value="Visible" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
           <v:SourceListBox Style="{StaticResource NavList}" ItemsSource="{Binding Items}"
                            SelectedItem="{Binding SelectedItem}" Background="{StaticResource C.Card}">
             <ListBox.ItemTemplate>
@@ -676,7 +650,8 @@
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CloseCardCommand}" ToolTip="Закрыть (Esc)">
                   <md:PackIcon Kind="Close" Width="18" Height="18" />
                 </Button>
-                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding RemoveCommand}" ToolTip="Удалить запись">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding RemoveCommand}" ToolTip="Удалить запись"
+                        Visibility="{Binding SelectedItem.CanToggle, Converter={StaticResource BoolToVis}}">
                   <md:PackIcon Kind="DeleteOutline" Width="18" Height="18" />
                 </Button>
                 <TextBlock Text="{Binding SelectedItem.CardHeader}" ToolTip="{Binding SelectedItem.CardHeader}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"
@@ -726,6 +701,24 @@
                       </StackPanel>
                     </DataTemplate>
                   </StackPanel.Resources>
+                  <!-- строка «Авто» (UI-01): элемент найден по соглашениям, карточка только для просмотра -->
+                  <StackPanel Visibility="{Binding SelectedItem.IsAuto, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                               Text="Найден по соглашениям анализатора. Только просмотр: в c4gen.json не записывается. Чтобы изменить элемент, опишите его записью в реестре." />
+                    <TextBlock Text="Тип" Style="{StaticResource FieldNameMono}" />
+                    <TextBlock Text="{Binding SelectedItem.TypeText, Mode=OneWay}" Margin="0,2,0,10" TextWrapping="Wrap" />
+                    <TextBlock Text="Название" Style="{StaticResource FieldNameMono}" />
+                    <TextBlock Text="{Binding SelectedItem.Auto.Title, Mode=OneWay}" Margin="0,2,0,10" TextWrapping="Wrap" />
+                    <TextBlock Text="Система" Style="{StaticResource FieldNameMono}" />
+                    <TextBlock Text="{Binding SelectedItem.Auto.SystemId, Mode=OneWay}" Margin="0,2,0,10" FontFamily="{StaticResource F.Mono}" TextWrapping="Wrap" />
+                    <TextBlock Text="Элемент модели" Style="{StaticResource FieldNameMono}" />
+                    <TextBlock Text="{Binding SelectedItem.Auto.Fqn, Mode=OneWay}" Margin="0,2,0,10" FontFamily="{StaticResource F.Mono}" TextWrapping="Wrap" />
+                    <TextBlock Text="Анализатор" Style="{StaticResource FieldNameMono}" />
+                    <TextBlock Text="{Binding SelectedItem.Auto.Analyzer, Mode=OneWay}" Margin="0,2,0,10" FontFamily="{StaticResource F.Mono}" />
+                    <TextBlock Text="Откуда" Style="{StaticResource FieldNameMono}" />
+                    <TextBlock Text="{Binding SelectedItem.Auto.UnitsText, Mode=OneWay}" Margin="0,2,0,10" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{StaticResource C.TextSoft}" />
+                  </StackPanel>
                   <ItemsControl ItemsSource="{Binding SelectedItem.Node.Rows}" ItemTemplate="{StaticResource CardFieldRow}" Focusable="False" />
                   <TextBlock Text="Поле system у источника определяет, в какую систему он входит."
                              Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0"

@@ -135,6 +135,30 @@ internal sealed class Gallery(string output)
                         LayoutError($"{id} · нет видимого поля схемы «{value}»");
                 continue;
             }
+            if (name == "elements-auto")
+            {
+                // UI-01: строки «Авто» в той же таблице, выбранная видна, карточка без полей ввода и без «Удалить»
+                var grid = controls.OfType<DataGrid>().Single(g => g.DataContext is ObjectTableNode);
+                var table = (ObjectTableNode)grid.DataContext;
+                var entry = table.SelectedItem;
+                if (entry is not { IsAuto: true } || grid.SelectedItem != entry || grid.Items.Count != table.Rows.Count)
+                    throw new InvalidOperationException(id + " · строка «Авто» не выбрана в таблице");
+                if (grid.ItemContainerGenerator.ContainerFromItem(entry) is not DataGridRow { IsVisible: true } row
+                    || !Descendants(row).OfType<TextBlock>().Any(t => t.IsVisible && t.Text == "Авто")
+                    || Descendants(row).OfType<CheckBox>().Any(c => c.IsVisible))
+                    LayoutError($"{id} · у строки нет пометки «Авто» или виден флажок");
+                var card = controls.OfType<ScrollViewer>().Single(v =>
+                    ReferenceEquals(Tools.C4Gen.Desktop.Views.CardDrawer.GetScrollFor(v), entry));
+                if (Descendants(card).OfType<FrameworkElement>().Any(c => c.IsVisible && c is TextBox or ComboBox or CheckBox))
+                    LayoutError($"{id} · в карточке «Авто» есть поля ввода");
+                if (!Descendants(card).OfType<TextBlock>().Any(t => t.IsVisible && t.Text == entry.Auto!.Fqn))
+                    LayoutError($"{id} · в карточке нет элемента модели");
+                if (controls.OfType<Button>().Any(b => b.Command == table.RemoveCommand))
+                    LayoutError($"{id} · у строки «Авто» видна кнопка удаления");
+                if (controls.OfType<TextBlock>().Any(t => t.Text == "По соглашениям"))
+                    LayoutError($"{id} · остался отдельный блок «По соглашениям»");
+                continue;
+            }
             if (name.StartsWith("sources", StringComparison.Ordinal))
             {
                 var list = controls.OfType<Tools.C4Gen.Desktop.Views.SourceListBox>().Single();

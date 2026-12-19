@@ -7,8 +7,6 @@ using Tools.C4Gen.Orchestration;
 
 namespace Tools.C4Gen.Desktop.Editor;
 
-public sealed record ConventionRow(string Analyzer, SourceDetails Details);
-
 public sealed partial class SourceListNode : ObjectListNode
 {
     private readonly EditorContext context;
@@ -32,18 +30,12 @@ public sealed partial class SourceListNode : ObjectListNode
     }
 
     public string Caption => log is null ? "Нет данных последней генерации" : $"Генерация {log.Time:dd.MM.yyyy HH:mm}";
-    public IReadOnlyList<ConventionRow> Conventions { get; private set; } = [];
-    public bool HasConventions => Conventions.Count > 0;
 
     public void SetRun(RunLog? run, Action navigate)
     {
         log = run;
         openAnalyzers = navigate;
-        Conventions = (run?.Sources ?? []).Where(s => s is { Index: -1 })
-            .Select(s => new ConventionRow(s.Analyzer, SourceDetails.From(s))).ToList();
         OnPropertyChanged(nameof(Caption));
-        OnPropertyChanged(nameof(Conventions));
-        OnPropertyChanged(nameof(HasConventions));
         RefreshRows();
     }
 

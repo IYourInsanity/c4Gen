@@ -56,7 +56,7 @@ internal static class Program
                         window.Show();
                         await Run(window, root, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 69 PNG");
+                        Console.WriteLine("Acme: 72 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -287,6 +287,40 @@ internal static class Program
                 // Не сохранять черновики и не оставлять запрос подтверждения при закрытии окна.
                 vm.Editor.Load(Path.Combine(root, "c4gen.json"), () => root);
             }
+        }
+
+        // UI-01: найденное по соглашениям — строками «Авто» в таблице «Элементы», как 50 модов Factorio, без нижнего блока
+        {
+            var section = vm.Editor.Sections.Single(s => s.Title == "Элементы");
+            vm.Editor.SelectedSection = section;
+            var table = section.Nodes.OfType<ObjectTableNode>().Single();
+            var explicitCount = table.Items.Count;
+            var units = Enumerable.Range(1, 50).Select(i => new Tools.C4Gen.Orchestration.SourceUnit(
+                $"mod-{i:00}", $"mods/mod-{i:00}/info.json", "container", $"factorio.mod_{i:00}", null)).ToList();
+            // явная запись scoring уже в реестре: автострока с тем же id не дублируется
+            units.Add(new("scoring", "mods/scoring/info.json", "container", "internal.scoring", null));
+            var run = new Tools.C4Gen.Orchestration.RunLog
+            {
+                Sources = [new(-1, "factorio", "По соглашениям", null, units.Count, units.Count, units.Count, 0, 0, null, units)],
+            };
+            table.SetAuto(AutoElement.From(run, null));
+            if (table.AutoCount != 50 || table.Items.Count != explicitCount || table.Rows.Count != explicitCount + 50
+                || table.Rows.Count(r => r.IsAuto && r.Auto!.Id == "scoring") != 0)
+                throw new InvalidOperationException("Строки «Авто» не в таблице или дублируют явную запись");
+            var auto = table.Rows.First(r => r.IsAuto);
+            table.SelectedItem = auto;
+            vm.Editor.Refresh();
+            if (vm.Editor.IsDirty || !table.HasSelection) throw new InvalidOperationException("Выбор строки «Авто» изменил конфиг");
+            await gallery.Capture(window, "elements-auto");
+            table.RemoveCommand.Execute(null);
+            auto.IsEnabledItem = false;
+            vm.Editor.Refresh();
+            if (vm.Editor.IsDirty || table.Items.Count != explicitCount || table.AutoCount != 50 || !auto.IsEnabledItem)
+                throw new InvalidOperationException("Строку «Авто» удалось изменить или удалить");
+            table.Filter = "по соглашениям";
+            if (table.View.Cast<ListItemNode>().Count() != 50) throw new InvalidOperationException("Поиск не находит строки «Авто»");
+            table.Filter = "";
+            vm.Editor.Load(Path.Combine(root, "c4gen.json"), () => root);
         }
     }
 

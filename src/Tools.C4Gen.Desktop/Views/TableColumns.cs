@@ -55,6 +55,27 @@ public static class TableColumns
         return mark;
     }
 
+    /// <summary>Пометка «Авто» у id: элемент найден по соглашениям, в c4gen.json его нет (UI-01).</summary>
+    private static FrameworkElementFactory AutoMark()
+    {
+        var mark = new FrameworkElementFactory(typeof(Border));
+        mark.SetValue(DockPanel.DockProperty, Dock.Right);
+        mark.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+        mark.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        mark.SetValue(Border.PaddingProperty, new Thickness(5, 0, 5, 1));
+        mark.SetValue(FrameworkElement.MarginProperty, new Thickness(6, 0, 2, 0));
+        mark.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        mark.SetValue(FrameworkElement.ToolTipProperty, "Найден по соглашениям анализатора. Только просмотр: в c4gen.json не записывается");
+        mark.SetResourceReference(Border.BorderBrushProperty, "C.Outline");
+        mark.SetBinding(UIElement.VisibilityProperty, new Binding(nameof(ListItemNode.IsAuto)) { Mode = BindingMode.OneWay, Converter = DotVisibility });
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetValue(TextBlock.TextProperty, "Авто");
+        text.SetValue(TextBlock.FontSizeProperty, 11.0);
+        text.SetResourceReference(TextBlock.ForegroundProperty, "C.TextSoft");
+        mark.AppendChild(text);
+        return mark;
+    }
+
     private static DataGridColumn Build(TableColumn c)
     {
         FrameworkElementFactory cell;
@@ -76,6 +97,8 @@ public static class TableColumns
                 });
                 cell.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
                 cell.SetValue(FrameworkElement.ToolTipProperty, "Включён. Выключенный элемент не попадает на схему вместе со связями");
+                // у строки «Авто» флажка нет: её не включить и не выключить (UI-01)
+                cell.SetBinding(UIElement.VisibilityProperty, new Binding(nameof(ListItemNode.CanToggle)) { Mode = BindingMode.OneWay, Converter = DotVisibility });
                 break;
 
             case ColumnKind.IdWithType:
@@ -99,6 +122,7 @@ public static class TableColumns
                 var error = Mark(nameof(ListItemNode.HasError), "C.SevError", "Ошибки ссылок в записи");
                 var warning = Mark(nameof(ListItemNode.HasWarningOnly), "C.SevWarning", "Предупреждения в записи");
                 cell.AppendChild(dot);
+                cell.AppendChild(AutoMark());
                 cell.AppendChild(error);
                 cell.AppendChild(warning);
                 if (c.Kind == ColumnKind.IdWithType)

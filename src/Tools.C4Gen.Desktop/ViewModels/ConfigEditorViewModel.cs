@@ -481,6 +481,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject, IUnsavedSo
         {
             foreach (var item in table.Items) item.GatewaySource = GatewayFor;
             table.SetStatus((item, index) => StatusOf((ElementEntry)item, index, state), () => StatusCaption(state));
+            // найденное по соглашениям — строками «Авто» в той же таблице, только для просмотра (UI-01)
+            table.SetAuto(AutoElement.From(lastRun, state));
         }
     }
 
