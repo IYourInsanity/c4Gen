@@ -72,6 +72,11 @@ internal static class Program
                 source.Listeners.Remove(bindings);
                 bindings.Flush();
                 gallery.Finish();
+                // журнал привязок — и в вывод CI: его видно без скачивания артефакта
+                log.Flush();
+                using (var reader = new StreamReader(new FileStream(Path.Combine(output, "bindings.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite)))
+                    for (var (line, count) = (reader.ReadLine(), 0); line is not null && count < 40; line = reader.ReadLine(), count++)
+                        Console.WriteLine("binding: " + line);
             }
         }
         catch (Exception ex)
