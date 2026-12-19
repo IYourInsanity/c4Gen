@@ -65,16 +65,6 @@ c4gen explain Acme.Payments.Api $env:TEMP/acme
 npx likec4 start $env:TEMP/acme/docs/c4
 ```
 
-### Установить как dotnet tool
-
-CLI собирается пакетом `Tools.C4Gen` (`PackAsTool`). Публичного фида нет, поэтому пакет собирается локально:
-
-```powershell
-dotnet pack src/Tools.C4Gen.Cli -c Release -o artifacts/nupkg
-dotnet tool install --global Tools.C4Gen --add-source artifacts/nupkg
-c4gen --help
-```
-
 ## Desktop (Windows)
 
 Desktop — окно WPF поверх того же движка. Анализ выполняет отдельный процесс `c4gen worker`, сборка CLI копируется к приложению сама.

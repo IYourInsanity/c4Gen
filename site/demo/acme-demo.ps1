@@ -110,23 +110,6 @@ C4 @($bad)
 Section 'bad-config: check-config'
 C4 @('check-config', $bad)
 
-# ---------------------------------------------------------------- dotnet tool из локального пакета
-Section 'tool: pack and install'
-$nupkg = Join-Path $Out 'nupkg'
-$tools = Join-Path $Out 'tools'
-& dotnet pack $cli -c Release -o $nupkg -nologo -v:q
-Write-Host "(pack: код выхода $LASTEXITCODE)"
-Get-ChildItem $nupkg | ForEach-Object { $_.Name }
-& dotnet tool install Tools.C4Gen --tool-path $tools --add-source $nupkg
-Write-Host "(install: код выхода $LASTEXITCODE)"
-$tool = Join-Path $tools 'c4gen'
-$toolAcme = Join-Path $Out 'acme-tool'
-Copy-Item (Join-Path $root 'tests/fixtures/Acme') $toolAcme -Recurse
-& $tool analyzers $toolAcme
-Write-Host "(analyzers: код выхода $LASTEXITCODE)"
-& $tool $toolAcme
-Write-Host "(generate: код выхода $LASTEXITCODE)"
-
 # ---------------------------------------------------------------- PNG схем (LikeC4)
 if ($Png) {
     Section 'likec4: export png'

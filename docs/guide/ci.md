@@ -9,7 +9,7 @@
 | `c4gen check-config` | 1 | `c4gen.json` не в формате или в нём битые ссылки |
 | `c4gen rules test` | 1 | Правило упало или не выполнился `expect` |
 
-Если `c4gen.json` не загружается, любая команда останавливается с ошибкой и путём к полю. Поэтому `check-config` удобно ставить первым шагом.
+Если `c4gen.json` не загружается, любая команда останавливается с кодом 1, ошибкой и путём к полю. Поэтому `check-config` удобно ставить первым шагом.
 
 ## Что закоммитить в целевом репозитории
 
@@ -19,14 +19,7 @@
 
 ## Где взять c4gen в CI
 
-Публичного пакета пока нет. Есть два способа:
-
-1. **Собрать из исходников** в той же задаче: `dotnet build src/Tools.C4Gen.Cli -c Release` и вызывать `c4gen.dll` через `dotnet`.
-2. **Положить пакет в свой фид.** `dotnet pack src/Tools.C4Gen.Cli -c Release -o nupkg` даёт пакет `Tools.C4Gen`. Опубликуйте его во внутренний NuGet-фид и ставьте как обычный dotnet tool:
-
-```powershell
-dotnet tool install --global Tools.C4Gen --add-source <ваш фид>
-```
+Публичного пакета пока нет, поэтому c4gen собирается из исходников в той же задаче: `dotnet build src/Tools.C4Gen.Cli -c Release`, а дальше `c4gen.dll` вызывается через `dotnet`.
 
 ## GitHub Actions
 
@@ -48,10 +41,11 @@ dotnet tool install --global Tools.C4Gen --add-source <ваш фид>
 ## Azure DevOps
 
 ```yaml
-- script: |
-    dotnet tool install --global Tools.C4Gen --add-source $(C4GEN_FEED)
-    c4gen check
-    c4gen analyze -o $(Build.ArtifactStagingDirectory)/c4gen-quality.sarif
+- pwsh: |
+    dotnet build c4gen-src/src/Tools.C4Gen.Cli -c Release
+    $c4gen = "c4gen-src/src/Tools.C4Gen.Cli/bin/Release/net10.0/c4gen.dll"
+    dotnet $c4gen check .
+    dotnet $c4gen analyze . -o $(Build.ArtifactStagingDirectory)/c4gen-quality.sarif
   displayName: Проверка C4-модели
 ```
 
