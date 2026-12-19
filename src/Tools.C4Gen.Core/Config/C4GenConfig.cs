@@ -963,8 +963,9 @@ public sealed class QualityConfig
     [Description("Уровень правил: id правила (ARCH001, MSG001…) → off | info | warning | error. Не указано — уровень по умолчанию.")]
     public Dictionary<string, string> Rules { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    [Description("Не показывать находки: «ID» или «ID:маска» по объекту находки (сервис, проект, пакет). Например MSG002:*Audit*. ID может быть маской: S*:*.Tests.")]
-    public List<string> Ignore { get; set; } = [];
+    [Description("Не показывать находки: «ID» или «ID:маска» по объекту находки (сервис, проект, пакет). Например MSG002:*Audit*. ID может быть маской: S*:*.Tests. " +
+                 "С причиной — объект { \"rule\": \"MSG002:AuditLogged\", \"reason\": \"аудит пишет в свою БД\" }.")]
+    public List<QualityIgnore> Ignore { get; set; } = [];
 
     [Description("Слои снизу вверх (маски имён проектов). Слой может ссылаться только на слои ниже. Проекты вне слоёв не проверяются.")]
     public List<LayerConfig> Layers { get; set; } =
@@ -1009,6 +1010,7 @@ public sealed class QualityConfig
     {
         Rules = new Dictionary<string, string>(Rules ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
         Ignore ??= [];
+        Ignore.RemoveAll(x => x is null);
         Layers ??= [];
         Layers.RemoveAll(l => l is null || string.IsNullOrWhiteSpace(l.Name));
         foreach (var layer in Layers) layer.Projects ??= [];

@@ -66,7 +66,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Editor.LinksChanged += RefreshConfigIssues;
         Catalogs.Changed += Editor.RecheckLinks;
         Analyzers.HasChanges = id => Unsaved.All.Any(c => c.Page == NavPage.Analyzers && string.Equals(c.Section, id, StringComparison.OrdinalIgnoreCase));
-        Analyzers.UnsavedPaths = () => Unsaved.All.Where(c => c.Page == NavPage.Analyzers).Select(c => c.Text);
+        // пути настроек анализаторов с любой страницы: Sonar лежит в analyzers.dotnet.settings, а правится в «Качестве» (0.7.26)
+        Analyzers.UnsavedPaths = () => Unsaved.All.Where(c => c.Page is NavPage.Analyzers or NavPage.Quality).Select(c => c.Text);
+        Analyzers.OpenCodeAnalysisRequested = () => RevealConfig("Качество");
+        Quality.CodeAnalysisForm = Analyzers.CodeAnalysisForm;
         Unsaved.Updated += Analyzers.ShowChanges;
         IssuesView = CollectionViewSource.GetDefaultView(Issues);
         Nav.Opened += OnPageOpened;

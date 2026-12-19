@@ -18,7 +18,7 @@
 
 Правки идут в общий конфиг окна, как в «Настройках»: на диск — полосой состояния внизу (Ctrl+S) или F5. Изменённое и несохранённое отмечено точкой у поля, у группы, в заголовке вкладки и в списке.
 
-Группа «Проверка кода» у .NET — пакеты и правила Sonar для проверки кода (`codeAnalyzers`, `codeAnalysisRules`, `codeAnalysisExclude`, `codeAnalysisConfig`, `codeAnalysisTimeout`); саму проверку запускает «Качество».
+Группа «Проверка кода» у .NET — ссылка: пакеты и правила Sonar (`codeAnalyzers`, `codeAnalysisRules`, `codeAnalysisExclude`, `codeAnalysisConfig`, `codeAnalysisTimeout`) правятся в «Качество › Настройки», там же запускается проверка (с v72). Ключи в c4gen.json прежние — `analyzers.dotnet.settings`.
 
 ## Доверие
 

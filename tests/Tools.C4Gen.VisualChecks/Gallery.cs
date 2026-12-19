@@ -57,6 +57,24 @@ internal sealed class Gallery(string output)
                     LayoutError($"{id} · не видна выбранная запись справочника или образец");
                 continue;
             }
+            if (name.StartsWith("quality", StringComparison.Ordinal))
+            {
+                var main = (MainViewModel)window.DataContext;
+                if (name == "quality")
+                {
+                    // группа видна целиком: правило, название и счётчик в пределах окна
+                    var group = main.Quality.Groups[0];
+                    var rule = controls.OfType<TextBlock>().FirstOrDefault(t => t.DataContext == group && t.Text == group.RuleId);
+                    var summary = controls.OfType<TextBlock>().FirstOrDefault(t => t.DataContext == group && t.Text == group.Summary);
+                    if (rule is null || summary is null || summary.TranslatePoint(new Point(summary.ActualWidth, 0), surface).X > width)
+                        LayoutError($"{id} · группа находок не видна целиком");
+                    if (!controls.OfType<TextBlock>().Any(t => t.DataContext is FacetItem))
+                        LayoutError($"{id} · не видно фасетов");
+                }
+                else if (!controls.OfType<TextBlock>().Any(t => t.DataContext is SettingFieldViewModel f && f.Path == "codeAnalyzers" && t.Text == f.Title))
+                    LayoutError($"{id} · не видно полей проверки кода");
+                continue;
+            }
             if (name.StartsWith("analyzers", StringComparison.Ordinal))
             {
                 // список узкий, у выбранного — видимые вкладки; в настройках — поля справа от групп без прокрутки вбок

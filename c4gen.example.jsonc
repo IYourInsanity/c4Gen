@@ -124,7 +124,13 @@
   // ─────────────────────────────────────────────────────────────── КАЧЕСТВО
   "quality": {
     "rules": { "ARCH002": "off", "S2259": "error" },
-    "ignore": ["MSG002:*Audit*", "S*:*.Tests"],   // ID может быть маской: ничего Sonar в тестовых проектах
+    // запись — «ID» или «ID:маска» (ID может быть маской: S*:*.Tests — ничего Sonar в тестовых проектах);
+    // с причиной — объект { "rule", "reason" }: причину видно в ревью конфига
+    "ignore": [
+      "MSG002:*Audit*",
+      "S*:*.Tests",
+      { "rule": "ARCH001:payments", "reason": "цикл уйдёт с переходом на события" }
+    ],
     // находки чужих анализаторов из отчётов SARIF, которые пишет сборка (ErrorLog в Directory.Build.props)
     "external": [
       { "name": "sonar", "files": ["**/obj/roslyn.sarif"], "rules": ["S*"], "minSeverity": "warning" }

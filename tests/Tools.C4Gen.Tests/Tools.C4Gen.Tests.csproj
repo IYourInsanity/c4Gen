@@ -21,6 +21,7 @@
     <Compile Include="../../src/Tools.C4Gen.Desktop/Services/ViewNavigation.cs" Link="Desktop/ViewNavigation.cs" />
     <Compile Include="../../src/Tools.C4Gen.Desktop/ViewModels/ViewTree.cs" Link="Desktop/ViewTree.cs" />
     <Compile Include="../../src/Tools.C4Gen.Desktop/Services/WorkerProtocol.cs" Link="Desktop/WorkerProtocol.cs" />
+    <Compile Include="../../src/Tools.C4Gen.Desktop/ViewModels/QualityFacets.cs" Link="Desktop/QualityFacets.cs" />
     <Compile Include="..\..\src\Tools.C4Gen.Desktop\Editor\RunDetails.cs" Link="Desktop\RunDetails.cs" />
     <Compile Include="..\..\src\Tools.C4Gen.Desktop\Editor\CardLayout.cs" Link="Desktop\CardLayout.cs" />
   </ItemGroup>

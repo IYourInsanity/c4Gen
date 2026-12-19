@@ -171,6 +171,10 @@ public class QualityRuleTests : IDisposable
         var ignored = QualityAnalyzer.Run(Result(model, configure: q => q.Ignore.Add("ARCH001:A*")), new QualityOptions { AuditPackages = false });
         Assert.Empty(ignored.Findings);
 
+        var withReason = QualityAnalyzer.Run(Result(model, configure: q => q.Ignore.Add(new QualityIgnore("ARCH001:A*", "цикл известен"))),
+            new QualityOptions { AuditPackages = false });
+        Assert.Empty(withReason.Findings);
+
         var result = Result(model);
         var first = QualityAnalyzer.Run(result, new QualityOptions { AuditPackages = false });
         Assert.False(first.HasBaseline);

@@ -54,7 +54,12 @@ public static class ConfigPlaces
         if (Root(first) is not { } property) return null;
         var place = Of(property);
         if (place.Page == ConfigPlace.Analyzers && property.Name == nameof(C4GenConfig.Analyzers))
+        {
+            // настройки проверки кода (Sonar) правятся в «Качество › Настройки» (0.7.26), хотя лежат в analyzers.dotnet.settings
+            if (segments.Length > 3 && Tools.C4Gen.Quality.CodeAnalysisSettings.IsKey(segments[1], segments[2], segments[3]))
+                return new ConfigPlace(ConfigPlace.Quality, null);
             return place with { Section = segments.Length > 1 && segments[1].Length > 0 ? segments[1].TrimEnd(']') : null };
+        }
         return place;
     }
 

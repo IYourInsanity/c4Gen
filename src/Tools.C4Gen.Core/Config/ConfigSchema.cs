@@ -21,6 +21,7 @@ public static class ConfigSchema
             TreatNullObliviousAsNonNullable = true,
             TransformSchemaNode = (context, schema) =>
             {
+                if (context.TypeInfo.Type == typeof(QualityIgnore) && context.PropertyInfo is null) return QualityIgnoreSchema();
                 if (schema is not JsonObject obj) return schema;
                 ICustomAttributeProvider? provider = context.PropertyInfo is not null
                     ? context.PropertyInfo.AttributeProvider
@@ -52,4 +53,23 @@ public static class ConfigSchema
         }
         return node.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = C4GenConfig.JsonOptions.Encoder });
     }
+
+    /// <summary>Запись quality.ignore пишется своим конвертером: строка или { rule, reason } — экспортёр сам этого не видит.</summary>
+    private static JsonObject QualityIgnoreSchema() => new()
+    {
+        ["description"] = "«ID» или «ID:маска»; с причиной — { \"rule\", \"reason\" }.",
+        ["oneOf"] = new JsonArray(
+            new JsonObject { ["type"] = "string" },
+            new JsonObject
+            {
+                ["type"] = "object",
+                ["properties"] = new JsonObject
+                {
+                    ["rule"] = new JsonObject { ["type"] = "string", ["description"] = "ID или ID:маска по объекту находки." },
+                    ["reason"] = new JsonObject { ["type"] = "string", ["description"] = "Почему находка принята." },
+                },
+                ["required"] = new JsonArray("rule"),
+                ["additionalProperties"] = false,
+            }),
+    };
 }

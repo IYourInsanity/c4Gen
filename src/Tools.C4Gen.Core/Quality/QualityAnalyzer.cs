@@ -90,12 +90,12 @@ public static class QualityAnalyzer
     /// quality.ignore: «ID» — правило целиком; «ID:маска» — по объекту находки (или по сообщению).
     /// ID тоже может быть маской: «S*:*.Tests» — все правила Sonar в тестовых проектах.
     /// </summary>
-    private static bool IsIgnored(Finding finding, IReadOnlyList<string> ignore)
+    private static bool IsIgnored(Finding finding, IReadOnlyList<QualityIgnore> ignore)
     {
         foreach (var entry in ignore)
         {
-            if (string.IsNullOrWhiteSpace(entry)) continue;
-            var parts = entry.Split(':', 2, StringSplitOptions.TrimEntries);
+            if (string.IsNullOrWhiteSpace(entry?.Rule)) continue;
+            var parts = entry.Rule.Split(':', 2, StringSplitOptions.TrimEntries);
             if (!Glob.IsMatch(finding.RuleId, parts[0])) continue;
             if (parts.Length == 1) return true;
             if (Glob.IsMatch(finding.Subject, parts[1]) || Glob.IsMatch(finding.Message, "*" + parts[1].Trim('*') + "*")) return true;

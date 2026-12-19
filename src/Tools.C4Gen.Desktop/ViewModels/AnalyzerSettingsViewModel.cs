@@ -279,11 +279,13 @@ public sealed partial class MapRow(string initialKey, string initialValues, Acti
 }
 
 /// <summary>Группа формы — из поля group схемы; <see cref="Note"/> — пояснение c4gen к группе.</summary>
-public sealed partial class SettingGroupViewModel(string title, IReadOnlyList<SettingFieldViewModel> fields, string? note) : ObservableObject
+public sealed partial class SettingGroupViewModel(string title, IReadOnlyList<SettingFieldViewModel> fields, string? note, bool isLink = false) : ObservableObject
 {
     public string Title { get; } = title;
     public IReadOnlyList<SettingFieldViewModel> Fields { get; } = fields;
     public string? Note { get; } = note;
+    /// <summary>Поля группы правятся в другом разделе окна: вместо формы — пояснение и переход («Проверка кода» → «Качество»).</summary>
+    public bool IsLink { get; } = isLink;
 
     [ObservableProperty]
     private bool hasUnsaved;
