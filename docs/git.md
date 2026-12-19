@@ -46,7 +46,7 @@ Workflow `.github/workflows/check.yml`, задание **Windows / .NET 10**:
 
 Если проверка остановилась до запуска скрипта, смотрите журнал шага. Строки `binding: …` в журнале VisualChecks — ошибки привязок WPF. Ручной запуск на ветке без PR: Actions → c4gen → Run workflow → выбрать ветку.
 
-Workflow `.github/workflows/docs-demo.yml` прогоняет демо на Acme для документации и сайта: быстрый старт, сквозной пример, PNG схем и сборку сайта (см. [site/README.md](../site/README.md)).
+Workflow `.github/workflows/docs-demo.yml` запускается только вручную (Actions → docs-demo → Run workflow) и прогоняет демо на Acme для документации и сайта: быстрый старт, сквозной пример, PNG схем и сборку сайта (см. [site/README.md](../site/README.md)).
 
 ## Историческая справка: первый снимок v59
 

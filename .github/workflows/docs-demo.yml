@@ -2,9 +2,8 @@ name: docs-demo
 
 # Демо c4gen на Acme для документации и сайта: быстрый старт, сквозной пример, PNG схем, сборка сайта.
 # Артефакты сохраняются; PNG дополнительно печатаются в журнал base64 (между PNG-BEGIN и PNG-END).
+# Запуск только вручную: Actions → docs-demo → Run workflow (после изменений генерации — пересобрать картинки).
 on:
-  push:
-    branches: [docs/presentation]
   workflow_dispatch:
 
 permissions:
