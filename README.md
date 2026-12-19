@@ -93,23 +93,18 @@ dotnet run --project src/Tools.C4Gen.Cli -- C:\src\acme          # или dotnet
 
 Путь из каталога endpoints (`'/api/payments/${id}'` → `/api/payments/{x}`) сравнивается с `UpstreamPath` маршрутов шлюзов своей системы. Связь идёт от фронта к шлюзу, а в подписи указан сервис за шлюзом. Если маршрут не нашёлся, путь ищется в openapi-спеках. Всё, что не нашлось и там, попадает в отчёт.
 
-## Конфиг: 9 разделов
+## Конфигурация
 
-Полный пример — `c4gen.example.jsonc`. Описание каждого поля — в `c4gen schema`.
+Полный пример — `c4gen.example.jsonc`. Команда `c4gen schema` выводит схему, `c4gen check-config` проверяет файл. Неизвестный ключ останавливает загрузку. В Desktop формы и JSON работают с одним документом. Перед Ctrl+S откройте «Что изменится», чтобы проверить правки.
 
-- **sources** — где искать: solutions, configFiles, environment (основное окружение, его адреса приоритетнее), frontend.paths / endpointFiles, openApi, disabled.
-- **systems** — что в какой контур: по солюшенам, маскам фронтов, маскам проектов.
-- **resources** — инфраструктура, внешние системы и акторы как одна сущность. Встроенный каталог (PostgreSQL, SQL Server, Redis, Kafka, RabbitMQ, Elasticsearch, Keycloak, MinIO, S3 и др.) дополняется записью с тем же id.
-  - `kind`: database | cache | queue | search | storage | identity | external | actor.
-  - `owner`: internal | external (external рисуется приглушённо).
-  - `scope`: shared | perService (по умолчанию perService у БД).
-  - `match`: packages / types / sections / urls / hosts / routes.
-  - `uses`: с чем работает сам ресурс.
-- **elements** — правки найденного по имени проекта, папке фронта, id или fqn: id, title, description, hosts, kind (module | gateway | ignore), system, tags. Главнее csproj-свойств `<C4Id>`, `<C4Title>`, `<C4Hosts>`, `<C4Kind>`, `<C4System>`, `<C4Tags>`.
-- **httpConfigTemplates** — ваша схема описания внешних вызовов в appsettings (`section` с `*`, `address`, `disabled`, `identityProvider`).
-- **naming** — stripPrefixes / stripSuffixes.
-- **exclude** — projects (по умолчанию `*Seed*`, `*Migrator*`, `*.Migrations`, `*Benchmark*`; свой список заменяет умолчания), dependencies.
-- **advanced** — events, httpClientMethods, apiClientConfigs, featureFolders, gatewayPattern, crossServiceDetail, apiCatalog.
+- **sources** задаёт входы анализаторов. У источника есть `analyzer`, `path`, при необходимости `kind`, `system`, `exclude` и `enabled`. Итоги последней генерации видны в «Что дал источник».
+- **systems** описывает контуры. В Acme два источника ссылаются на `internal` и `external`.
+- **elements** — массив записей реестра, включая ресурсы и внешние системы. Условия поиска задаёт `find`. Виды ресурсов, связей и теги хранятся отдельно в `.c4gen/catalogs/`.
+- **actors** задаёт участников и их связи `uses`.
+- **views** управляет автоматическими и пользовательскими схемами. В Acme `domain_gateways` отбирает элементы по тегу `gateway`.
+- **naming** задаёт правила именования.
+- **detectAnalyzers** и **analyzers** управляют обнаружением и настройками анализаторов. В Desktop поля определяет манифест. Настройки Sonar открываются через «Качество → Настройки → Проверка кода» и остаются в `analyzers.dotnet.settings`.
+- **rules** управляет файлами Lua. В «Правилах» Ctrl+Enter проверяет черновик, Ctrl+S в редакторе сохраняет файл. Изменения `rules.disabled` сохраняются вместе с конфигом.
 - **quality** — анализ качества: rules (уровень или off по id), ignore (`ID` или `ID:маска`; с причиной — `{ "rule", "reason" }`), layers (снизу вверх), publicLibraries, domainForbiddenPackages, outboxMarkers, maxSyncChain, maxFanOut, auditPackages, auditDevDependencies, external (внешние отчёты SARIF: Sonar, Roslynator, CA, ESLint…).
 
 ## Качество (`analyze`)

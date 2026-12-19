@@ -420,7 +420,7 @@ public static class C4GenEngine
             // в режиме анализаторов каталог API пишет сам анализатор dotnet: у оркестратора нет спек
             if (config.Advanced.ApiCatalog && !a.FromAnalyzers) ApiCatalogWriter.Write(outDir, projects.Values, model, diag);
             if (options.Snapshot && !a.FromAnalyzers) File.WriteAllText(Path.Combine(outDir, "c4gen.snapshot.json"), Output.Snapshot.Serialize(projects.Values));
-            snapshotId = SnapshotStore.Save(outDir, SnapshotStore.Create(model, generated));
+            snapshotId = SnapshotStore.Save(outDir, SnapshotStore.Create(model, generated, config.Scan.Environment));
         }
 
         var result = new EngineResult
