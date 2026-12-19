@@ -4,6 +4,7 @@
   "type": "object",
   "properties": {
     "configFiles": {
+      "group": "Файлы",
       "type": "array",
       "items": {
         "type": "string"
@@ -19,11 +20,13 @@
       ]
     },
     "environment": {
+      "group": "Файлы",
       "type": "string",
       "title": "Основное окружение",
       "description": "Часть имени файла после «appsettings.» (Staging, Production): его адреса приоритетнее. Пусто — все равноправны."
     },
     "openApi": {
+      "group": "Файлы",
       "type": "array",
       "items": {
         "type": "string"
@@ -37,6 +40,7 @@
       ]
     },
     "disabled": {
+      "group": "Что разбирать",
       "type": "array",
       "items": {
         "enum": [
@@ -53,6 +57,7 @@
       "description": "Что не разбирать: frontend, openapi, events, grpc, gateways, code, config."
     },
     "httpConfigTemplates": {
+      "group": "HTTP-клиенты",
       "type": "array",
       "title": "Шаблоны HTTP-вызовов в конфигах",
       "description": "Как описаны исходящие HTTP-зависимости в конфигах сервисов: section — путь секции через «:», «*» — любой ключ (имя зависимости); address — поле с адресом; disabled — поле-флаг отключения; identityProvider — поле с адресом IdP. Пример: [{ \"section\": \"ExternalHttp:Routes:*\", \"address\": \"Address\", \"disabled\": \"IsDisabled\" }].",
@@ -79,11 +84,13 @@
       }
     },
     "gatewayPattern": {
+      "group": "Шлюзы",
       "type": "string",
       "title": "Маска проекта-шлюза",
       "default": "*Gateway*"
     },
     "crossServiceDetail": {
+      "group": "Что разбирать",
       "enum": [
         "container",
         "component"
@@ -93,12 +100,14 @@
       "default": "container"
     },
     "apiCatalog": {
+      "group": "Что разбирать",
       "type": "boolean",
       "title": "Каталог API",
       "description": "Писать каталог API и отслеживать изменения эндпоинтов.",
       "default": true
     },
     "featureFolders": {
+      "group": "Слайсы",
       "type": "array",
       "items": {
         "type": "string"
@@ -111,6 +120,7 @@
       ]
     },
     "httpClientMethods": {
+      "group": "HTTP-клиенты",
       "type": "array",
       "items": {
         "type": "string"
@@ -123,6 +133,7 @@
       ]
     },
     "apiClientConfigs": {
+      "group": "Файлы",
       "type": "array",
       "items": {
         "type": "string"
@@ -142,6 +153,7 @@
       ]
     },
     "events": {
+      "group": "События",
       "type": "object",
       "title": "Интеграционные события",
       "description": "baseTypes — базовые типы событий; handlerMethods — методы-обработчики; publishMethods — методы публикации; publishers — явные издатели: событие → проекты.",
@@ -176,6 +188,7 @@
       }
     },
     "codeAnalyzers": {
+      "group": "Проверка кода",
       "type": "string",
       "title": "Анализаторы кода (проверка кода)",
       "description": "Пакеты Roslyn-анализаторов для «Проверить код» / c4gen sonar, через запятую: Id или Id@версия. Скачиваются в NuGet-кэш, в репозиторий не попадают. Можно и массивом в c4gen.json.",
@@ -186,22 +199,26 @@
       ]
     },
     "codeAnalysisRules": {
+      "group": "Проверка кода",
       "type": "string",
       "title": "Какие правила брать",
       "description": "Маски id через запятую: S*, RCS1*. Пусто — все, кроме исключённых."
     },
     "codeAnalysisExclude": {
+      "group": "Проверка кода",
       "type": "string",
       "title": "Какие правила пропускать",
       "description": "Маски id через запятую. По умолчанию — предупреждения компилятора, сбои анализаторов, стиль и встроенные CA: их и так видно в IDE.",
       "default": "CS*, AD*, IDE*, CA*"
     },
     "codeAnalysisConfig": {
+      "group": "Проверка кода",
       "type": "string",
       "title": ".globalconfig с уровнями правил",
       "description": "Путь от папки c4gen.json: dotnet_diagnostic.S1135.severity = none и т.п. Подключается только на время проверки кода."
     },
     "codeAnalysisTimeout": {
+      "group": "Проверка кода",
       "type": "integer",
       "title": "Таймаут сборки, мин",
       "description": "Сколько ждать сборку одного солюшена при проверке кода.",

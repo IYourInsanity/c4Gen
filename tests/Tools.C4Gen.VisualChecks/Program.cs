@@ -56,7 +56,7 @@ internal static class Program
                         window.Show();
                         await Run(window, root, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 51 PNG");
+                        Console.WriteLine("Acme: 60 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -148,6 +148,35 @@ internal static class Program
         excluded.Remove("gateway");
         vm.Editor.Refresh();
         if (views.Empty || views.Selected?.Dirty != false) throw new InvalidOperationException("Фильтр не восстановился");
+
+        // 0.7.24: анализаторы — обзор, настройки по группам из схемы, чипы, ↺ без следа в конфиге
+        vm.Nav.Open(NavPage.Analyzers);
+        await Task.Yield();
+        while (vm.Analyzers.RefreshCommand.IsRunning) await Task.Delay(50);
+        var analyzers = vm.Analyzers;
+        var dotnet = analyzers.Analyzers.Single(a => a.Id == "dotnet");
+        analyzers.SelectedAnalyzer = dotnet;
+        analyzers.SelectedTab = 0;
+        await gallery.Capture(window, "analyzers-overview");
+        if (dotnet.Groups.Select(g => g.Title).FirstOrDefault() != "Файлы" || dotnet.Groups.Last().Note is null)
+            throw new InvalidOperationException("Группы настроек .NET не из схемы");
+        analyzers.SelectedTab = 1;
+        dotnet.SelectedGroup = dotnet.Groups[0];
+        var files = dotnet.SelectedGroup.Fields.Single(f => f.Path == "configFiles");
+        if (files.IsSet || !files.IsList || files.Items.Count != 5) throw new InvalidOperationException("Маски по умолчанию не видны чипами");
+        files.NewItem = "routes/*.json";
+        files.AddItemCommand.Execute(null);
+        vm.Editor.Refresh();
+        if (!files.IsSet || !files.IsUnsaved || dotnet.UnsavedCount != 1 || !vm.Editor.IsDirty)
+            throw new InvalidOperationException("Правка маски не попала в полосу состояния");
+        await gallery.Capture(window, "analyzers-settings");
+        dotnet.SelectedGroup = dotnet.Groups.Single(g => g.Title == "События");
+        if (dotnet.SelectedGroup.Fields.Single().Children.Count != 4) throw new InvalidOperationException("events не разложен на поля");
+        await gallery.Capture(window, "analyzers-events");
+        files.ResetCommand.Execute(null);
+        vm.Editor.Refresh();
+        if (files.IsSet || files.IsUnsaved || vm.Editor.IsDirty) throw new InvalidOperationException("↺ оставил след в конфиге");
+        analyzers.SelectedTab = 0;
         vm.Nav.Open(NavPage.Settings);
         foreach (var (title, name) in new[] { ("Источники", "sources"), ("Системы", "systems"), ("Элементы", "elements"), ("Акторы", "actors") })
         {

@@ -4,6 +4,7 @@
   "type": "object",
   "properties": {
     "paths": {
+      "group": "Где искать",
       "type": "array",
       "items": { "type": "string" },
       "title": "Где искать package.json",
@@ -11,12 +12,14 @@
       "examples": [ [ "frontend/*" ], [ "apps/*", "services/*" ] ]
     },
     "exclude": {
+      "group": "Где искать",
       "type": "array",
       "items": { "type": "string" },
       "title": "Пропустить",
       "description": "Маски папок относительно профиля (tools/**, **/examples/**) или имён пакетов (@acme/storybook)."
     },
     "endpointFiles": {
+      "group": "Вызовы API",
       "type": "array",
       "items": { "type": "string" },
       "title": "Каталог endpoints",
@@ -24,12 +27,14 @@
       "default": [ "**/endpoints*.ts", "**/endpoints*.js", "src/api/**/*.ts", "src/api/**/*.js" ]
     },
     "scanCode": {
+      "group": "Вызовы API",
       "type": "boolean",
       "title": "Искать вызовы в коде",
       "description": "fetch, axios, ky, $fetch, HttpClient (this.http.get) и другие клиенты во всём коде приложения: метод берётся из вызова.",
       "default": true
     },
     "clients": {
+      "group": "Вызовы API",
       "type": "array",
       "items": { "type": "string" },
       "title": "Имена HTTP-клиентов",
@@ -37,6 +42,7 @@
       "default": [ "axios", "http", "*http", "*api", "*client", "request", "requests", "fetcher", "instance", "ky", "got", "$axios", "$fetch", "ofetch" ]
     },
     "apiClientConfigs": {
+      "group": "Вызовы API",
       "type": "array",
       "items": { "type": "string" },
       "title": "Конфиги генераторов клиентов",
@@ -44,6 +50,7 @@
       "default": [ "orval.config.*", "openapi-ts.config.*", "openapitools.json", "*.nswag", "kiota-lock.json", "openapi-codegen.config.*", "swagger-typescript-api.config.*" ]
     },
     "services": {
+      "group": "Где искать",
       "type": "boolean",
       "title": "Node-сервисы",
       "description": "Express, Fastify, NestJS, Koa, Hono — контейнеры с маршрутами (provides http.route). Нет — только фронты.",
