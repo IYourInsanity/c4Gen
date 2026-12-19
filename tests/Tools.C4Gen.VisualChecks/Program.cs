@@ -56,7 +56,7 @@ internal static class Program
                         window.Show();
                         await Run(window, root, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 60 PNG");
+                        Console.WriteLine("Acme: 66 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -181,7 +181,32 @@ internal static class Program
         files.ResetCommand.Execute(null);
         vm.Editor.Refresh();
         if (files.IsSet || files.IsUnsaved || vm.Editor.IsDirty) throw new InvalidOperationException("↺ оставил след в конфиге");
+        if (dotnet.Groups.Single(g => g.Title == "Проверка кода") is not { IsLink: true, Fields.Count: 0 })
+            throw new InvalidOperationException("Sonar не переехал в «Качество»");
         analyzers.SelectedTab = 0;
+
+        // 0.7.26: качество — фасеты, группы по правилу, карточка; Sonar в «Настройках», правка — в полосе «Качество»
+        vm.Nav.Open(NavPage.Quality);
+        var quality = vm.Quality;
+        quality.TabIndex = 0;
+        if (quality.Groups.Count == 0 || quality.Facets.Count < 2) throw new InvalidOperationException("Нет групп или фасетов на Acme");
+        if (!quality.Groups[0].IsExpanded) quality.ToggleGroupCommand.Execute(quality.Groups[0]);
+        quality.SelectFindingCommand.Execute(quality.Groups[0].Items[0]);
+        await gallery.Capture(window, "quality");
+        quality.TabIndex = 1;
+        var sonar = quality.CodeAnalysis ?? throw new InvalidOperationException("Нет формы проверки кода");
+        if (sonar.Fields.Count != 5) throw new InvalidOperationException("Ожидались пять полей Sonar");
+        var timeout = sonar.Fields.Single(f => f.Path == "codeAnalysisTimeout");
+        timeout.Text = "45";
+        vm.Editor.Refresh();
+        if (!timeout.IsSet || !timeout.IsUnsaved
+            || !vm.Unsaved.All.Any(c => c.Page == NavPage.Quality && c.Text.StartsWith("analyzers.dotnet.settings.codeAnalysisTimeout", StringComparison.Ordinal)))
+            throw new InvalidOperationException("Правка Sonar не видна в полосе как «Качество»");
+        await gallery.Capture(window, "quality-settings");
+        timeout.ResetCommand.Execute(null);
+        vm.Editor.Refresh();
+        if (timeout.IsSet || vm.Editor.IsDirty) throw new InvalidOperationException("↺ у Sonar оставил след в конфиге");
+        quality.TabIndex = 0;
         vm.Nav.Open(NavPage.Settings);
         foreach (var (title, name) in new[] { ("Источники", "sources"), ("Системы", "systems"), ("Элементы", "elements"), ("Акторы", "actors") })
         {

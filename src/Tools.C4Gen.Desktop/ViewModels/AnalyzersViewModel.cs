@@ -10,6 +10,7 @@ using Tools.C4Gen.Config;
 using Tools.C4Gen.Desktop.Services;
 using Tools.C4Gen.Orchestration;
 using Tools.C4Gen.Protocol;
+using Tools.C4Gen.Quality;
 
 namespace Tools.C4Gen.Desktop.ViewModels;
 
@@ -79,11 +80,17 @@ public sealed partial class AnalyzerRow : ObservableObject
     public string SettingsTitle => UnsavedCount > 0 ? $"Настройки · {UnsavedCount} изм." : "Настройки";
 
     /// <summary>Поля формы по схеме; <paramref name="apply"/> пишет один ключ (путь внутри settings).</summary>
-    public void BuildForm(Func<string, JsonNode?, string?> apply, string? note, Func<SettingGroup, bool> hasNote, string? group)
+    /// <param name="elsewhere">Поле правится в другом разделе окна (Sonar — в «Качестве»): в форме его нет, группа без своих
+    /// полей становится переходом с пояснением <paramref name="note"/>.</param>
+    public void BuildForm(Func<string, JsonNode?, string?> apply, string? note, Func<SettingField, bool> elsewhere, string? group)
     {
-        Groups = Schema.Select(g => new SettingGroupViewModel(g.Title,
-            g.Fields.Select(f => new SettingFieldViewModel(f, AnalyzerSettingsForm.Value(Current, f), apply)).ToList(),
-            hasNote(g) ? note : null)).ToList();
+        Groups = Schema.Select(g =>
+        {
+            var fields = g.Fields.Where(f => !elsewhere(f)).Select(f => new SettingFieldViewModel(f, AnalyzerSettingsForm.Value(Current, f), apply)).ToList();
+            return fields.Count == 0 && g.Fields.Count > 0
+                ? new SettingGroupViewModel(g.Title, fields, note, isLink: true)
+                : new SettingGroupViewModel(g.Title, fields, null);
+        }).ToList();
         var unknown = AnalyzerSettingsForm.Unknown(Current, Schema);
         UnknownKeys = unknown.Count == 0 ? null
             : $"В settings есть ключи вне схемы анализатора: {string.Join(", ", unknown)}. Форма их не показывает и сохраняет как есть.";
@@ -145,6 +152,13 @@ public sealed partial class AnalyzersViewModel : ObservableObject
             if (config is not null) row.Current = config.Analyzers.GetValueOrDefault(row.Id)?.Settings?.DeepClone() as JsonObject;
             row.Sync(row.Current, key => paths.Any(p => IsUnder(p, row.Id, key)));
         }
+        if (codeAnalysis is not null && config is not null)
+        {
+            var id = FragmentBridge.AnalyzerId;
+            var settings = config.Analyzers.GetValueOrDefault(id)?.Settings;
+            foreach (var field in codeAnalysis.Fields) field.Sync(settings);
+            codeAnalysis.ShowUnsaved(key => paths.Any(p => IsUnder(p, id, key)));
+        }
     }
 
     [ObservableProperty]
@@ -192,7 +206,7 @@ public sealed partial class AnalyzersViewModel : ObservableObject
             foreach (var row in rows)
             {
                 var current = row;
-                row.BuildForm((path, value) => ApplySetting(current, path, value), CodeAnalysisNote, g => IsCodeAnalysis(current, g),
+                row.BuildForm((path, value) => ApplySetting(current.Id, path, value), CodeAnalysisNote, f => IsCodeAnalysis(current.Id, f),
                     row.Id == selected ? group : null);
                 Analyzers.Add(row);
             }
@@ -402,12 +416,13 @@ public sealed partial class AnalyzersViewModel : ObservableObject
     /// Одно поле формы → модель конфига редактора (analyzers.&lt;id&gt;.settings.&lt;путь&gt;); сохранение — общей полосой
     /// (0.7.17). Список не перечитывается: фокус и набор в поле не сбиваются.
     /// </summary>
-    private string? ApplySetting(AnalyzerRow row, string path, JsonNode? value)
+    private string? ApplySetting(string id, string path, JsonNode? value)
     {
         if (profile() is null) return "профиль не выбран";
-        var edit = editConfig(c => ConfigChanges.SetAnalyzerSetting(c, row.Id, path, value));
+        var edit = editConfig(c => ConfigChanges.SetAnalyzerSetting(c, id, path, value));
         if (edit.Kind == ConfigEditKind.Refused) return "не изменено: " + edit.Problem;
-        row.Current = AnalyzerSettingsForm.Set(row.Current, path, value?.DeepClone());
+        if (Analyzers.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase)) is { } row)
+            row.Current = AnalyzerSettingsForm.Set(row.Current, path, value?.DeepClone());
         ShowChanges();
         return null;
     }
@@ -423,13 +438,49 @@ public sealed partial class AnalyzersViewModel : ObservableObject
             && (change.Length == prefix.Length || change[prefix.Length] is ':' or '.' or '[' or ' ');
     }
 
-    /// <summary>Пояснение у группы с настройками проверки кода: её запускает «Качество».</summary>
-    private static bool IsCodeAnalysis(AnalyzerRow row, SettingGroup group) =>
-        string.Equals(row.Id, FragmentBridge.AnalyzerId, StringComparison.OrdinalIgnoreCase)
-        && group.Fields.Any(f => f.Name == Tools.C4Gen.Quality.CodeAnalysisSettings.PackagesKey);
+    /// <summary>Поле проверки кода (Sonar) у .NET: правится в «Качество › Настройки» (0.7.26), в форме анализатора его нет.</summary>
+    private static bool IsCodeAnalysis(string id, SettingField field) =>
+        CodeAnalysisSettings.IsKey(id, "settings", field.Path);
 
     private const string CodeAnalysisNote =
-        "Проверку кода запускает «Качество» (кнопка «Проверить» и c4gen sonar). Здесь — какие пакеты и правила она берёт.";
+        "Пакеты и правила проверки кода (Sonar) настраиваются в «Качество › Настройки»: там же проверку запускают. Ключи остаются в analyzers.dotnet.settings.";
+
+    /// <summary>Открыть «Качество › Настройки» — задаёт окно.</summary>
+    public Action? OpenCodeAnalysisRequested { get; set; }
+
+    [RelayCommand]
+    private void OpenCodeAnalysis() => OpenCodeAnalysisRequested?.Invoke();
+
+    private SettingGroupViewModel? codeAnalysis;
+    private string? codeAnalysisConfig;
+
+    /// <summary>
+    /// Форма проверки кода для «Качество › Настройки»: поля схемы .NET по ключам <see cref="CodeAnalysisSettings.Keys"/>, запись —
+    /// тем же путём, что форма анализатора. null — схемы .NET нет (анализатор не установлен рядом с worker).
+    /// </summary>
+    public SettingGroupViewModel? CodeAnalysisForm()
+    {
+        var configPath = profile()?.EffectiveConfigPath;
+        if (codeAnalysis is not null && codeAnalysisConfig == configPath)
+        {
+            ShowChanges();
+            return codeAnalysis;
+        }
+        var id = FragmentBridge.AnalyzerId;
+        var manifest = Analyzers.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase))?.Manifest
+            ?? Installed(ManifestRoots(), []).GetValueOrDefault(id).Manifest;
+        if (manifest is null) return null;
+        var fields = AnalyzerSettingsForm.Load(manifest, out _).SelectMany(g => g.Fields)
+            .Where(f => CodeAnalysisSettings.IsKey(id, "settings", f.Path))
+            .OrderBy(f => CodeAnalysisSettings.Keys.ToList().IndexOf(f.Path)).ToList();
+        if (fields.Count == 0) return null;
+        var current = configPath is null ? null : editorConfig(configPath)?.Analyzers.GetValueOrDefault(id)?.Settings;
+        codeAnalysis = new SettingGroupViewModel("Проверка кода",
+            fields.Select(f => new SettingFieldViewModel(f, AnalyzerSettingsForm.Value(current, f), (path, value) => ApplySetting(id, path, value))).ToList(), null);
+        codeAnalysisConfig = configPath;
+        ShowChanges();
+        return codeAnalysis;
+    }
 
     // ================================================================== вкладки
 

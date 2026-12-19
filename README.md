@@ -110,7 +110,7 @@ dotnet run --project src/Tools.C4Gen.Cli -- C:\src\acme          # или dotnet
 - **naming** — stripPrefixes / stripSuffixes.
 - **exclude** — projects (по умолчанию `*Seed*`, `*Migrator*`, `*.Migrations`, `*Benchmark*`; свой список заменяет умолчания), dependencies.
 - **advanced** — events, httpClientMethods, apiClientConfigs, featureFolders, gatewayPattern, crossServiceDetail, apiCatalog.
-- **quality** — анализ качества: rules (уровень или off по id), ignore (`ID` или `ID:маска`), layers (снизу вверх), publicLibraries, domainForbiddenPackages, outboxMarkers, maxSyncChain, maxFanOut, auditPackages, auditDevDependencies, external (внешние отчёты SARIF: Sonar, Roslynator, CA, ESLint…).
+- **quality** — анализ качества: rules (уровень или off по id), ignore (`ID` или `ID:маска`; с причиной — `{ "rule", "reason" }`), layers (снизу вверх), publicLibraries, domainForbiddenPackages, outboxMarkers, maxSyncChain, maxFanOut, auditPackages, auditDevDependencies, external (внешние отчёты SARIF: Sonar, Roslynator, CA, ESLint…).
 
 ## Качество (`analyze`)
 
@@ -130,11 +130,11 @@ dotnet run --project src/Tools.C4Gen.Cli -- C:\src\acme          # или dotnet
 | API001 / API002 | фронт вызывает несуществующий метод / ходит в обход шлюза |
 | DEP001 / DEP002 | уязвимые NuGet (`dotnet list package --vulnerable`) и npm (`npm audit`) пакеты |
 
-Проверка кода сторонними анализаторами (`c4gen sonar`, в Desktop — «Проверить код»): `dotnet build` солюшенов с `SonarAnalyzer.CSharp` (или другими пакетами из `analyzers.dotnet.settings.codeAnalyzers`) без правки репозитория — пакеты в NuGet-кэш, свой `.targets` через `CustomAfterMicrosoftCommonTargets`, отчёты в `<out>/.c4gen/roslyn`; их находки видны при каждой генерации.
+Проверка кода сторонними анализаторами (`c4gen sonar`, в Desktop — «Качество → Проверить ▾ → Код», настройки — «Качество › Настройки»): `dotnet build` солюшенов с `SonarAnalyzer.CSharp` (или другими пакетами из `analyzers.dotnet.settings.codeAnalyzers`) без правки репозитория — пакеты в NuGet-кэш, свой `.targets` через `CustomAfterMicrosoftCommonTargets`, отчёты в `<out>/.c4gen/roslyn`; их находки видны при каждой генерации.
 
 Внешние отчёты SARIF (`quality.external`): находки Sonar и других анализаторов из готовых файлов сборки (`ErrorLog`) — с привязкой к контейнерам, базовой линией и тепловой картой; c4gen их не запускает. Подробно — справка «Качество».
 
-Базовая линия `<out>/.c4gen/quality-baseline.json` (`--accept` или «Принять текущее» в Desktop): CI падает только на новых находках. Отпечаток находки не зависит от номеров строк. Отчёт — Markdown или SARIF 2.1.0.
+Базовая линия `<out>/.c4gen/quality-baseline.json` (`--accept` или «База ▾ → Принять текущие находки» в Desktop): CI падает только на новых находках. Отпечаток находки не зависит от номеров строк. Отчёт — Markdown или SARIF 2.1.0.
 
 ## Обратная генерация конфига (`scaffold`)
 
@@ -247,7 +247,7 @@ src\Tools.C4Gen.Desktop\bin\Debug\net10.0-windows\c4gen-desktop.exe
   - «Это <сервис>» — для неоднозначных адресатов;
   - «Исключить».
   - «Посмотреть и добавить…» — пункт «Реестр» (найдено N новых).
-- **Качество** — подвкладки «Находки» и «Настройки» (ключи `quality`); находки правил (с каждой генерацией) и уязвимые пакеты («Полная проверка»): фильтр по категориям, сервисам и «только новые», подробности с файлом на строке, «Как исправить», «Игнорировать» / «Отключить правило» (правят `quality` в редакторе), базовая линия, отчёт .md / .sarif.
+- **Качество** — подвкладки «Находки» и «Настройки» (проверка кода Sonar и ключи `quality`); свежесть архитектуры, пакетов и кода вверху, «Проверить ▾» с выбором проверок, фильтры слева (важность, вид, сервис, экосистема) со счётчиками, находки по правилам, карточка с файлом на строке, «Как исправить» и решением («Принять для этого объекта…» с причиной, уровень правила — правят `quality` через общую полосу), базовая линия «База ▾», отчёт .md / .sarif.
 - **Журнал** — ход работы и stderr worker.
 
 Верхняя панель: «Сгенерировать» (меню «▾» — без кэша), «Проверить», «Отменить». Строка состояния внизу — на всё окно.

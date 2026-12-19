@@ -22,6 +22,15 @@ public sealed record CodeAnalysisSettings
     public const string ConfigKey = "codeAnalysisConfig";
     public const string TimeoutKey = "codeAnalysisTimeout";
 
+    /// <summary>Ключи analyzers.dotnet.settings, которые правятся в «Качество › Настройки» (0.7.26), в порядке формы.</summary>
+    public static readonly IReadOnlyList<string> Keys = [PackagesKey, RulesKey, ExcludeKey, ConfigKey, TimeoutKey];
+
+    /// <summary>Путь analyzers.&lt;analyzer&gt;.&lt;section&gt;.&lt;key&gt; — настройка проверки кода.</summary>
+    public static bool IsKey(string analyzer, string section, string key) =>
+        string.Equals(analyzer, FragmentBridge.AnalyzerId, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(section, "settings", StringComparison.OrdinalIgnoreCase)
+        && Keys.Contains(key.TrimEnd(']'), StringComparer.Ordinal);
+
     /// <summary>Пакеты анализаторов: «Id» (последняя версия) или «Id@версия».</summary>
     public List<string> Packages { get; init; } = ["SonarAnalyzer.CSharp"];
     /// <summary>Какие правила брать (маски id). Пусто — все, кроме исключённых.</summary>
