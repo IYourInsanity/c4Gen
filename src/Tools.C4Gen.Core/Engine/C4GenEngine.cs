@@ -35,6 +35,8 @@ public sealed record EngineOptions
     public string? RulesOnly { get; init; }
     /// <summary>Выполнить вместо файлов правил одно правило из текста (rules facts).</summary>
     public global::Tools.C4Gen.Rules.RuleFile? RulesInline { get; init; }
+    /// <summary>Фиксированный набор текстов только для проверки в памяти.</summary>
+    internal IReadOnlyList<global::Tools.C4Gen.Rules.RuleFile>? PreviewFiles { get; init; }
 }
 
 /// <summary>Этап конвейера: discover → analyze → resolve → emit.</summary>

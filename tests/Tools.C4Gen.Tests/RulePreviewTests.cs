@@ -1,0 +1,123 @@
+using Tools.C4Gen.Config;
+using Tools.C4Gen.Engine;
+using Tools.C4Gen.Rules;
+
+namespace Tools.C4Gen.Tests;
+
+public class RulePreviewTests
+{
+    [Theory]
+    [InlineData("element { id='preview', title='Черновик', kind='external' }", "added")]
+    [InlineData("show(facts.all:group('kind'))", "empty")]
+    [InlineData("-- строка 1\nlocal = 42", "error")]
+    [InlineData("override 'yarp'", "override")]
+    public void Acme_draft_does_not_replace_generated_model_or_config(string code, string expected)
+    {
+        using var copy = Fixture.Copy("Acme");
+        const string name = ".c4gen/rules/my rule.lua";
+        var disk = copy.Write(name, "-- сохранено");
+        var options = new EngineOptions { Inputs = [copy.Path] };
+        var current = C4GenEngine.Run(options);
+        var config = Path.Combine(copy.Path, "c4gen.json");
+        var original = File.ReadAllBytes(config);
+        var model = SnapshotStore.Create(current.Model, []);
+        Dictionary<string, byte[]> Files() => Directory.EnumerateFiles(current.OutputDir, "*", SearchOption.AllDirectories)
+            .Where(p => p.EndsWith(".c4") || p.Contains("snapshots") || p.EndsWith("last-run.json") || p.EndsWith("registry-state.json"))
+            .ToDictionary(p => p, File.ReadAllBytes);
+        var before = Files();
+        Assert.NotEmpty(before);
+
+        var preview = RulePreview.Check(options, new RuleFile(name, code), all: false);
+        var file = Assert.Single(preview.Report!.Files);
+        switch (expected)
+        {
+            case "added":
+                Assert.Null(file.Error);
+                Assert.Contains(preview.Diff!.Elements, e => e.Kind == ChangeKind.Added && e.Title == "Черновик");
+                break;
+            case "empty":
+                Assert.Null(file.Error);
+                Assert.NotEmpty(file.Output);
+                Assert.True(preview.Diff!.IsEmpty);
+                break;
+            case "error":
+                Assert.Contains(name + ":2", file.Error);
+                Assert.Null(preview.Diff);
+                break;
+            case "override":
+                Assert.True(file.EmptyOverride);
+                Assert.NotNull(file.Error);
+                Assert.Contains(preview.Diff!.Relations, r => r.Kind == ChangeKind.Removed && r.RelationKind == "proxy");
+                break;
+        }
+        Assert.Equal("-- сохранено", File.ReadAllText(disk));
+        Assert.Equal(original, File.ReadAllBytes(config));
+        Assert.True(ModelDiff.Compare(model, SnapshotStore.Create(current.Model, [])).IsEmpty);
+        var after = Files();
+        Assert.Equal(before.Keys.Order(), after.Keys.Order());
+        foreach (var (path, bytes) in before) Assert.Equal(bytes, after[path]);
+    }
+
+    [Fact]
+    public void Names_respect_windows_and_rule_masks()
+    {
+        using var copy = new TempDir();
+        copy.Write(".c4gen/rules/exists.lua", "");
+        var config = new RulesConfig();
+        var dir = RuleRunner.RulesDir(config, copy.Path);
+        foreach (var bad in new[] { "", ".", "../other", "x.d", "NUL", "COM1", "x?", "exists" })
+            Assert.NotNull(RuleNames.Problem(bad, dir, config, copy.Path));
+        Assert.Null(RuleNames.Problem(RuleNames.Normalize(" моё правило.lua "), dir, config, copy.Path));
+        Assert.NotNull(RuleNames.Problem("abc", copy.Path, config, copy.Path));
+    }
+
+    [Fact]
+    public void Same_basename_keeps_other_rule_and_all_respects_disabled()
+    {
+        using var copy = Fixture.Copy("Acme");
+        var path = Path.Combine(copy.Path, "c4gen.json");
+        var json = Fixture.Json(path)!.AsObject();
+        json["rules"] = System.Text.Json.Nodes.JsonNode.Parse("""{"files":[".c4gen/rules/**/*.lua"],"disabled":[".c4gen/rules/a/test.lua"]}""");
+        File.WriteAllText(path, json.ToJsonString());
+        var draft = new RuleFile(".c4gen/rules/a/test.lua", "element { id='draft', title='Draft' }");
+        copy.Write(draft.Name, "error('disk')");
+        copy.Write(".c4gen/rules/b/test.lua", "element { id='other', title='Other' }");
+        var options = new EngineOptions { Inputs = [copy.Path] };
+        var one = RulePreview.Check(options, draft, all: false);
+        Assert.Equal(2, one.Report!.Files.Count);
+        Assert.Equal("Draft", Assert.Single(one.Diff!.Elements).Title);
+        var all = RulePreview.Check(options, draft, all: true);
+        Assert.Equal(".c4gen/rules/b/test.lua", Assert.Single(all.Report!.Files).Name);
+        Assert.Null(all.Diff);
+        var enabled = RulePreview.Check(options, new RuleFile(".c4gen/rules/b/test.lua", "print('draft')"), all: true);
+        Assert.Contains("draft", Assert.Single(Assert.Single(enabled.Report!.Files).Output).Text);
+    }
+
+    [Fact]
+    public void Explicit_and_disabled_paths_are_protected()
+    {
+        using var copy = new TempDir();
+        var path = copy.Write(".c4gen/rules/test.lua", "");
+        var config = new RulesConfig();
+        Assert.False(RuleNames.Protected(path, config, copy.Path));
+        config.Disabled.Add("test*.lua");
+        Assert.True(RuleNames.Protected(path, config, copy.Path));
+        config.Disabled.Clear();
+        config.Files.Add(".c4gen/rules/test.lua");
+        Assert.True(RuleNames.Protected(path, config, copy.Path));
+    }
+
+    [Fact]
+    public void Tags_and_description_count_without_new_links()
+    {
+        var before = new Model.C4Model();
+        var after = new Model.C4Model();
+        before.AddRoot("a", "system", "A");
+        var element = after.AddRoot("a", "system", "A");
+        element.Tags.Add("new");
+        element.Description = "Описание";
+        var change = Assert.Single(RulePreview.Compare(before, after).Elements);
+        Assert.Contains("Описание", change.Detail);
+        Assert.Contains("+#new", change.Detail);
+    }
+}

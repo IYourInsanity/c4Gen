@@ -293,6 +293,8 @@ public sealed class RulesReply
 
 public sealed class RuleFileReplyDto
 {
+    public bool Unchanged { get; set; }
+    public List<string>? Difference { get; set; }
     public string Name { get; set; } = "";
     public int ElapsedMs { get; set; }
     public string? Error { get; set; }
@@ -366,40 +368,4 @@ public sealed class RuleOutputDto
     public string Kind { get; set; } = "";
     public string At { get; set; } = "";
     public string Text { get; set; } = "";
-}
-
-public sealed class FactsReply
-{
-    public List<FactKindDto> Kinds { get; set; } = [];
-    public int Total { get; set; }
-    public List<FactRowDto> Facts { get; set; } = [];
-}
-
-public sealed class FactKindDto
-{
-    public string Kind { get; set; } = "";
-    public int Count { get; set; }
-
-    /// <summary>Поле facts.&lt;имя&gt; в правиле: grpc.client → grpc_client, http.frontend-call → http_frontend_call.</summary>
-    public string Field => Kind.Contains('.') && Kind.IndexOf('.') == Kind.LastIndexOf('.') && Kind.All(c => char.IsLetterOrDigit(c) || c is '.' or '-')
-        ? Kind.Replace('.', '_').Replace('-', '_')
-        : Kind;
-
-    public string Display => $"{Field}  ({Count})";
-}
-
-public sealed class FactRowDto
-{
-    public string Kind { get; set; } = "";
-    public string Value { get; set; } = "";
-    public string? Detail { get; set; }
-    public string? Extra { get; set; }
-    public string Project { get; set; } = "";
-    public string? Owner { get; set; }
-    public string Analyzer { get; set; } = "";
-    public string? File { get; set; }
-    public int Line { get; set; }
-
-    public string Location => File is null ? "" : Line > 0 ? $"{File}:{Line}" : File;
-    public string OwnerText => Owner ?? "— (без владельца)";
 }

@@ -19,6 +19,7 @@
     <Using Include="Xunit" />
     <Compile Include="../../src/Tools.C4Gen.Desktop/ViewModels/ModelSummary.cs" Link="Desktop/ModelSummary.cs" />
     <Compile Include="../../src/Tools.C4Gen.Desktop/Services/ViewNavigation.cs" Link="Desktop/ViewNavigation.cs" />
+    <Compile Include="../../src/Tools.C4Gen.Desktop/ViewModels/RuleSave.cs" Link="Desktop/RuleSave.cs" />
     <Compile Include="../../src/Tools.C4Gen.Desktop/ViewModels/ViewTree.cs" Link="Desktop/ViewTree.cs" />
     <Compile Include="../../src/Tools.C4Gen.Desktop/Services/WorkerProtocol.cs" Link="Desktop/WorkerProtocol.cs" />
     <Compile Include="../../src/Tools.C4Gen.Desktop/ViewModels/QualityFacets.cs" Link="Desktop/QualityFacets.cs" />

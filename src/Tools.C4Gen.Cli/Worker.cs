@@ -23,6 +23,7 @@ namespace Tools.C4Gen.Cli;
 ///   {"id":"7","cmd":"acceptquality","inputs":[...],"entries":[{fingerprint,ruleId,subject}],"packagesAudited":true}
 ///   {"id":"8","cmd":"rules","mode":"test","only":"grpc","inputs":[...]}  → {"type":"rules", files:[…], warnings:[…], text}
 ///   {"id":"9","cmd":"rules","mode":"facts","kind":"grpc.client","limit":20000,"inputs":[...]}  → {"type":"facts", kinds:[…], facts:[…]}
+///   {"id":"10","cmd":"rules","mode":"preview","file":".c4gen/rules/a.lua","code":"print(1)","all":false,"inputs":[...]}
 /// Ответы:
 ///   {"id":"1","type":"progress","stage":"Analyze","message":"Acme.Payments","current":3,"total":12}
 ///   {"id":"1","type":"result", ...сводка, элементы, связи, диагностика...}
@@ -137,6 +138,17 @@ internal static class Worker
                 ["id"] = id, ["type"] = "progress", ["stage"] = p.Stage.ToString(), ["message"] = p.Message,
                 ["current"] = p.Current, ["total"] = p.Total,
             }));
+
+            if (cmd == "rules" && rulesMode == "preview")
+            {
+                var draft = request["file"]?.GetValue<string>() is { } name
+                    ? new Tools.C4Gen.Rules.RuleFile(name, request["code"]?.GetValue<string>() ?? throw new C4GenException("Нет текста правила."))
+                    : null;
+                var all = request["all"]?.GetValue<bool>() == true;
+                var preview = Tools.C4Gen.Rules.RulePreview.Check(options, draft, all, progress, cts.Token);
+                Send(RulesPayload.Test(id, preview.Report, preview.Result, all ? null : draft?.Name, preview.Diff));
+                return;
+            }
 
             var result = C4GenEngine.Run(options, progress, cts.Token);
             if (cmd == "rules")
