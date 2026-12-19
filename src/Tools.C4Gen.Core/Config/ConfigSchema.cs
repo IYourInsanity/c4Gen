@@ -23,6 +23,9 @@ public static class ConfigSchema
             {
                 if (context.TypeInfo.Type == typeof(QualityIgnore) && context.PropertyInfo is null) return QualityIgnoreSchema();
                 if (schema is not JsonObject obj) return schema;
+                // тип со своим конвертером экспортёр описывает как «что угодно» — записи quality.ignore описываются здесь
+                if (context.PropertyInfo is { DeclaringType: var owner, Name: "ignore" } && owner == typeof(QualityConfig))
+                    obj["items"] = QualityIgnoreSchema();
                 ICustomAttributeProvider? provider = context.PropertyInfo is not null
                     ? context.PropertyInfo.AttributeProvider
                     : context.TypeInfo.Type;
