@@ -51,11 +51,32 @@ internal sealed class Gallery(string output)
             if (name == "profile-environment")
             {
                 var vm = (MainViewModel)window.DataContext;
+                var chip = controls.OfType<Button>().FirstOrDefault(b => b.Name == "environmentChip");
+                var field = controls.OfType<TextBox>().FirstOrDefault(t => t.Text == vm.CustomEnvironment && t.ActualWidth >= 100);
                 if (!controls.OfType<ComboBox>().Any(c => c.Name == "environmentPicker" && c.SelectedIndex == 2) ||
-                    !controls.OfType<TextBox>().Any(t => t.Text == vm.CustomEnvironment && t.ActualWidth >= 100) ||
-                    !controls.OfType<TextBlock>().Any(t => t.Text == vm.CustomEnvironment && t.ActualWidth > 0) ||
-                    !controls.OfType<TextBlock>().Any(t => t.Text == "профиль"))
-                    LayoutError($"{id} · не видны поле окружения, значение или источник на чипе");
+                    field is null || chip is null || chip.ActualWidth <= 0 ||
+                    chip.TranslatePoint(new Point(chip.ActualWidth, 0), surface).X > width + 1)
+                    LayoutError($"{id} · не видны чип или поле окружения");
+                if (chip is not null)
+                {
+                    var labels = Descendants(chip).OfType<TextBlock>().Where(t => t.IsVisible).ToArray();
+                    var label = labels.FirstOrDefault(t => t.Text == vm.CustomEnvironment);
+                    if (label is null || label.ActualWidth < 100 || label.TextTrimming != TextTrimming.CharacterEllipsis ||
+                        label.TranslatePoint(new Point(label.ActualWidth, 0), chip).X > chip.ActualWidth - chip.Padding.Right + 1 ||
+                        !labels.Any(t => t.Text == "профиль") ||
+                        chip.ToolTip is not string hint || !hint.Contains(vm.CustomEnvironment, StringComparison.Ordinal))
+                        LayoutError($"{id} · длинное имя окружения выходит за чип или не читается целиком в подсказке");
+                    CheckControlRadius(chip, "bg");
+                    CheckControlRadius(chip, "shade");
+                }
+                if (field is not null) CheckControlRadius(field, "box");
+
+                void CheckControlRadius(Control control, string borderName)
+                {
+                    if (control.Template?.FindName(borderName, control) is not Border border ||
+                        !border.CornerRadius.Equals(new CornerRadius(4)))
+                        LayoutError($"{id} · ожидается радиус 4 для {borderName}");
+                }
                 continue;
             }
             if (name.StartsWith("catalogs-", StringComparison.Ordinal))
