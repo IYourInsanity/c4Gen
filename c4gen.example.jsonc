@@ -1,4 +1,4 @@
-// c4gen v4 — пример конфигурации со всеми разделами (абстрактный ландшафт Acme).
+// c4gen — пример конфигурации со всеми разделами (абстрактный ландшафт Acme).
 // Файл НЕОБЯЗАТЕЛЕН целиком и в любой части: без него генератор работает на соглашениях.
 // Всё ниже только уточняет и расширяет поиск. Значения по умолчанию указаны в комментариях.
 {
@@ -20,7 +20,7 @@
         "except": { "tags": ["legacy"], "elements": [] },
         "neighbors": 0, "groupBySystems": true, "technology": true
       },
-      { "id": "focus_payments", "title": "Платежи", "focus": "internal.payments", "neighbors": 1 }
+      { "id": "focus_payments", "title": "Платежи", "focus": "backoffice.payments", "neighbors": 1 }
     ]
   },
 
@@ -93,7 +93,7 @@
       ],
       "calls": [ { "to": "payments", "title": "callback" } ]
     },
-    { "type": "resource", "id": "grafana", "kind": "monitoring", "title": "Grafana",   // свой вид из справочника
+    { "type": "resource", "id": "grafana", "kind": "external", "title": "Grafana",   // для собственного вида monitoring сначала добавьте его в справочник
       "find": [ { "by": "section", "path": "**", "value": "*grafana*:3000*" } ] },
     { "type": "resource", "id": "sso", "kind": "identity", "title": "Keycloak (kuber)",
       "find": [
@@ -121,14 +121,14 @@
   // выключенными записями реестра. Старые поля не читаются: неизвестное поле — ошибка загрузки с путём к нему
   // (все места сразу — c4gen check-config).
 
-  // ─────────────────────────────────────────────────────────────── КАЧЕСТВО
+  // Качество → Настройки. В «Находках» отдельно показана свежесть архитектуры, пакетов и кода.
   "quality": {
     "rules": { "ARCH002": "off", "S2259": "error" },
     // запись — «ID» или «ID:маска» (ID может быть маской: S*:*.Tests — ничего Sonar в тестовых проектах);
     // с причиной — объект { "rule", "reason" }: причину видно в ревью конфига
     "ignore": [
-      "MSG002:*Audit*",
-      "S*:*.Tests",
+      { "rule": "MSG002:*Audit*", "reason": "события аудита обрабатывает внешний потребитель" },
+      { "rule": "S*:*.Tests", "reason": "тестовые проекты проверяются отдельно" },
       { "rule": "ARCH001:payments", "reason": "цикл уйдёт с переходом на события" }
     ],
     // находки чужих анализаторов из отчётов SARIF, которые пишет сборка (ErrorLog в Directory.Build.props)
@@ -139,6 +139,7 @@
 
   // ─────────────────────────────────────────────────────────────── ПРАВИЛА ПРОЕКТА
   // Связи, которые c4gen сам не находит, — короткие файлы на Lua по фактам анализаторов (docs/rules/README.md).
+  // Desktop → Правила: Ctrl+Enter проверяет черновик, Ctrl+S сохраняет Lua. Флажок проверки при сохранении действует до закрытия приложения.
   // Проверка: c4gen rules test [--only grpc]. Ошибка в правиле не ломает генерацию — заметка во вкладке «Проблемы».
   "rules": {
     "enabled": true,
@@ -155,7 +156,9 @@
       "settings": {
         // что сканировать в проектах (маски от папки проекта)
         "configFiles": ["appsettings.json", "appsettings.*.json", "ocelot*.json", "yarp*.json"],
-        "environment": "Kube",                     // основное окружение: его адреса приоритетнее; пусто — все равноправны
+        // Для одинаковых ключей и маршрутов приоритет у appsettings.Kube.json. Без значения все файлы равноправны.
+        // Desktop: выбор профиля перекрывает конфиг. CLI: --environment, затем C4GEN_ENVIRONMENT, затем конфиг.
+        "environment": "Kube",
         "openApi": ["openapi/*.json"],             // спеки сервисов
         "disabled": [],                            // не разбирать: frontend, openapi, events, grpc, gateways, code, config
         // свои схемы внешних вызовов в конфигах сервисов: каждый ключ под «*» — одна зависимость
@@ -170,7 +173,8 @@
         "gatewayPattern": "*Gateway*",
         "crossServiceDetail": "container",         // container | component — от кого рисовать связи между сервисами
         "apiCatalog": true,
-        // проверка кода (c4gen sonar / «Проверить код»): пакеты анализаторов и правила; без раздела — Sonar, все правила
+        // «Качество → Настройки → Проверка кода». Запуск через «Проверить ▾ → Код» или c4gen sonar.
+        // Эти ключи остаются в настройках анализатора, а quality.ignore фильтрует находки.
         "codeAnalyzers": "SonarAnalyzer.CSharp", "codeAnalysisRules": "S*"
       }
     },

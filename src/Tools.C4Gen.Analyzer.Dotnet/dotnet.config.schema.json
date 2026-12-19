@@ -191,7 +191,7 @@
       "group": "Проверка кода",
       "type": "string",
       "title": "Анализаторы кода (проверка кода)",
-      "description": "Пакеты Roslyn-анализаторов для «Проверить код» / c4gen sonar, через запятую: Id или Id@версия. Скачиваются в NuGet-кэш, в репозиторий не попадают. Можно и массивом в c4gen.json.",
+      "description": "Пакеты Roslyn-анализаторов для «Качество → Настройки → Проверка кода» / c4gen sonar, через запятую: Id или Id@версия. Скачиваются в NuGet-кэш, в репозиторий не попадают. Можно и массивом в c4gen.json.",
       "default": "SonarAnalyzer.CSharp",
       "examples": [
         "SonarAnalyzer.CSharp",

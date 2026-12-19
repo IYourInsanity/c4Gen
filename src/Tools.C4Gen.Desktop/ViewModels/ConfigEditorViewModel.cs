@@ -47,6 +47,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject, IUnsavedSo
 
     /// <summary>Снимок сохранённого конфига (то, что на диске, в виде SerializeMinimal); null — файл не прочитан.</summary>
     private JsonNode? saved;
+    public string? SavedEnvironment { get; private set; }
 
     /// <summary>Текст сырого JSON при входе в режим JSON (или файла, который не прочитан) — правка текста видна и без смены ключей.</summary>
     private string rawAtEnter = "";
@@ -257,6 +258,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject, IUnsavedSo
             IsRawMode = true;
             Rebuild();
             saved = null;
+            SavedEnvironment = null;
             savedText = workText = Exists ? RawJson : null;
             rawAtEnter = RawJson;
             Refresh();
@@ -267,6 +269,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject, IUnsavedSo
         IsRawMode = false;
         Rebuild();
         saved = ConfigDiff.Snapshot(Config);
+        SavedEnvironment = Config.ConfiguredEnvironment();
         rawAtEnter = RawJson;
         Refresh();
     }
@@ -1003,6 +1006,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject, IUnsavedSo
             RestoreSelection(selection);
         }
         saved = ConfigDiff.Snapshot(Config);
+        SavedEnvironment = Config.ConfiguredEnvironment();
         rawAtEnter = RawJson;
         diskText = null;
         diskDeleted = false;

@@ -56,7 +56,7 @@ internal static class Program
                         window.Show();
                         await Run(window, root, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 66 PNG");
+                        Console.WriteLine("Acme: 69 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -96,6 +96,18 @@ internal static class Program
         var vm = (MainViewModel)window.DataContext;
         if (vm.HasResult || !vm.Nav.Item(NavPage.Model).IsEnabled || vm.Nav.ModelView != ModelView.Summary)
             throw new InvalidOperationException("Сводка недоступна до запуска");
+        vm.Nav.Open(NavPage.Profile);
+        vm.EnvironmentMode = 2;
+        vm.CustomEnvironment = "Staging-West-Europe-Long-Name";
+        await gallery.Capture(window, "profile-environment");
+        if (ProfileStore.Load().Profiles.Single().Environment != vm.CustomEnvironment)
+            throw new InvalidOperationException("Окружение не сохранено в профиле");
+        vm.EnvironmentMode = 1;
+        if (vm.SelectedProfile?.Environment != "" || vm.EnvironmentSource != "профиль")
+            throw new InvalidOperationException("Не снят приоритет окружения");
+        vm.EnvironmentMode = 0;
+        if (vm.SelectedProfile?.Environment is not null || vm.EnvironmentSource != "по умолчанию")
+            throw new InvalidOperationException("Не восстановлено наследование из конфига Acme");
         vm.Nav.Open(NavPage.Model);
         await gallery.Capture(window, "summary-empty", summary: true);
         await vm.GenerateCommand.ExecuteAsync(null);

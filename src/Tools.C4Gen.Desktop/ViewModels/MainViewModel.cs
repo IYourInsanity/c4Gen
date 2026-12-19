@@ -64,6 +64,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Editor.OpenAnalyzersRequested = () => Nav.Open(NavPage.Analyzers);
         Editor.OpenCatalogsRequested = () => Nav.Open(NavPage.Catalogs);
         Editor.LinksChanged += RefreshConfigIssues;
+        Editor.Changed += RefreshEnvironment;
         Catalogs.Changed += Editor.RecheckLinks;
         Analyzers.HasChanges = id => Unsaved.All.Any(c => c.Page == NavPage.Analyzers && string.Equals(c.Section, id, StringComparison.OrdinalIgnoreCase));
         // пути настроек анализаторов с любой страницы: Sonar лежит в analyzers.dotnet.settings, а правится в «Качестве» (0.7.26)
@@ -189,6 +190,11 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     partial void OnSelectedProfileChanged(Profile? value)
     {
+        customEnvironment = !string.IsNullOrWhiteSpace(value?.Environment);
+        OnPropertyChanged(nameof(EnvironmentMode));
+        OnPropertyChanged(nameof(CustomEnvironment));
+        OnPropertyChanged(nameof(IsCustomEnvironment));
+        RefreshEnvironment();
         settings.LastProfile = value?.Name;
         ProfileStore.Save(settings);
         ClearResults();
@@ -225,6 +231,55 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         get => SelectedProfile?.ConfigPath ?? "";
         set => UpdateProfile(p => p.ConfigPath = string.IsNullOrWhiteSpace(value) ? null : value.Trim(), reloadConfig: true);
+    }
+
+    private bool customEnvironment;
+    public bool IsCustomEnvironment => customEnvironment;
+    public int EnvironmentMode
+    {
+        get => customEnvironment ? 2 : SelectedProfile?.Environment is null ? 0 : 1;
+        set
+        {
+            if (value is < 0 or > 2 || value == EnvironmentMode || SelectedProfile is null) return;
+            customEnvironment = value == 2;
+            if (!customEnvironment) SetEnvironment(value == 0 ? null : "");
+            OnPropertyChanged(nameof(EnvironmentMode));
+            OnPropertyChanged(nameof(IsCustomEnvironment));
+            OnPropertyChanged(nameof(CustomEnvironment));
+        }
+    }
+
+    public string CustomEnvironment
+    {
+        get => SelectedProfile?.Environment ?? "";
+        set
+        {
+            if (!customEnvironment || value == SelectedProfile?.Environment) return;
+            SetEnvironment(value.Trim());
+            OnPropertyChanged(nameof(CustomEnvironment));
+        }
+    }
+
+    private void SetEnvironment(string? value)
+    {
+        if (SelectedProfile is not { } profile || profile.Environment == value) return;
+        profile.Environment = value;
+        ProfileStore.Save(settings);
+        RefreshEnvironment();
+    }
+
+    public string EnvironmentName =>
+        (SelectedProfile?.Environment ?? Editor.SavedEnvironment) is { } name && !string.IsNullOrWhiteSpace(name)
+            ? name : "Без приоритета";
+    public string EnvironmentSource => SelectedProfile?.Environment is not null ? "профиль"
+        : string.IsNullOrWhiteSpace(Editor.SavedEnvironment) ? "по умолчанию" : "конфиг";
+    public string EnvironmentHint => $"Окружение: {EnvironmentName} · {EnvironmentSource}. Изменить в профиле";
+
+    private void RefreshEnvironment()
+    {
+        OnPropertyChanged(nameof(EnvironmentName));
+        OnPropertyChanged(nameof(EnvironmentSource));
+        OnPropertyChanged(nameof(EnvironmentHint));
     }
 
     public string ProfileOutput

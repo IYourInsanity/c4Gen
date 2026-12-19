@@ -48,6 +48,16 @@ internal sealed class Gallery(string output)
             using (var stream = File.Create(Path.Combine(output, id + ".png"))) encoder.Save(stream);
             pages.Add(id);
             var controls = Descendants(surface).OfType<FrameworkElement>().Where(x => x.IsVisible).ToArray();
+            if (name == "profile-environment")
+            {
+                var vm = (MainViewModel)window.DataContext;
+                if (!controls.OfType<ComboBox>().Any(c => c.Name == "environmentPicker" && c.SelectedIndex == 2) ||
+                    !controls.OfType<TextBox>().Any(t => t.Text == vm.CustomEnvironment && t.ActualWidth >= 100) ||
+                    !controls.OfType<TextBlock>().Any(t => t.Text == vm.CustomEnvironment && t.ActualWidth > 0) ||
+                    !controls.OfType<TextBlock>().Any(t => t.Text == "профиль"))
+                    LayoutError($"{id} · не видны поле окружения, значение или источник на чипе");
+                continue;
+            }
             if (name.StartsWith("catalogs-", StringComparison.Ordinal))
             {
                 var preview = controls.OfType<Tools.C4Gen.Desktop.Views.CatalogPreview>().Single();

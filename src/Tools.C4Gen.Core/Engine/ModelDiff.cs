@@ -17,12 +17,14 @@ public sealed class ModelSnapshot
 {
     public string Id { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>null — старый снимок, пустая строка — запуск без приоритета.</summary>
+    public string? Environment { get; set; }
     public List<SnapshotElement> Elements { get; set; } = [];
     public List<SnapshotRelation> Relations { get; set; } = [];
     public Dictionary<string, string> Files { get; set; } = new(StringComparer.Ordinal);
 }
 
-public sealed record SnapshotInfo(string Id, DateTimeOffset CreatedAt, bool IsBase, int Elements, int Relations);
+public sealed record SnapshotInfo(string Id, DateTimeOffset CreatedAt, bool IsBase, int Elements, int Relations, string? Environment = null);
 
 /// <summary>
 /// &lt;out&gt;/.c4gen/snapshots: снимок на каждый запуск, который что-то изменил (последние 20 + база).
@@ -35,10 +37,11 @@ public static class SnapshotStore
     private static string Folder(string outDir) => Path.Combine(outDir, ".c4gen", "snapshots");
     private static string BaseFile(string outDir) => Path.Combine(Folder(outDir), "base.txt");
 
-    public static ModelSnapshot Create(C4Model model, IEnumerable<GeneratedFile> files) => new()
+    public static ModelSnapshot Create(C4Model model, IEnumerable<GeneratedFile> files, string? environment = null) => new()
     {
         Id = DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture),
         CreatedAt = DateTimeOffset.Now,
+        Environment = string.IsNullOrWhiteSpace(environment) ? "" : environment,
         Elements = model.AllElements()
             .Select(e => new SnapshotElement(e.Fqn, e.Kind, e.Title, e.Technology, e.Metadata.GetValueOrDefault("project")))
             .OrderBy(e => e.Fqn, StringComparer.Ordinal).ToList(),
@@ -72,6 +75,7 @@ public static class SnapshotStore
     }
 
     private static bool SameModel(ModelSnapshot a, ModelSnapshot b) =>
+        a.Environment == b.Environment &&
         a.Files.Count == b.Files.Count && a.Files.All(f => b.Files.TryGetValue(f.Key, out var other) && other == f.Value);
 
     private static string PathOf(string outDir, string id) => Path.Combine(Folder(outDir), id + ".json");
@@ -86,7 +90,7 @@ public static class SnapshotStore
         {
             var snapshot = Load(outDir, Path.GetFileNameWithoutExtension(file));
             if (snapshot is null) continue;
-            result.Add(new SnapshotInfo(snapshot.Id, snapshot.CreatedAt, snapshot.Id == baseId, snapshot.Elements.Count, snapshot.Relations.Count));
+            result.Add(new SnapshotInfo(snapshot.Id, snapshot.CreatedAt, snapshot.Id == baseId, snapshot.Elements.Count, snapshot.Relations.Count, snapshot.Environment));
         }
         return result.OrderByDescending(s => s.CreatedAt).ToList();
     }

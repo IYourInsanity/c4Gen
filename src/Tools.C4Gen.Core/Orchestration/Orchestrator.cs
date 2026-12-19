@@ -19,6 +19,9 @@ public static class Orchestrator
         if (options.Inputs.Count == 0) throw new C4GenException("Не указана папка профиля.");
         var rootDir = C4GenEngine.RootOf(options);
         var (config, configPath) = C4GenEngine.LoadConfig(options.ConfigPath, rootDir);
+        options.ApplyEnvironment(config);
+        // Анализатор перечитывает файл. Зафиксировать тот же выбор, что попадёт в снимок.
+        options = options with { EnvironmentOverride = config.Scan.Environment ?? "" };
         var outDir = C4GenEngine.ResolveOutputDir(options);
 
         var participants = AnalyzerDiscovery.Detect(rootDir, config, options.Inputs);
@@ -299,6 +302,7 @@ public static class Orchestrator
                 ["inputs"] = new JsonArray(options.Inputs.Select(i => (JsonNode?)JsonValue.Create(Path.GetFullPath(i))).ToArray()),
                 ["configPath"] = options.ConfigPath is null ? null : Path.GetFullPath(options.ConfigPath),
                 ["outputDir"] = options.OutputDir is null ? null : Path.GetFullPath(options.OutputDir),
+                ["environment"] = options.EnvironmentOverride,
                 ["noCache"] = options.NoCache,
                 ["check"] = options.Check,
                 ["handedOver"] = new JsonArray(options.HandedOver.Select(s => (JsonNode?)JsonValue.Create(s)).ToArray()),

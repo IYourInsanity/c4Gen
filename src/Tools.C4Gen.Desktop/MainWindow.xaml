@@ -30,14 +30,27 @@
       <!-- ============================================================ верхняя панель = заголовок окна -->
       <!-- пустое место — перетаскивание и двойной клик; интерактивное помечено IsHitTestVisibleInChrome -->
       <Border x:Name="titleBar" DockPanel.Dock="Top" Background="{StaticResource C.TopBar}" Height="56" Padding="14,0,0,0">
-        <DockPanel LastChildFill="False">
-          <v:CaptionButtons DockPanel.Dock="Right" Margin="12,0,0,0" />
-          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <v:CaptionButtons Grid.Column="2" Margin="12,0,0,0" />
+          <Grid VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" MaxWidth="290" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <Image x:Name="titleIcon" Style="{StaticResource TitleIcon}" Width="26" Height="26" ToolTip="Меню окна" />
-            <TextBlock Text="c4gen" FontSize="18" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Margin="10,0,24,0"
+            <TextBlock Grid.Column="1" Text="c4gen" FontSize="18" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Margin="10,0,24,0"
                        shell:WindowChrome.IsHitTestVisibleInChrome="False" IsHitTestVisible="False" />
-            <Border BorderBrush="{StaticResource C.TopBarOutline}" BorderThickness="1" CornerRadius="6" Padding="12,0,4,0"
-                    Width="290" Height="40" VerticalAlignment="Center">
+            <Border Grid.Column="2" BorderBrush="{StaticResource C.TopBarOutline}" BorderThickness="1" CornerRadius="6" Padding="12,0,4,0"
+                    Height="40" VerticalAlignment="Center">
               <DockPanel>
                 <TextBlock Text="Профиль" FontSize="11" Foreground="#CFBCFF" VerticalAlignment="Center" Margin="0,0,10,0" />
                 <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding ChosenProfile}" DisplayMemberPath="Name"
@@ -45,16 +58,27 @@
                           Style="{DynamicResource MaterialDesignComboBox}" md:TextFieldAssist.DecorationVisibility="Hidden" />
               </DockPanel>
             </Border>
-            <Button Style="{StaticResource IconButton}" Foreground="#E9DDFF" Command="{Binding NewProfileCommand}"
+            <Button Grid.Column="3" Style="{StaticResource BarButton}" Padding="10,3" Margin="8,0,0,0" Click="OpenEnvironment"
+                    Visibility="{Binding HasProfile, Converter={StaticResource BoolToVis}}" ToolTip="{Binding EnvironmentHint}"
+                    AutomationProperties.Name="{Binding EnvironmentHint}">
+              <StackPanel Orientation="Horizontal">
+                <md:PackIcon Kind="LayersOutline" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <StackPanel MaxWidth="116">
+                  <TextBlock Text="{Binding EnvironmentName}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding EnvironmentSource}" Foreground="#CFBCFF" FontSize="11" />
+                </StackPanel>
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="4" Style="{StaticResource IconButton}" Foreground="#E9DDFF" Command="{Binding NewProfileCommand}"
                     ToolTip="Новый профиль — мастер" Margin="8,0,0,0">
               <md:PackIcon Kind="FolderPlusOutline" Width="20" Height="20" />
             </Button>
-            <Button Style="{StaticResource IconButton}" Foreground="#E9DDFF" Command="{Binding HelpCommand}" ToolTip="Справка (F1)">
+            <Button Grid.Column="5" Style="{StaticResource IconButton}" Foreground="#E9DDFF" Command="{Binding HelpCommand}" ToolTip="Справка (F1)">
               <md:PackIcon Kind="HelpCircleOutline" Width="20" Height="20" />
             </Button>
-          </StackPanel>
+          </Grid>
 
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
             <Button Style="{StaticResource AccentPill}" Command="{Binding GenerateCommand}" ToolTip="Сгенерировать LikeC4-модель (F5)">
               <StackPanel Orientation="Horizontal">
                 <md:PackIcon Kind="Play" Margin="0,0,8,0" VerticalAlignment="Center" />
@@ -89,7 +113,7 @@
               <md:PackIcon Kind="Stop" Width="18" Height="18" />
             </Button>
           </StackPanel>
-        </DockPanel>
+        </Grid>
       </Border>
 
       <!-- ============================================================ полоса состояния (0.7.17)
@@ -304,6 +328,19 @@
                     <TextBox Style="{StaticResource FieldMono}" Text="{Binding ProfileOutput, UpdateSourceTrigger=LostFocus}" />
                   </DockPanel>
 
+                  <TextBlock Text="Окружение" Style="{StaticResource FieldName}" />
+                  <TextBlock Text="Выбор действует в этом профиле. Без приоритета все файлы равноправны." Style="{StaticResource Hint}" />
+                  <DockPanel Margin="0,4,0,14">
+                    <ComboBox x:Name="environmentPicker" SelectedIndex="{Binding EnvironmentMode, Mode=TwoWay}"
+                              VerticalAlignment="Center" MinWidth="168" AutomationProperties.Name="Окружение">
+                      <ComboBoxItem Content="Как в конфиге" />
+                      <ComboBoxItem Content="Без приоритета" />
+                      <ComboBoxItem Content="Своё значение" />
+                    </ComboBox>
+                    <TextBox Style="{StaticResource FieldMono}" Text="{Binding CustomEnvironment, UpdateSourceTrigger=PropertyChanged}"
+                             Visibility="{Binding IsCustomEnvironment, Converter={StaticResource BoolToVis}}"
+                             md:HintAssist.Hint="Например, Staging" Margin="12,0,0,0" />
+                  </DockPanel>
                   <Button Style="{StaticResource OutlinedPill}" Command="{Binding DeleteProfileCommand}" HorizontalAlignment="Left" Content="Удалить профиль" />
                 </StackPanel>
               </Border>
@@ -1054,6 +1091,8 @@
               <Button Style="{StaticResource PrimaryPill}" Command="{Binding Changes.SetBaseCommand}" Content="Сделать базой" ToolTip="Закрепить «стало» как точку сравнения" />
             </WrapPanel>
 
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Changes.EnvironmentWarning}" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Foreground="{StaticResource C.Accent}" Visibility="{Binding Changes.EnvironmentWarning, Converter={StaticResource NullToVis}}" />
             <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Changes.Chips}" Margin="0,0,0,10">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>

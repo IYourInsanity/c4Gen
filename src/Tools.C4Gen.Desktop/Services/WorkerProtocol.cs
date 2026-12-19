@@ -22,6 +22,7 @@ public sealed class GenerateResult
     public bool UpToDate { get; set; }
     public int CacheHits { get; set; }
     public int CacheMisses { get; set; }
+    public string? Environment { get; set; }
     public string? SnapshotId { get; set; }
     public Dictionary<string, int> Sources { get; set; } = [];
     public List<ElementDto> Elements { get; set; } = [];
@@ -224,6 +225,7 @@ public sealed class SnapshotDto
 {
     public string Id { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
+    public string? Environment { get; set; }
     public bool IsBase { get; set; }
     public int Elements { get; set; }
     public int Relations { get; set; }

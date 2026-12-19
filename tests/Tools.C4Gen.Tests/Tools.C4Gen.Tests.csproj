@@ -9,6 +9,7 @@
     <ProjectReference Include="..\..\src\Tools.C4Gen.Core\Tools.C4Gen.Core.csproj" />
     <ProjectReference Include="..\..\src\Tools.C4Gen.Analyzer.Factorio\Tools.C4Gen.Analyzer.Factorio.csproj" />
     <ProjectReference Include="..\..\src\Tools.C4Gen.Analyzer.Node\Tools.C4Gen.Analyzer.Node.csproj" />
+    <ProjectReference Include="..\..\src\Tools.C4Gen.Cli\Tools.C4Gen.Cli.csproj" ReferenceOutputAssembly="false" Private="false" />
     <PackageReference Include="Microsoft.Build.Locator" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
@@ -17,6 +18,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="../../src/Tools.C4Gen.Desktop/Services/ProfileStore.cs" Link="Desktop/ProfileStore.cs" />
+    <Compile Include="../../src/Tools.C4Gen.Desktop/Services/WorkerClient.cs" Link="Desktop/WorkerClient.cs" />
     <Compile Include="../../src/Tools.C4Gen.Desktop/ViewModels/ModelSummary.cs" Link="Desktop/ModelSummary.cs" />
     <Compile Include="../../src/Tools.C4Gen.Desktop/Services/ViewNavigation.cs" Link="Desktop/ViewNavigation.cs" />
     <Compile Include="../../src/Tools.C4Gen.Desktop/ViewModels/RuleSave.cs" Link="Desktop/RuleSave.cs" />

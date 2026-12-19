@@ -36,6 +36,7 @@ public sealed class WorkerClient : IAsyncDisposable
             ["cmd"] = "generate",
             ["inputs"] = new JsonArray(JsonValue.Create(profile.Root)),
             ["config"] = ConfigArg(profile),
+            ["environment"] = profile.Environment,
             ["out"] = string.IsNullOrWhiteSpace(profile.OutputDir) ? null : profile.OutputDir,
             ["check"] = check,
             ["noCache"] = noCache,
@@ -50,6 +51,7 @@ public sealed class WorkerClient : IAsyncDisposable
             ["cmd"] = "scaffold",
             ["inputs"] = new JsonArray(JsonValue.Create(profile.Root)),
             ["config"] = ConfigArg(profile),
+            ["environment"] = profile.Environment,
         }, progress, ct);
         return reply.Deserialize<ScaffoldResult>(Json) ?? new ScaffoldResult();
     }
@@ -62,6 +64,7 @@ public sealed class WorkerClient : IAsyncDisposable
             ["ref"] = reference,
             ["inputs"] = new JsonArray(JsonValue.Create(profile.Root)),
             ["config"] = ConfigArg(profile),
+            ["environment"] = profile.Environment,
         }, null, ct);
         return reply["text"]?.GetValue<string>() ?? "";
     }
@@ -141,6 +144,7 @@ public sealed class WorkerClient : IAsyncDisposable
         ["analyzers"] = Analyzers,
         ["inputs"] = new JsonArray(JsonValue.Create(profile.Root)),
         ["config"] = ConfigArg(profile),
+        ["environment"] = profile.Environment,
         ["out"] = string.IsNullOrWhiteSpace(profile.OutputDir) ? null : profile.OutputDir,
     };
 

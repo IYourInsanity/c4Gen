@@ -99,13 +99,26 @@ public sealed partial class ChangesViewModel(WorkerClient worker, Func<Profile?>
         await CompareAsync();
     }
 
+    public string? EnvironmentWarning
+    {
+        get
+        {
+            if (From?.Environment is not { } before || To?.Environment is not { } after ||
+                string.Equals(before, after, StringComparison.OrdinalIgnoreCase)) return null;
+            static string Label(string name) => name.Length == 0 ? "без приоритета" : name;
+            return $"Разные окружения: {Label(before)} → {Label(after)}. Адреса и маршруты могли измениться без правок кода.";
+        }
+    }
+
     partial void OnFromChanged(SnapshotDto? value)
     {
+        OnPropertyChanged(nameof(EnvironmentWarning));
         if (!loading) _ = CompareAsync();
     }
 
     partial void OnToChanged(SnapshotDto? value)
     {
+        OnPropertyChanged(nameof(EnvironmentWarning));
         if (!loading) _ = CompareAsync();
     }
 

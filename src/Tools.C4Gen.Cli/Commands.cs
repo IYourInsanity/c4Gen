@@ -67,6 +67,7 @@ internal static class Commands
     {
         Inputs = o.Inputs,
         ConfigPath = o.ConfigPath,
+        EnvironmentOverride = o.EnvironmentOverride,
         OutputDir = o.OutputDir,
         Check = check,
         NoCache = o.NoCache,
@@ -96,6 +97,7 @@ internal static class Commands
         var result = C4GenEngine.Run(EngineOptionsOf(options, check), ConsoleProgress(options.Verbose), ct);
 
         Console.WriteLine($"Корень:    {result.RootDir}");
+        Console.WriteLine($"Окружение: {result.Config.Scan.Environment ?? "без приоритета"}");
         Console.WriteLine($"Конфиг:    {result.ConfigPath ?? "(нет — умолчания; c4gen init создаст)"}");
         Console.WriteLine($"Кэш:       {result.CacheHits} из кэша, {result.CacheMisses} разобрано");
         if (result.Diagnostics.SourcesUsed.Count > 0)

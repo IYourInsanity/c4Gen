@@ -27,7 +27,8 @@ internal sealed record CliOptions(
     bool Watch = false,
     bool NewOnly = false,
     bool Apply = false,
-    bool All = false)
+    bool All = false,
+    string? EnvironmentOverride = null)
 {
     private static readonly Dictionary<string, Command> Commands = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -57,6 +58,7 @@ internal sealed record CliOptions(
     public static CliOptions? Parse(string[] args)
     {
         var command = Command.Generate;
+        string? environment = null;
         string? output = null, config = null, argument = null;
         var inputs = new List<string>();
         bool snapshot = false, noCache = false, verbose = false, write = false;
@@ -88,6 +90,14 @@ internal sealed record CliOptions(
                     break;
                 case "-c" or "--config" when i + 1 < args.Length:
                     config = args[++i];
+                    break;
+                case "--environment":
+                    if (i + 1 == args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith('-'))
+                    {
+                        Console.Error.WriteLine("Укажите имя окружения после --environment.");
+                        return null;
+                    }
+                    environment = args[++i].Trim();
                     break;
                 case "--json" or "--snapshot":
                     snapshot = true;
@@ -197,8 +207,14 @@ internal sealed record CliOptions(
             return null;
         }
         if (inputs.Count == 0) inputs.Add(Directory.GetCurrentDirectory());
+        // worker получает выбор профиля только в запросе Desktop.
+        if (command != Command.Worker && environment is null)
+        {
+            var variable = Environment.GetEnvironmentVariable("C4GEN_ENVIRONMENT");
+            if (!string.IsNullOrWhiteSpace(variable)) environment = variable.Trim();
+        }
         return new CliOptions(command, inputs.Select(p => Path.GetFullPath(p)).ToList(), output, config, argument, snapshot, noCache, verbose, write, from, to,
-            noPackages, accept, failOn, minSeverity, analyzers, code, only, name, where, limit, watch, newOnly, apply, all);
+            noPackages, accept, failOn, minSeverity, analyzers, code, only, name, where, limit, watch, newOnly, apply, all, environment);
     }
 
     public static void PrintUsage() => Console.WriteLine("""
@@ -264,6 +280,7 @@ internal sealed record CliOptions(
           c4gen worker                       режим для Desktop: JSON-строки через stdin/stdout
 
         Параметры:
+          --environment  имя окружения (приоритет: флаг, C4GEN_ENVIRONMENT, конфиг)
           -c, --config   путь к c4gen.json (по умолчанию — в папке)
           -o, --out      папка модели (по умолчанию output из конфига или <папка>/docs/c4)
           --no-cache     разобрать всё заново (кэш фактов — <out>/.c4gen/cache.json)
