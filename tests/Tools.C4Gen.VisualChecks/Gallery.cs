@@ -65,8 +65,8 @@ internal sealed class Gallery(string output)
                     // группа видна целиком: правило, название и счётчик в пределах окна
                     var group = main.Quality.Groups[0];
                     var rule = controls.OfType<TextBlock>().FirstOrDefault(t => t.DataContext == group && t.Text == group.RuleId);
-                    var summary = controls.OfType<TextBlock>().FirstOrDefault(t => t.DataContext == group && t.Text == group.Summary);
-                    if (rule is null || summary is null || summary.TranslatePoint(new Point(summary.ActualWidth, 0), surface).X > width)
+                    var count = controls.OfType<TextBlock>().FirstOrDefault(t => t.DataContext == group && t.Text == group.Summary);
+                    if (rule is null || count is null || count.TranslatePoint(new Point(count.ActualWidth, 0), surface).X > width)
                         LayoutError($"{id} · группа находок не видна целиком");
                     if (!controls.OfType<TextBlock>().Any(t => t.DataContext is FacetItem))
                         LayoutError($"{id} · не видно фасетов");
