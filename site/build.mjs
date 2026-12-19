@@ -171,6 +171,7 @@ function layout({ title, body, current, toc = '', pager = '' }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(full)}</title>
 <meta name="description" content="${escape(site.description)}">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%2326A69A%22/%3E%3Ctext x=%2216%22 y=%2221%22 font-size=%2213%22 font-family=%22sans-serif%22 font-weight=%22800%22 text-anchor=%22middle%22 fill=%22%23381E72%22%3EC4%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body class="${current === 'index' ? 'home' : 'doc'}">
@@ -221,7 +222,7 @@ site.pages.forEach((page, index) => {
 const home = readFileSync(join(root, site.home), 'utf8')
   .replace('<!-- guides -->', site.pages.map((p) => {
     const md = readFileSync(join(root, p.src), 'utf8');
-    const lead = md.split('\n').find((l) => l.trim() && !l.startsWith('#')) ?? '';
+    const lead = md.split('\n').find((l) => l.trim() && !/^(#|\||```|>|!\[)/.test(l)) ?? '';
     const text = inline(lead.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1'), p.src).replace(/<[^>]+>/g, '');
     const short = text.length > 150 ? text.slice(0, text.lastIndexOf(' ', 150)) + '…' : text;
     return `<a class="card" href="${p.slug}.html"><h3>${escape(p.nav)}</h3><p>${short}</p></a>`;

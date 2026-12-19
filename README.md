@@ -70,7 +70,7 @@ src/Tools.C4Gen.Desktop/bin/Release/net10.0-windows/c4gen-desktop.exe
 | `c4gen rules test` | Проверка правил проекта на Lua |
 | `c4gen diagnose` | Обезличенный отчёт, если c4gen ошибся |
 
-Полный список с параметрами — `c4gen help`.
+Общие параметры: `-c c4gen.json`, `-o docs/c4`, `--environment <имя>`, `--no-cache`, `-v`. Полный список — `c4gen help`.
 
 ## Разработка
 

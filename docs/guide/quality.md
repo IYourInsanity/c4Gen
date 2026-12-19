@@ -23,7 +23,9 @@
 | DEP001 / DEP002 | Уязвимые пакеты NuGet и npm | по уязвимости |
 | NET001–NET009 | Код .NET: двойная запись, связь слайсов, `async void`, `.Result`, `new HttpClient()`, пустой `catch` и другие | warning или info |
 
-На стенде Acme специально есть два нарушения: шлюз тянет внутренности Payments (ARCH004) и Payments публикует событие без Outbox (MSG001).
+На стенде Acme находок пять, и все оставлены намеренно: внешний шлюз тянет внутренности Payments (ARCH004), Payments публикует событие без Outbox (MSG001), фронт вызывает `/api/reports/monthly`, которого нет ни в шлюзах, ни в спеках (API001), и ходит в History в обход шлюза (API002), а у фронта нет lock-файла (NODE002 от анализатора Node.js).
+
+![Вкладка «Качество» в Desktop на Acme](images/desktop-quality.png)
 
 ## Команды
 

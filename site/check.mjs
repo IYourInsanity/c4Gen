@@ -58,7 +58,7 @@ if (process.argv.includes('--serve')) {
     const html = await res.text();
     pages.set(url, html);
     for (const [, attr, value] of html.matchAll(/\s(href|src)="([^"]*)"/g)) {
-      if (/^(https?:|mailto:)/.test(value) && !value.startsWith(origin)) continue;
+      if (value.startsWith("data:") || (/^(https?:|mailto:)/.test(value) && !value.startsWith(origin))) continue;
       if (value.startsWith('/') && !value.startsWith(base)) { errors.push(`${url.replace(origin, '')}: абсолютная ссылка мимо ${base}: ${value}`); continue; }
       const target = new URL(value, url);
       if (target.hash) anchors.push({ from: url, target: target.href });

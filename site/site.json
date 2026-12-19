@@ -65,6 +65,14 @@
     {
       "src": "docs/guide/images/acme-payments-components.png",
       "to": "images/acme-payments-components.png"
+    },
+    {
+      "src": "docs/guide/images/desktop-summary.png",
+      "to": "images/desktop-summary.png"
+    },
+    {
+      "src": "docs/guide/images/desktop-quality.png",
+      "to": "images/desktop-quality.png"
     }
   ]
 }
