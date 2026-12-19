@@ -1,30 +1,53 @@
-# Первый запуск в GitHub
+# Git, pull request и Windows CI
 
-Исходный снимок v59 включает изменения v57–v59. Общая сборка и тесты ещё не подтверждены. Истории Git в архиве нет.
+## Ветки
 
-## Первый коммит
-
-Создайте пустой приватный репозиторий `c4gen` на GitHub без README, лицензии и .gitignore. Распакуйте ZIP в новую папку. Откройте в ней PowerShell рядом с `Tools.C4Gen.slnx`. Замените OWNER на имя пользователя или организации.
+`main` — единственная долгоживущая ветка. Каждая согласованная задача — своя ветка от свежего `main`:
 
 ```powershell
-git init -b main
-git add --all
-git status --short
-git commit -m "c4gen v59 — исходный снимок и проверка на Windows"
-git remote add origin https://github.com/OWNER/c4gen.git
-git push -u origin main
+git switch main
+git pull
+git switch -c v73-environment        # задача бэклога: vNN-тема; документация — docs/тема
 ```
 
-Перед коммитом проверьте список файлов. В нём должны быть `.github/workflows/check.yml`, `tests/fixtures/Acme/c4gen.json` и тестовый `tests/fixtures/NodeApps/apps/web/.env`. В последнем оставляйте только искусственные значения для NODE004. Не подставляйте рабочие данные. Если Git сообщает об отсутствии имени или почты, настройте `git config user.name` и `git config user.email` для этого репозитория.
+Запишите исходный SHA (`git rev-parse HEAD`) в бэклог или описание PR: по нему видно, от какого состояния начата работа. Параллельные ветки от одного `main` правят общие файлы (`MainWindow.xaml`, `Theme.xaml`, навигацию) минимально, чтобы слияние было простым. Если `main` ушёл вперёд, влейте его в свою ветку (`git merge origin/main`) и прогоните проверку заново.
 
-## Проверка
+## Проверка перед PR
 
-На Windows установите стабильный .NET 10 SDK и PowerShell 7. Запустите `pwsh ./check.ps1` из корня. Выбор SDK ограничен веткой 10.0 в `global.json`. Скрипт собирает решение вместе с Desktop и запускает xUnit. Проверьте интерфейс отдельно по разделам Д и И4 в `docs/backlog.md`.
+На Windows с .NET 10 SDK и PowerShell 7 из корня репозитория:
 
-В GitHub откройте Actions → c4gen. Задание Windows / .NET 10 запускается при отправке в main, при открытии и обновлении pull request в main и вручную через Run workflow. При наличии `check.log` он сохраняется в артефакте `c4gen-check` на 7 дней. Если проверка остановилась до запуска скрипта, смотрите журнал шага. Для приватного репозитория проверьте доступность GitHub Actions и лимит минут Windows.
+```powershell
+pwsh ./check.ps1                     # сборка и все тесты; в check.log — только ошибки и упавшие тесты
+pwsh ./check.ps1 -Filter RegistryTests
+dotnet run --no-build --project tests/Tools.C4Gen.VisualChecks   # снимки Desktop на Acme в artifacts/desktop
+```
 
-## Следующие итерации
+Выбор SDK ограничен веткой 10.0 в `global.json`. Desktop (WPF) собирается только на Windows.
 
-После успешной проверки исходного снимка можно отметить его тегом `v59`. Для очередной согласованной задачи создайте ветку от актуальной main, например `git switch -c feature/v60`. Отправьте ветку и откройте pull request. Перед слиянием проверьте результат CI и ручные сценарии. Защиту main и обязательную проверку Windows / .NET 10 владелец настраивает в GitHub, если они доступны в его тарифе.
+## Pull request
 
-Для работы Codex предоставьте доступ только к выбранному репозиторию. Правила для работы в ветке находятся в `AGENTS.md`.
+1. Отправьте ветку: `git push -u origin <ветка>`.
+2. Откройте PR в `main`. В описании — что сделано, исходный SHA, ссылка на запуск CI и что проверить вручную.
+3. Дождитесь зелёного **c4gen → Windows / .NET 10**.
+4. Владелец проверяет и сливает PR сам.
+
+## Windows CI
+
+Workflow `.github/workflows/check.yml`, задание **Windows / .NET 10**:
+
+| Когда запускается | Что делает |
+|---|---|
+| Push в `main`, открытие и обновление PR в `main`, вручную (Run workflow) | `./check.ps1`, затем визуальные проверки Desktop на Acme |
+
+Артефакты хранятся 7 дней:
+
+- `c4gen-check` — `check.log`;
+- `c4gen-desktop` — галерея снимков Desktop (`index.html`) и диагностика привязок. Что проверяется, описано в [desktop-checks.md](desktop-checks.md).
+
+Если проверка остановилась до запуска скрипта, смотрите журнал шага. Строки `binding: …` в журнале VisualChecks — ошибки привязок WPF. Ручной запуск на ветке без PR: Actions → c4gen → Run workflow → выбрать ветку.
+
+Workflow `.github/workflows/docs-demo.yml` прогоняет демо на Acme для документации и сайта: быстрый старт, сквозной пример, PNG схем и сборку сайта (см. [site/README.md](../site/README.md)).
+
+## Историческая справка: первый снимок v59
+
+До переезда в GitHub версии передавались архивами `c4gen-vNN.zip`. Репозиторий начат с исходного снимка v59 (изменения v57–v59) без истории Git: ZIP распаковали в новую папку, сделали первый коммит в `main` и проверили его в GitHub Actions (587 из 587 тестов). Правила про архивы в `PROMPT.md` относятся к работе в чате без доступа к репозиторию.

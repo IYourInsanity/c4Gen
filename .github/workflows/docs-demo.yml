@@ -1,0 +1,98 @@
+name: docs-demo
+
+# Демо c4gen на Acme для документации и сайта: быстрый старт, сквозной пример, PNG схем, сборка сайта.
+# Артефакты сохраняются; PNG дополнительно печатаются в журнал base64 (между PNG-BEGIN и PNG-END).
+on:
+  push:
+    branches: [docs/presentation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux / CLI, LikeC4, сайт
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Браузер для экспорта PNG
+        run: npx -y playwright install --with-deps chromium
+      - name: Демо на Acme
+        shell: pwsh
+        run: ./site/demo/acme-demo.ps1 -Png -Out "$env:RUNNER_TEMP/demo"
+      - name: PNG в журнал
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'demo/png'
+          if (Test-Path $dir) {
+            Get-ChildItem $dir -Recurse -Filter *.png | ForEach-Object {
+              $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+              Write-Host "PNG-BEGIN $([IO.Path]::GetRelativePath($dir, $_.FullName))"
+              for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i)) }
+              Write-Host 'PNG-END'
+            }
+          }
+      - name: Сайт
+        run: |
+          node site/build.mjs
+          node site/check.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: docs-demo-linux
+          path: |
+            ${{ runner.temp }}/demo/png
+            site/dist
+          if-no-files-found: warn
+          retention-days: 7
+
+  windows:
+    name: Windows / быстрый старт и Desktop
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Демо на Acme
+        shell: pwsh
+        run: ./site/demo/acme-demo.ps1 -Out "$env:RUNNER_TEMP/demo"
+      - name: Сборка Desktop
+        shell: pwsh
+        run: dotnet build Tools.C4Gen.slnx -nologo -v:q
+      - name: Снимки Desktop на Acme
+        shell: pwsh
+        timeout-minutes: 10
+        run: dotnet run --no-build --project tests/Tools.C4Gen.VisualChecks
+      - name: PNG в журнал
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($name in 'summary', 'quality', 'elements') {
+            $file = "artifacts/desktop/$name.png"
+            if (-not (Test-Path $file)) { Write-Host "нет $file"; continue }
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file))
+            Write-Host "PNG-BEGIN desktop/$name.png"
+            for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i)) }
+            Write-Host 'PNG-END'
+          }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: docs-demo-desktop
+          path: artifacts/desktop/
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,24 @@
+{
+  "title": "c4gen",
+  "description": "Архитектурная схема C4 из исходного кода: модель LikeC4 с доказательствами связей.",
+  "basePath": "/c4gen-site/",
+  "out": "site/dist",
+  "home": "site/src/home.html",
+  "pages": [
+    { "src": "docs/guide/quick-start.md", "slug": "quick-start", "nav": "Быстрый старт" },
+    { "src": "docs/guide/walkthrough.md", "slug": "walkthrough", "nav": "Сквозной пример" },
+    { "src": "docs/guide/reading.md", "slug": "reading", "nav": "Как читать схему" },
+    { "src": "docs/guide/config.md", "slug": "config", "nav": "Конфигурация и поправки" },
+    { "src": "docs/guide/rules.md", "slug": "rules", "nav": "Правила на Lua" },
+    { "src": "docs/guide/quality.md", "slug": "quality", "nav": "Качество и Sonar" },
+    { "src": "docs/guide/ci.md", "slug": "ci", "nav": "c4gen в CI" },
+    { "src": "docs/guide/troubleshooting.md", "slug": "troubleshooting", "nav": "Диагностика и ограничения" }
+  ],
+  "aliases": {
+    "docs/guide/README.md": "index.html"
+  },
+  "assets": [
+    { "src": "site/src/style.css", "to": "assets/style.css" },
+    { "src": "docs/guide/images/acme-containers.png", "to": "images/acme-containers.png" }
+  ]
+}
