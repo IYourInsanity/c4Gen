@@ -13,31 +13,6 @@ using Tools.C4Gen.Protocol;
 
 namespace Tools.C4Gen.Desktop.ViewModels;
 
-/// <summary>Поле формы настроек анализатора — из JSON Schema его манифеста (config.schema).</summary>
-public sealed partial class AnalyzerSetting : ObservableObject
-{
-    public required string Name { get; init; }
-    public required string Title { get; init; }
-    public string? Description { get; init; }
-    /// <summary>text | number | bool | enum | list (массив строк, по одной на строку) | json (объекты и массивы объектов).</summary>
-    public required string Kind { get; init; }
-    public List<string> Options { get; init; } = [];
-    public string? Default { get; init; }
-
-    [ObservableProperty]
-    private string text = "";
-
-    [ObservableProperty]
-    private bool flag;
-
-    public bool IsText => Kind is "text" or "number";
-    public bool IsBool => Kind == "bool";
-    public bool IsEnum => Kind == "enum";
-    /// <summary>Многострочное поле: список (по значению на строку) или JSON.</summary>
-    public bool IsMultiline => Kind is "list" or "json";
-    public string Hint => Default is null ? Description ?? "" : $"{Description} По умолчанию: {Default}.".Trim();
-}
-
 /// <summary>Анализатор экосистемы: что установлено, что участвует, доверие, настройки и итог последнего запуска.</summary>
 public sealed partial class AnalyzerRow : ObservableObject
 {
@@ -70,12 +45,61 @@ public sealed partial class AnalyzerRow : ObservableObject
     public string Trust { get; set; } = "";
     public bool CanTrust => Trust == "не доверен";
     public bool IsTrusted => Trust == "доверен";
-    public List<AnalyzerSetting> Settings { get; set; } = [];
-    public bool HasSettings => Settings.Count > 0;
     public bool HasDetails => Details.Count > 0;
     /// <summary>Счётчики есть: из фрагмента или из журнала запуска (.NET в обычном режиме).</summary>
     public bool HasCounts { get; set; }
     public string Counts => FragmentPath is null && !HasCounts ? "—" : $"{Units} ед. · {Elements} эл. · {Relations} св. · {Contracts} контр. · {Findings} нах.";
+    /// <summary>Участвует в профиле (analyzers.&lt;id&gt;.enabled или найден в папке) — переключатель в строке списка.</summary>
+    public bool Enabled { get; set; }
+    public bool CanToggle => Id != "?";
+    /// <summary>Вторая строка в списке: итог последнего запуска или почему не участвует.</summary>
+    public string Line => Tone == "on" && (FragmentPath is not null || HasCounts) ? $"{Id} · {Elements} эл. · {Relations} св. · {LastRun}" : $"{Id} · {State}";
+    public string DiagnosticsTitle => $"Диагностика · {Details.Count}";
+
+    // ---------------------------------------------------------------- форма настроек (0.7.24)
+
+    /// <summary>Группы и поля из схемы манифеста (Core); пусто — у анализатора нет схемы настроек.</summary>
+    public IReadOnlyList<SettingGroup> Schema { get; set; } = [];
+    /// <summary>analyzers.&lt;id&gt;.settings на момент чтения (копия).</summary>
+    public JsonObject? Current { get; set; }
+    /// <summary>Схема объявлена, но не найдена или не читается.</summary>
+    public string? SettingsProblem { get; set; }
+    public List<SettingGroupViewModel> Groups { get; private set; } = [];
+    public bool HasSettings => Groups.Count > 0;
+    /// <summary>Ключи settings вне схемы: форма их не показывает и не меняет.</summary>
+    public string? UnknownKeys { get; private set; }
+
+    [ObservableProperty]
+    private SettingGroupViewModel? selectedGroup;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SettingsTitle))]
+    private int unsavedCount;
+
+    public string SettingsTitle => UnsavedCount > 0 ? $"Настройки · {UnsavedCount} изм." : "Настройки";
+
+    /// <summary>Поля формы по схеме; <paramref name="apply"/> пишет один ключ (путь внутри settings).</summary>
+    public void BuildForm(Func<string, JsonNode?, string?> apply, string? note, Func<SettingGroup, bool> hasNote, string? group)
+    {
+        Groups = Schema.Select(g => new SettingGroupViewModel(g.Title,
+            g.Fields.Select(f => new SettingFieldViewModel(f, AnalyzerSettingsForm.Value(Current, f), apply)).ToList(),
+            hasNote(g) ? note : null)).ToList();
+        var unknown = AnalyzerSettingsForm.Unknown(Current, Schema);
+        UnknownKeys = unknown.Count == 0 ? null
+            : $"В settings есть ключи вне схемы анализатора: {string.Join(", ", unknown)}. Форма их не показывает и сохраняет как есть.";
+        SelectedGroup = Groups.FirstOrDefault(g => g.Title == group) ?? Groups.FirstOrDefault();
+    }
+
+    /// <summary>Точки несохранённого и значения после «Вернуть» или правки снаружи.</summary>
+    public void Sync(JsonObject? settings, Func<string, bool> unsaved)
+    {
+        foreach (var group in Groups)
+        {
+            foreach (var field in group.Fields) field.Sync(settings);
+            group.ShowUnsaved(unsaved);
+        }
+        UnsavedCount = Groups.Sum(g => g.Fields.Count(f => f.IsUnsaved));
+    }
 }
 
 /// <summary>
@@ -113,7 +137,14 @@ public sealed partial class AnalyzersViewModel : ObservableObject
     /// <summary>Перечитать точки строк после пересчёта несохранённого.</summary>
     public void ShowChanges()
     {
-        foreach (var row in Analyzers) row.HasChanges = HasChanges?.Invoke(row.Id) == true;
+        var paths = UnsavedPaths?.Invoke().ToList() ?? [];
+        var config = profile()?.EffectiveConfigPath is { } path ? editorConfig(path) : null;
+        foreach (var row in Analyzers)
+        {
+            row.HasChanges = HasChanges?.Invoke(row.Id) == true;
+            if (config is not null) row.Current = config.Analyzers.GetValueOrDefault(row.Id)?.Settings?.DeepClone() as JsonObject;
+            row.Sync(row.Current, key => paths.Any(p => IsUnder(p, row.Id, key)));
+        }
     }
 
     [ObservableProperty]
@@ -151,6 +182,7 @@ public sealed partial class AnalyzersViewModel : ObservableObject
         // конфиг редактора (в том числе несохранённый) — снимком: Load идёт в фоне
         var snapshot = configPath is null ? null : editorConfig(configPath)?.SerializeMinimal();
         var selected = SelectedAnalyzer?.Id;
+        var group = SelectedAnalyzer?.SelectedGroup?.Title;
         var bundled = BundledRoot();
         IsLoading = true;
         try
@@ -159,9 +191,12 @@ public sealed partial class AnalyzersViewModel : ObservableObject
             Analyzers.Clear();
             foreach (var row in rows)
             {
-                row.HasChanges = HasChanges?.Invoke(row.Id) == true;
+                var current = row;
+                row.BuildForm((path, value) => ApplySetting(current, path, value), CodeAnalysisNote, g => IsCodeAnalysis(current, g),
+                    row.Id == selected ? group : null);
                 Analyzers.Add(row);
             }
+            ShowChanges();
             SelectedAnalyzer = Analyzers.FirstOrDefault(a => a.Id == selected) ?? Analyzers.FirstOrDefault();
             var on = rows.Count(r => r.Tone == "on");
             Summary = $"участвует {on} из {rows.Count}" + (outDir is null ? "" : $" · фрагменты: {Path.Combine(outDir, ".c4gen", "fragments")}");
@@ -273,8 +308,14 @@ public sealed partial class AnalyzersViewModel : ObservableObject
                 Description = manifest?.Description,
                 ManifestPath = manifestPath,
                 Trust = trust,
-                Settings = manifest is null ? [] : SettingsForm(manifest, settings?.Settings),
+                Enabled = enabled,
+                Current = settings?.Settings?.DeepClone() as JsonObject,
             };
+            if (manifest is not null)
+            {
+                row.Schema = AnalyzerSettingsForm.Load(manifest, out var schemaProblem);
+                row.SettingsProblem = schemaProblem;
+            }
             if (trust == "не доверен" && enabled && !fromFragment)
             {
                 row.Details.Add("Не запустится, пока ему не доверят: это исполняемый код не из поставки c4gen. Проверьте папку и нажмите «Доверять».");
@@ -325,7 +366,8 @@ public sealed partial class AnalyzersViewModel : ObservableObject
                 row.Details.Add("Фрагмента ещё нет: запустите генерацию — .NET, как и остальные анализаторы, отдаст фрагмент в .c4gen/fragments.");
             }
             if (!enabled && hasManifest && settings is null)
-                row.Details.Add($"В папке профиля нет его файлов ({string.Join(", ", manifest?.Detect?.Files ?? [])}). Подключить явно — заполните настройки ниже и сохраните.");
+                row.Details.Add($"В папке профиля нет его файлов ({string.Join(", ", manifest?.Detect?.Files ?? [])}). Подключить явно — переключатель в списке или настройки во вкладке «Настройки».");
+            if (row.SettingsProblem is not null) row.Details.Add("настройки: " + row.SettingsProblem);
             rows.Add(row);
         }
 
@@ -356,113 +398,56 @@ public sealed partial class AnalyzersViewModel : ObservableObject
 
     // ================================================================== форма настроек
 
-    /// <summary>Поля по JSON Schema из config.schema манифеста: строки, числа, флаги, перечисления, списки строк, JSON (объекты).</summary>
-    internal static List<AnalyzerSetting> SettingsForm(AnalyzerManifest manifest, JsonObject? current)
+    /// <summary>
+    /// Одно поле формы → модель конфига редактора (analyzers.&lt;id&gt;.settings.&lt;путь&gt;); сохранение — общей полосой
+    /// (0.7.17). Список не перечитывается: фокус и набор в поле не сбиваются.
+    /// </summary>
+    private string? ApplySetting(AnalyzerRow row, string path, JsonNode? value)
     {
-        if (manifest.Config?.Schema is not { Length: > 0 } schemaFile || manifest.Directory is null) return [];
-        var path = Path.Combine(manifest.Directory, schemaFile);
-        if (!File.Exists(path)) return [];
-        JsonObject? properties;
-        try
-        {
-            properties = JsonNode.Parse(File.ReadAllText(path))?["properties"] as JsonObject;
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-        if (properties is null) return [];
-
-        var form = new List<AnalyzerSetting>();
-        foreach (var (name, node) in properties)
-        {
-            if (node is not JsonObject property) continue;
-            string? Text(string key) => property[key] is JsonValue v && v.TryGetValue<string>(out var t) ? t : null;
-            var type = Text("type");
-            var options = property["enum"] is JsonArray values ? values.Select(v => v?.ToString() ?? "").ToList() : [];
-            var itemType = property["items"] is JsonObject items && items["type"] is JsonValue it && it.TryGetValue<string>(out var t) ? t
-                : property["items"] is JsonObject { } enumItems && enumItems["enum"] is JsonArray ? "string" : null;
-            var kind = options.Count > 0 ? "enum" : type switch
-            {
-                "boolean" => "bool",
-                "integer" or "number" => "number",
-                "string" => "text",
-                "array" when itemType == "string" => "list",
-                "array" or "object" => "json",
-                _ => null,
-            };
-            if (kind is null) continue;
-            var setting = new AnalyzerSetting
-            {
-                Name = name,
-                Title = Text("title") ?? name,
-                Description = Text("description"),
-                Kind = kind,
-                Options = options,
-                Default = property["default"]?.ToJsonString().Trim('"'),
-            };
-            var value = current?[name];
-            if (kind == "bool") setting.Flag = value is JsonValue b && b.TryGetValue<bool>(out var flag) ? flag : setting.Default == "true";
-            else if (kind == "list") setting.Text = value is JsonArray array ? string.Join("\n", array.Select(x => x?.ToString() ?? "")) : "";
-            else if (kind == "json") setting.Text = value?.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) ?? "";
-            else setting.Text = value?.ToJsonString().Trim('"') ?? "";
-            form.Add(setting);
-        }
-        return form;
+        if (profile() is null) return "профиль не выбран";
+        var edit = editConfig(c => ConfigChanges.SetAnalyzerSetting(c, row.Id, path, value));
+        if (edit.Kind == ConfigEditKind.Refused) return "не изменено: " + edit.Problem;
+        row.Current = AnalyzerSettingsForm.Set(row.Current, path, value?.DeepClone());
+        ShowChanges();
+        return null;
     }
 
-    /// <summary>Настройки в конфиг редактора: analyzers.&lt;id&gt;.settings (остальной конфиг не трогается).</summary>
-    [RelayCommand]
-    private void SaveSettings(AnalyzerRow? row)
+    /// <summary>Несохранённые пути анализаторов («analyzers.dotnet.settings.configFiles: … → …») — задаёт окно по полосе состояния.</summary>
+    public Func<IEnumerable<string>>? UnsavedPaths { get; set; }
+
+    /// <summary>Ключ (путь в settings анализатора) или вложенный в него — среди несохранённых.</summary>
+    internal static bool IsUnder(string change, string id, string path)
     {
-        row ??= SelectedAnalyzer;
-        if (row is null || profile() is null) return;
-        try
-        {
-            var settings = new JsonObject();
-            foreach (var s in row.Settings)
-            {
-                if (s.IsBool)
-                {
-                    if (s.Flag || s.Default == "true") settings[s.Name] = s.Flag;
-                }
-                else if (s.Kind == "list")
-                {
-                    var lines = s.Text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-                    if (lines.Length > 0) settings[s.Name] = new JsonArray(lines.Select(l => (JsonNode?)JsonValue.Create(l)).ToArray());
-                }
-                else if (s.Kind == "json")
-                {
-                    if (string.IsNullOrWhiteSpace(s.Text)) continue;
-                    try
-                    {
-                        settings[s.Name] = JsonNode.Parse(s.Text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-                    }
-                    catch (JsonException ex)
-                    {
-                        notify($"{row.Name}: поле «{s.Title}» — не JSON ({ex.Message}). Настройки не записаны.");
-                        return;
-                    }
-                }
-                else if (!string.IsNullOrWhiteSpace(s.Text))
-                {
-                    settings[s.Name] = s.Kind == "number" && double.TryParse(s.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number)
-                        ? JsonValue.Create(number)
-                        : JsonValue.Create(s.Text.Trim());
-                }
-            }
-            // ключи, которых нет в форме (массивы, объекты, чужие), сохраняются как были
-            var formKeys = row.Settings.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
-            Report(row.Name, $"настройки (analyzers.{row.Id}.settings)",
-                editConfig(c => ConfigChanges.SetAnalyzerSettings(c, row.Id, settings, formKeys)));
-        }
-        catch (JsonException ex)
-        {
-            notify($"{row.Name}: настройки не записаны — {ex.Message}");
-        }
+        var prefix = $"analyzers.{id}.settings.{path}";
+        return change.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            && (change.Length == prefix.Length || change[prefix.Length] is ':' or '.' or '[' or ' ');
     }
 
-    /// <summary>Итог правки конфига — в сообщение; применённая правка перечитывает список.</summary>
+    /// <summary>Пояснение у группы с настройками проверки кода: её запускает «Качество».</summary>
+    private static bool IsCodeAnalysis(AnalyzerRow row, SettingGroup group) =>
+        string.Equals(row.Id, FragmentBridge.AnalyzerId, StringComparison.OrdinalIgnoreCase)
+        && group.Fields.Any(f => f.Name == Tools.C4Gen.Quality.CodeAnalysisSettings.PackagesKey);
+
+    private const string CodeAnalysisNote =
+        "Проверку кода запускает «Качество» (кнопка «Проверить» и c4gen sonar). Здесь — какие пакеты и правила она берёт.";
+
+    // ================================================================== вкладки
+
+    /// <summary>0 — «Обзор», 1 — «Настройки», 2 — «Диагностика»; общая для всех анализаторов.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOverview), nameof(IsSettings), nameof(IsDiagnostics))]
+    private int selectedTab;
+
+    public bool IsOverview => SelectedTab is not (1 or 2);
+    public bool IsSettings => SelectedTab == 1;
+    public bool IsDiagnostics => SelectedTab == 2;
+
+    partial void OnSelectedTabChanged(int value)
+    {
+        if (value < 0) SelectedTab = 0;
+    }
+
+    /// <summary>Итог правки конфига — в сообщение; список перечитывается и при отказе (переключатель в строке вернётся).</summary>
     private void Report(string name, string what, ConfigEditResult edit)
     {
         notify(edit.Kind switch
@@ -470,7 +455,7 @@ public sealed partial class AnalyzersViewModel : ObservableObject
             ConfigEditKind.Pending => $"{name}: {what} — в конфиге, не сохранено: «Сохранить» внизу окна, Ctrl+S или F5.",
             _ => $"{name}: {what} — не изменено: {edit.Problem}",
         });
-        if (edit.Kind != ConfigEditKind.Refused) _ = RefreshAsync();
+        _ = RefreshAsync();
     }
 
     /// <summary>Выключить/включить анализатор в этом профиле (analyzers.&lt;id&gt;.enabled).</summary>
@@ -479,7 +464,7 @@ public sealed partial class AnalyzersViewModel : ObservableObject
     {
         row ??= SelectedAnalyzer;
         if (row is null || profile() is null) return;
-        var enable = row.Tone is "off" or "idle";
+        var enable = !row.Enabled;
         Report(row.Name, enable ? "включён" : "выключен", editConfig(c => ConfigChanges.SetAnalyzerEnabled(c, row.Id, enable)));
     }
 

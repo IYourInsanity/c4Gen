@@ -57,6 +57,20 @@ internal sealed class Gallery(string output)
                     LayoutError($"{id} · не видна выбранная запись справочника или образец");
                 continue;
             }
+            if (name.StartsWith("analyzers", StringComparison.Ordinal))
+            {
+                // список узкий, у выбранного — видимые вкладки; в настройках — поля справа от групп без прокрутки вбок
+                var list = controls.OfType<ListBox>().FirstOrDefault(l => l.DataContext is MainViewModel && l.ItemsSource is System.Collections.ObjectModel.ObservableCollection<AnalyzerRow>);
+                if (list is null || list.ActualWidth > 300) LayoutError($"{id} · список анализаторов не узкий");
+                if (name != "analyzers-overview")
+                {
+                    var fields = controls.OfType<TextBlock>().Where(t => t.DataContext is SettingFieldViewModel && t.Text == ((SettingFieldViewModel)t.DataContext).Title).ToArray();
+                    if (fields.Length == 0) LayoutError($"{id} · не видно полей настроек");
+                    if (fields.Any(t => t.TranslatePoint(new Point(t.ActualWidth, 0), surface).X > width))
+                        LayoutError($"{id} · поле настроек за правым краем");
+                }
+                continue;
+            }
             if (name.StartsWith("views", StringComparison.Ordinal))
             {
                 var node = controls.OfType<ListBox>().Select(l => l.DataContext).OfType<ViewsNode>().FirstOrDefault();

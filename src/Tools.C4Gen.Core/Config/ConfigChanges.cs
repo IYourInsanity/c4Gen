@@ -35,6 +35,18 @@ public static class ConfigChanges
         section.Settings = settings;
     }
 
+    /// <summary>
+    /// Одно поле формы настроек анализатора (0.7.24): значение по пути внутри analyzers.&lt;id&gt;.settings («configFiles»,
+    /// «events.baseTypes»); null — убрать ключ («↺ по умолчанию»). Остальные ключи settings не трогаются; раздела
+    /// analyzers.&lt;id&gt; нет и значение null — конфиг не меняется.
+    /// </summary>
+    public static void SetAnalyzerSetting(C4GenConfig config, string id, string path, JsonNode? value)
+    {
+        if (value is null && !config.Analyzers.ContainsKey(id)) return;
+        var section = Section(config, id);
+        section.Settings = Tools.C4Gen.Orchestration.AnalyzerSettingsForm.Set(section.Settings, path, value);
+    }
+
     private static AnalyzerConfig Section(C4GenConfig config, string id)
     {
         if (!config.Analyzers.TryGetValue(id, out var section)) config.Analyzers[id] = section = new AnalyzerConfig();

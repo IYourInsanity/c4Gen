@@ -66,6 +66,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Editor.LinksChanged += RefreshConfigIssues;
         Catalogs.Changed += Editor.RecheckLinks;
         Analyzers.HasChanges = id => Unsaved.All.Any(c => c.Page == NavPage.Analyzers && string.Equals(c.Section, id, StringComparison.OrdinalIgnoreCase));
+        Analyzers.UnsavedPaths = () => Unsaved.All.Where(c => c.Page == NavPage.Analyzers).Select(c => c.Text);
         Unsaved.Updated += Analyzers.ShowChanges;
         IssuesView = CollectionViewSource.GetDefaultView(Issues);
         Nav.Opened += OnPageOpened;
