@@ -300,6 +300,10 @@ public sealed class C4GenConfig
         TagDefinitions = DiagramCatalogs.LoadTags(baseDirectory);
     }
 
+    /// <summary>Значение из настроек без переопределения текущего запуска.</summary>
+    public string? ConfiguredEnvironment() =>
+        SourcesConfig.FromSettings(Analyzers.GetValueOrDefault(DotnetAnalyzerId)?.Settings).Environment;
+
     internal const string DotnetAnalyzerId = "dotnet";
 
     /// <summary>Включённые источники анализатора.</summary>

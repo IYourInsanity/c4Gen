@@ -109,6 +109,7 @@ internal static class Worker
             var options = new EngineOptions
             {
                 Inputs = inputs,
+                EnvironmentOverride = request["environment"]?.GetValue<string>(),
                 ConfigPath = request["config"]?.GetValue<string>(),
                 OutputDir = request["out"]?.GetValue<string>(),
                 Check = cmd != "generate" || request["check"]?.GetValue<bool>() == true,
@@ -330,6 +331,7 @@ internal static class Worker
             r.CacheHits,
             r.CacheMisses,
             r.SnapshotId,
+            environment = r.Config.Scan.Environment ?? "",
             Sources = d.SourcesUsed,
             Elements = r.Model.AllElements().Select(e => new
             {

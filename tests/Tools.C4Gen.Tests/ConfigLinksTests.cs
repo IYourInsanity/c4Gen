@@ -8,6 +8,17 @@ namespace Tools.C4Gen.Tests;
 /// </summary>
 public class ConfigLinksTests
 {
+    [Theory]
+    [InlineData("c4gen.example.jsonc")]
+    [InlineData("tests/fixtures/Acme/c4gen.json")]
+    public void Shipped_configs_load_and_pass_check_config(string relativePath)
+    {
+        var path = Fixture.RepoPath(relativePath);
+        var report = ConfigLinks.Report(path, File.ReadAllText(path), Path.GetDirectoryName(path)!);
+        Assert.False(report.Failed, report.Text);
+        C4GenConfig.Load(path);
+    }
+
     private static string AcmeText => File.ReadAllText(Path.Combine(Fixture.Path("Acme"), "c4gen.json"));
 
     private static C4GenConfig Acme() => C4GenConfig.Parse(AcmeText, Fixture.Path("Acme"), keepEmpty: true);

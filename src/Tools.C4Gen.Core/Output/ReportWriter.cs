@@ -7,7 +7,7 @@ namespace Tools.C4Gen.Output;
 /// <summary>c4gen-report.md: что найдено и что осталось разметить руками.</summary>
 public static class ReportWriter
 {
-    public static string Render(C4Model model, Diagnostics diag, string solutionName, int projectCount)
+    public static string Render(C4Model model, Diagnostics diag, string solutionName, int projectCount, string? environment = null)
     {
         var sb = new StringBuilder();
         var elements = model.AllElements().ToList();
@@ -15,6 +15,7 @@ public static class ReportWriter
 
         sb.Append($"# c4gen — отчёт по {solutionName}\n\n");
         sb.Append("## Сводка\n\n");
+        sb.Append($"- Окружение: {environment ?? "без приоритета"}\n");
         sb.Append($"- Проектов прочитано: {projectCount}\n");
         sb.Append($"- Систем: {Count("system")}, контейнеров: {Count("container")}, компонентов: {Count("component")} " +
                   $"(из них слайсов: {elements.Count(e => e.Tags.Contains("slice"))}), общих библиотек: {Count("library")}\n");

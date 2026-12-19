@@ -15,6 +15,15 @@ public sealed record EngineOptions
     /// <summary>Папка или .sln/.slnx (можно несколько). Корень — первая папка или папка первого солюшена.</summary>
     public required IReadOnlyList<string> Inputs { get; init; }
     public string? ConfigPath { get; init; }
+    /// <summary>null — из конфига, пустая строка — снять приоритет для этого запуска.</summary>
+    public string? EnvironmentOverride { get; init; }
+
+    internal void ApplyEnvironment(C4GenConfig config)
+    {
+        if (EnvironmentOverride is { } value)
+            config.Scan.Environment = string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+
     public string? OutputDir { get; init; }
     /// <summary>Только проверить актуальность, ничего не писать.</summary>
     public bool Check { get; init; }
@@ -260,6 +269,7 @@ public static class C4GenEngine
 
         // ---------------------------------------------------------------- discover
         var (config, configPath) = LoadConfig(options.ConfigPath, rootDir);
+        options.ApplyEnvironment(config);
         var diag = new Diagnostics();
         // источники, отданные другим анализаторам, выключаются так же, как disabled в настройках .NET
         foreach (var source in options.HandedOver.Where(s => config.Scan.IsEnabled(s))) config.Scan.Disabled.Add(source);
@@ -420,7 +430,7 @@ public static class C4GenEngine
             // в режиме анализаторов каталог API пишет сам анализатор dotnet: у оркестратора нет спек
             if (config.Advanced.ApiCatalog && !a.FromAnalyzers) ApiCatalogWriter.Write(outDir, projects.Values, model, diag);
             if (options.Snapshot && !a.FromAnalyzers) File.WriteAllText(Path.Combine(outDir, "c4gen.snapshot.json"), Output.Snapshot.Serialize(projects.Values));
-            snapshotId = SnapshotStore.Save(outDir, SnapshotStore.Create(model, generated));
+            snapshotId = SnapshotStore.Save(outDir, SnapshotStore.Create(model, generated, config.Scan.Environment));
         }
 
         var result = new EngineResult
@@ -442,7 +452,7 @@ public static class C4GenEngine
         };
         result.Registry = RegistryState.Compute(result);
         if (!options.Check)
-            File.WriteAllText(Path.Combine(outDir, "c4gen-report.md"), ReportWriter.Render(model, diag, landscapeName, projects.Count));
+            File.WriteAllText(Path.Combine(outDir, "c4gen-report.md"), ReportWriter.Render(model, diag, landscapeName, projects.Count, config.Scan.Environment));
         Report(EngineStage.Done, changes.Count == 0 ? "изменений нет" : $"изменено файлов: {changes.Count}");
         return result;
     }

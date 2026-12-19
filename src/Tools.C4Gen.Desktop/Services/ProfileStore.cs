@@ -16,6 +16,9 @@ public sealed class Profile
     /// <summary>Папка модели; пусто — из конфига или &lt;корень&gt;/docs/c4.</summary>
     public string? OutputDir { get; set; }
 
+    /// <summary>Не задано — конфиг, пустая строка — без приоритета, иначе имя окружения.</summary>
+    public string? Environment { get; set; }
+
     public string RootDirectory => Directory.Exists(Root) ? Root : Path.GetDirectoryName(Root) ?? Root;
 
     public string EffectiveConfigPath =>

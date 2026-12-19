@@ -27,6 +27,46 @@ public class AcmeFixtureTests : IDisposable
         Model.Relations.FirstOrDefault(r => r.Source == from && r.Target == to && r.Kind == kind);
 
     [Fact]
+    public void Snapshot_tracks_environment_even_when_generated_files_are_unchanged()
+    {
+        var first = result.Value;
+        Assert.Null(first.Config.Scan.Environment);
+        Assert.Equal("", SnapshotStore.Load(first.OutputDir, first.SnapshotId!)!.Environment);
+
+        var path = Path.Combine(copy.Path, "c4gen.json");
+        var json = Fixture.Json(path)!;
+        json["analyzers"]!["dotnet"]!["settings"]!["environment"] = "Staging";
+        File.WriteAllText(path, json.ToJsonString());
+        var options = new EngineOptions { Inputs = [copy.Path] };
+        var second = C4GenEngine.Run(options);
+        Assert.Equal("Staging", second.Config.Scan.Environment);
+        Assert.NotEqual(first.SnapshotId, second.SnapshotId);
+        Assert.Equal("Staging", SnapshotStore.Load(second.OutputDir, second.SnapshotId!)!.Environment);
+        Assert.Equal(second.SnapshotId, C4GenEngine.Run(options).SnapshotId);
+        Assert.Equal(new[] { "Staging", "" }, SnapshotStore.List(first.OutputDir).Select(s => s.Environment));
+    }
+
+    [Fact]
+    public void Snapshot_environment_matches_the_route_selected_by_the_analyzer()
+    {
+        var gateway = Path.Combine(copy.Path, "src", "Gateways", "Acme.InternalGateway");
+        var staging = File.ReadAllText(Path.Combine(gateway, "appsettings.json"))
+            .Replace("history-cluster", "payments-cluster").Replace("acme-history-api", "acme-payments-api");
+        File.WriteAllText(Path.Combine(gateway, "appsettings.Staging.json"), staging);
+        var path = Path.Combine(copy.Path, "c4gen.json");
+        var json = Fixture.Json(path)!;
+        json["analyzers"]!["dotnet"]!["settings"]!["environment"] = "Staging";
+        File.WriteAllText(path, json.ToJsonString());
+
+        var run = result.Value;
+        var snapshot = SnapshotStore.Load(run.OutputDir, run.SnapshotId!)!;
+        Assert.Equal("Staging", snapshot.Environment);
+        var routes = snapshot.Relations.Where(r => r.Source == Element("InternalGateway").Fqn && r.Kind == "proxy");
+        Assert.Equal(Element("Payments").Fqn, Assert.Single(routes).Target);
+        Assert.NotNull(Relation(Element("InternalGateway").Fqn, Element("Payments").Fqn, "proxy"));
+    }
+
+    [Fact]
     public void Containers_and_systems()
     {
         Assert.Equal(["ExternalGateway", "History", "InternalGateway", "Payments", "acme-portal"],
