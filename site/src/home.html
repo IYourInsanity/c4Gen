@@ -1,0 +1,71 @@
+<section class="hero">
+  <div class="hero-text">
+    <p class="eyebrow">.NET · React · LikeC4</p>
+    <h1>Архитектурная схема C4 из исходного кода</h1>
+    <p class="lead">c4gen читает солюшены .NET, конфиги сервисов, маршруты шлюзов, OpenAPI-спеки и фронты и строит модель LikeC4: системы, контейнеры и компоненты. У каждой связи есть доказательство — файл и строка.</p>
+    <p class="actions">
+      <a class="button big" href="quick-start.html">Быстрый старт</a>
+      <a class="button ghost big" href="walkthrough.html">Пример на Acme</a>
+    </p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="grid3">
+    <div>
+      <h2>Находит</h2>
+      <p>Сервисы, шлюзы YARP и Ocelot, фронты, базы, брокеры и IdP, а между ними HTTP, gRPC, маршруты, события и работу с ресурсами.</p>
+    </div>
+    <div>
+      <h2>Доказывает</h2>
+      <p><code>c4gen explain</code> показывает для каждой связи <code>файл:строка</code>. Связь, угаданная по имени, помечена <code>#inferred</code> и вынесена в отчёт.</p>
+    </div>
+    <div>
+      <h2>Остаётся актуальной</h2>
+      <p><code>c4gen check</code> в CI падает, если схема отстала от кода, а <code>c4gen analyze</code> — если в архитектуре появились новые нарушения.</p>
+    </div>
+  </div>
+</section>
+
+<section class="demo" id="demo">
+  <h2>Демо на Acme</h2>
+  <p>Acme — небольшой искусственный репозиторий из состава c4gen: два контура, шлюзы YARP и Ocelot, событие <code>PaymentCreated</code>, PostgreSQL, Keycloak, внешний партнёр и React-фронт. Схема ниже построена командой <code>c4gen</code> без ручной правки.</p>
+  <figure class="shot"><img src="images/acme-containers.png" alt="Внутренний контур демо-стенда Acme в LikeC4" loading="lazy"></figure>
+  <div class="grid2">
+    <div>
+      <h3>Откуда эта стрелка</h3>
+      <pre><code>$ c4gen explain Acme.Payments.Api
+  исходящие (5):
+    -[async]-> internal.history  «PaymentCreated»
+        • src/Services/History/Acme.History.Api/PaymentCreatedHandler.cs:7 — обрабатывает PaymentCreated
+        • src/Services/Payments/Acme.Payments.Application/Features/CreatePayment/CreatePaymentHandler.cs:13 — публикует PaymentCreated
+    -[uses]-> internal.payments_db  «читает/пишет»
+        • src/Services/Payments/Acme.Payments.Application/PaymentsDbContext.cs:5 — DbContext PaymentsDbContext
+    …</code></pre>
+      <p>Реальный вывод на Acme, сокращён. Каждая стрелка на схеме сводится к файлу и строке.</p>
+    </div>
+    <div>
+      <h3>Три состояния связи</h3>
+      <dl class="states">
+        <dt><span class="pill ok">подтверждена</span></dt>
+        <dd>Точный признак в коде или конфиге: хост совпал с сервисом, маршрут шлюза ведёт в кластер, событие опубликовано и обработано.</dd>
+        <dt><span class="pill guess">#inferred</span></dt>
+        <dd>Адресат угадан по похожему имени. Связь на схеме есть, но вынесена в отчёт на проверку.</dd>
+        <dt><span class="pill manual">ручная правка</span></dt>
+        <dd>Адрес в реестре <code>c4gen.json</code>, файл в <code>manual/</code> или правило на Lua. После повторной генерации догадка становится подтверждённой.</dd>
+      </dl>
+      <p><a href="walkthrough.html">Весь путь на Acme →</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="guides">
+  <h2>Гайды</h2>
+  <div class="cards">
+<!-- guides -->
+  </div>
+</section>
+
+<section class="band note">
+  <p>Для сборки нужен .NET 10 SDK. CLI работает на Windows, Linux и macOS, Desktop — на Windows. Готовых пакетов и релизов пока нет: c4gen собирается из исходников.</p>
+</section>
