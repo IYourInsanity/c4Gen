@@ -51,8 +51,8 @@
       <TextBlock DockPanel.Dock="Left" Text="Качество" Style="{StaticResource H1}" Margin="0,0,16,0" VerticalAlignment="Center" />
 
       <Grid DockPanel.Dock="Right">
-        <ToggleButton x:Name="more" Style="{StaticResource OutlinedPill}" Content="⋯" Padding="12,4" ToolTip="Отчёт: Markdown, .md, .sarif"
-                      IsChecked="{Binding Quality.IsMoreMenuOpen}" />
+        <Button x:Name="more" Style="{StaticResource OutlinedPill}" Content="⋯" Padding="12,4" ToolTip="Отчёт: Markdown, .md, .sarif"
+                Command="{Binding Quality.OpenMoreMenuCommand}" />
         <Popup IsOpen="{Binding Quality.IsMoreMenuOpen}" PlacementTarget="{Binding ElementName=more}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
           <Border Style="{StaticResource MenuCard}">
             <StackPanel>
@@ -119,10 +119,10 @@
           </Button.Style>
         </Button>
         <Grid>
-          <ToggleButton x:Name="baseline" Style="{StaticResource OutlinedPill}" FontSize="12" Padding="12,4" IsChecked="{Binding Quality.IsBaselineMenuOpen}"
-                        ToolTip="Базовая линия: известные находки; «новыми» (и красными в CI) будут только появившиеся позже">
+          <Button x:Name="baseline" Style="{StaticResource OutlinedPill}" FontSize="12" Padding="12,4" Command="{Binding Quality.OpenBaselineMenuCommand}"
+                  ToolTip="Базовая линия: известные находки; «новыми» (и красными в CI) будут только появившиеся позже">
             <TextBlock Text="{Binding Quality.BaselineState, StringFormat={}{0} ▾}" />
-          </ToggleButton>
+          </Button>
           <Popup IsOpen="{Binding Quality.IsBaselineMenuOpen}" PlacementTarget="{Binding ElementName=baseline}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
             <Border Style="{StaticResource MenuCard}" Width="340">
               <StackPanel>

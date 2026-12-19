@@ -368,6 +368,12 @@ public sealed partial class QualityViewModel : ObservableObject
     // ---------------------------------------------------------------- «Проверить ▾»
 
     [RelayCommand]
+    private void OpenMoreMenu() => IsMoreMenuOpen = true;
+
+    [RelayCommand]
+    private void OpenBaselineMenu() => IsBaselineMenuOpen = true;
+
+    [RelayCommand]
     private void OpenCheckMenu()
     {
         var code = Report?.CodeAnalysis;
