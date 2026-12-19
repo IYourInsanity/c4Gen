@@ -29,6 +29,7 @@
     <Compile Include="..\..\src\Tools.C4Gen.Desktop\Editor\RunDetails.cs" Link="Desktop\RunDetails.cs" />
     <Compile Include="..\..\src\Tools.C4Gen.Desktop\Editor\CardLayout.cs" Link="Desktop\CardLayout.cs" />
     <Compile Include="..\..\src\Tools.C4Gen.Desktop\Editor\ElementSearch.cs" Link="Desktop\ElementSearch.cs" />
+    <Compile Include="..\..\src\Tools.C4Gen.Desktop\ViewModels\HelpSearch.cs" Link="Desktop\HelpSearch.cs" />
   </ItemGroup>
 
 </Project>

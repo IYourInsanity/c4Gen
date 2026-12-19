@@ -9,6 +9,11 @@ public partial class HelpWindow : Window
     private static HelpWindow? instance;
     private readonly HelpViewModel vm;
 
+    /// <summary>Открытое окно справки (для VisualChecks).</summary>
+    internal static HelpWindow? Current => instance;
+
+    internal HelpViewModel ViewModel => vm;
+
     private HelpWindow(Action<Uri> appNavigate)
     {
         InitializeComponent();
