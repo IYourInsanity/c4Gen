@@ -77,6 +77,8 @@ public sealed class CustomView
     public int Neighbors { get; set; }
     public bool GroupBySystems { get; set; } = true;
     public bool Technology { get; set; } = true;
+    [Description("Общие библиотеки основных элементов со всеми вложенными зависимостями. false — библиотек на схеме нет.")]
+    public bool Libraries { get; set; } = true;
 }
 
 public sealed class ViewExclusions

@@ -14,6 +14,9 @@ public sealed record ViewElement(string Fqn, string Kind, string Title, IReadOnl
         "database" or "cache" or "storage" or "queue" or "identity" => ElementEntry.Resource,
         _ => Kind
     };
+
+    /// <summary>Общая библиотека (или их группа). Библиотека сервиса — компонент внутри него, это не она.</summary>
+    public bool IsSharedLibrary => Kind is "library" or "libraries";
 }
 
 public sealed record ViewEdge(string Source, string Target, string? Kind, string? Title);
@@ -28,6 +31,11 @@ public sealed class ViewFilter
     private readonly Dictionary<string, ViewElement> elements;
     private readonly List<ViewEdge> edges;
     private readonly Dictionary<string, List<string>> adjacent = new(StringComparer.Ordinal);
+    /// <summary>
+    /// Элемент → общие библиотеки, на которые ссылается он сам или что-то внутри него. У сервиса из нескольких проектов
+    /// ссылка идёт от компонента, и схема не должна от этого зависеть.
+    /// </summary>
+    private readonly Dictionary<string, SortedSet<string>> libraries = new(StringComparer.Ordinal);
 
     public ViewFilter(IEnumerable<ViewElement> nodes, IEnumerable<ViewEdge> relations)
     {
@@ -38,6 +46,12 @@ public sealed class ViewFilter
         {
             adjacent[r.Source].Add(r.Target);
             adjacent[r.Target].Add(r.Source);
+            if (!elements[r.Target].IsSharedLibrary) continue;
+            for (var owner = r.Source; owner is not null && !Within(r.Target, owner); owner = ParentOf(owner))
+            {
+                if (!libraries.TryGetValue(owner, out var used)) libraries[owner] = used = new(StringComparer.Ordinal);
+                used.Add(r.Target);
+            }
         }
     }
 
@@ -56,6 +70,8 @@ public sealed class ViewFilter
         void Visit(ViewElement e, int depth)
         {
             if (!seen.Add(e.Fqn)) return;
+            // Выключенные библиотеки убираются все, кроме той, что сама выбрана в фокус.
+            if (!view.Libraries && e.IsSharedLibrary && (view.Focus is null || depth > 0)) return;
             if (view.Except.Elements.Contains(e.Fqn) || view.Except.Elements.Contains(e.Id) || view.Except.Tags.Any(e.Tags.Contains))
             {
                 excluded.Add(e);
@@ -81,15 +97,33 @@ public sealed class ViewFilter
         }
 
         // Обход в ширину от всех стартовых вершин. Исключения не служат мостом к соседям.
+        // Общая библиотека — тоже не мост: от неё идём только к её библиотекам, а не к остальным её потребителям.
+        bool LeadsToNeighbors(string fqn) => selected[fqn] == 0 || !elements[fqn].IsSharedLibrary;
         while (queue.TryDequeue(out var item))
-            foreach (var next in adjacent[item.Fqn]) Visit(elements[next], item.Depth + 1);
+        {
+            if (LeadsToNeighbors(item.Fqn))
+                foreach (var next in adjacent[item.Fqn]) Visit(elements[next], item.Depth + 1);
+            foreach (var next in LibrariesOf(item.Fqn)) Visit(elements[next], item.Depth + 1);
+        }
 
-        // Связь видна, если по ней шёл обход: хотя бы один её конец ближе последнего шага. Крайние соседи между собой
-        // не соединяются. Связи внутри исходной выборки (домена) видны всегда.
+        // Библиотеки основных элементов — цепочкой на всю глубину, число шагов её не ограничивает.
+        var own = new HashSet<string>(StringComparer.Ordinal);
+        var chain = new Queue<string>(selected.Where(x => x.Value == 0).Select(x => x.Key).Order(StringComparer.Ordinal));
+        while (chain.TryDequeue(out var user))
+            foreach (var next in LibrariesOf(user))
+            {
+                Visit(elements[next], Math.Max(1, view.Neighbors));
+                if (selected.ContainsKey(next) && own.Add(next)) chain.Enqueue(next);
+            }
+
+        // Связь видна, если по ней шёл обход: от одного из её концов ближе последнего шага. Крайние соседи между собой
+        // не соединяются. Связи внутри исходной выборки (домена) и цепочка её библиотек видны всегда.
         bool Visible(string source, string target)
         {
-            var nearest = Math.Min(selected[source], selected[target]);
-            return nearest < view.Neighbors || (selected[source] == 0 && selected[target] == 0);
+            if (selected[source] == 0 && selected[target] == 0) return true;
+            if (own.Contains(target) && (selected[source] == 0 || own.Contains(source))) return true;
+            return (selected[source] < view.Neighbors && (LeadsToNeighbors(source) || elements[target].IsSharedLibrary))
+                || (selected[target] < view.Neighbors && LeadsToNeighbors(target));
         }
 
         // LikeC4 поднимает связь вложенного элемента до ближайшего элемента вида, поэтому и пары считаются по нему.
@@ -97,27 +131,36 @@ public sealed class ViewFilter
         {
             while (!selected.ContainsKey(fqn))
             {
-                var dot = fqn.LastIndexOf('.');
-                if (dot < 0) return null;
-                fqn = fqn[..dot];
+                if (ParentOf(fqn) is not { } parent) return null;
+                fqn = parent;
             }
             return fqn;
         }
 
         var shown = new HashSet<(string Source, string Target)>();
         var hidden = new HashSet<(string Source, string Target)>();
+        var relations = new List<ViewEdge>();
         foreach (var edge in edges)
         {
             if (OnView(edge.Source) is not { } source || OnView(edge.Target) is not { } target) continue;
             if (Within(source, target) || Within(target, source)) continue;
-            (Visible(source, target) ? shown : hidden).Add((source, target));
+            if (!Visible(source, target))
+            {
+                hidden.Add((source, target));
+                continue;
+            }
+            shown.Add((source, target));
+            relations.Add(edge with { Source = source, Target = target });
         }
 
         return new(selected.Keys.Order(StringComparer.Ordinal).Select(id => elements[id]).ToList(),
-            edges.Where(r => selected.ContainsKey(r.Source) && selected.ContainsKey(r.Target) && Visible(r.Source, r.Target)).ToList(),
-            excluded, Sort(hidden),
+            relations.Distinct().ToList(), excluded, Sort(hidden),
             Sort(shown.Where(s => hidden.Any(h => Within(s.Source, h.Source) && Within(s.Target, h.Target)))));
     }
+
+    private IEnumerable<string> LibrariesOf(string fqn) => libraries.TryGetValue(fqn, out var used) ? used : [];
+
+    private static string? ParentOf(string fqn) => fqn.LastIndexOf('.') is var dot and > 0 ? fqn[..dot] : null;
 
     /// <summary>Элемент — сам владелец или вложен в него.</summary>
     private static bool Within(string fqn, string owner) =>
