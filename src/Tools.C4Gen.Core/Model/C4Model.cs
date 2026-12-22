@@ -177,6 +177,12 @@ public sealed class C4Model
     /// </summary>
     public Dictionary<string, List<string>> ElementKeys { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// calls записей реестра (v74), цель которых .NET не нашёл: fqn источника, ссылка, подпись и предупреждение.
+    /// Цель может быть у другого анализатора — связь проводит NativeImporter и снимает предупреждение.
+    /// </summary>
+    public List<(string From, string To, string? Title, string Warning)> PendingCalls { get; } = [];
+
     public C4Element AddRoot(string desiredId, string kind, string title)
     {
         var element = new C4Element(Ids.Unique(desiredId, rootIds), kind, title, null);

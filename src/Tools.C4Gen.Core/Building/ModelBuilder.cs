@@ -117,6 +117,7 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
         ApplyElementOverrides();
 
         model.Relations.AddRange(relations.Build(string.IsNullOrEmpty(config.BaseDirectory) ? null : config.BaseDirectory));
+        AddElementCalls();
         FillSolutions();
         foreach (var placement in placements.Values.Where(p => p.Owners.Count > 0))
             model.ContainerOfProject[placement.Project.FullPath] = placement.Owners[0].Element;
@@ -672,12 +673,20 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
         return db;
     }
 
-    /// <summary>uses акторов и calls внешних систем из реестра: актор → фронт, внешняя система → наш сервис (callback).</summary>
+    /// <summary>calls ресурсов и внешних систем: проводятся после сборки связей, как calls сервисов (<see cref="AddElementCalls"/>).</summary>
+    private readonly List<(C4Element From, C4Element To, ElementLink Link)> resourceCalls = [];
+
+    /// <summary>uses акторов и calls ресурсов и внешних систем из реестра: актор → фронт, внешняя система → наш сервис (callback).</summary>
     private void AddResourceUses()
     {
         foreach (var resource in resources.Where(r => r.Uses.Count > 0))
         {
-            var from = ResourceElement(resource);
+            // БД perService — копия у каждого сервиса (payments_db…): связь от каждой копии, общей БД не создаём (решение 22.12).
+            // Копий нет — и связи нет: рисовать её не от чего.
+            var sources = resource.PerService && resource.Kind != ResourceKind.Actor
+                ? databases.Values.Where(db => model.DatabaseResources.TryGetValue(db.Fqn, out var id)
+                                               && string.Equals(id, resource.Id, StringComparison.OrdinalIgnoreCase)).ToList()
+                : new List<C4Element> { ResourceElement(resource) };
             foreach (var reference in resource.Uses)
             {
                 var to = aliases.Resolve(reference, model);
@@ -686,12 +695,59 @@ internal sealed class ModelBuilder(C4GenConfig config, IReadOnlyList<Resource> r
                     diag.Warnings.Add($"{resource.ConfigLabel}.uses: '{reference}' не найден.");
                     continue;
                 }
-                if (!RelationAccumulator.IsValid(from, to)) continue;
-                var actor = resource.Kind == ResourceKind.Actor;
-                relations.AddExplicit(new C4Relation(from.Fqn, to.Fqn, resource.UseTitle(reference),
-                    Kind: actor ? null : "http"));
+                foreach (var from in sources)
+                {
+                    if (!RelationAccumulator.IsValid(from, to)) continue;
+                    if (resource.Kind == ResourceKind.Actor)
+                        relations.AddExplicit(new C4Relation(from.Fqn, to.Fqn, resource.UseTitle(reference)));
+                    else
+                        // calls ресурса и внешней системы — как calls сервиса (v74): по готовым связям, без второй стрелки
+                        resourceCalls.Add((from, to, new ElementLink { To = reference, Title = resource.UseTitles.GetValueOrDefault(reference) }));
+                }
             }
         }
+    }
+
+    /// <summary>
+    /// calls сервисов и фронтов из реестра (v74) — по готовым связям: найденная связь получает подпись записи, иначе новая.
+    /// Запись, которой нет среди элементов .NET, пропускается молча (её элемент — у другого анализатора, см. NativeImporter).
+    /// </summary>
+    private void AddElementCalls()
+    {
+        foreach (var (from, to, link) in resourceCalls) ConfiguredCalls.Apply(model.Relations, from, to, link);
+
+        foreach (var element in overrides.Values.Distinct().Where(e => e.Calls.Count > 0 && e.Kind != "ignore"))
+        {
+            var keys = overrides.Where(kv => ReferenceEquals(kv.Value, element)).Select(kv => kv.Key).ToList();
+            var from = keys.Select(k => aliases.Resolve(k, model)).FirstOrDefault(t => t is not null);
+            if (from is null) continue;
+            foreach (var link in element.Calls)
+            {
+                var to = OwnDatabase(from, link.To.Trim()) ?? aliases.Resolve(link.To, model);
+                if (to is null)
+                {
+                    var warning = ConfiguredCalls.NotFound(element, link.To.Trim());
+                    diag.Warnings.Add(warning);
+                    model.PendingCalls.Add((from.Fqn, link.To.Trim(), link.Title, warning));
+                    continue;
+                }
+                ConfiguredCalls.Apply(model.Relations, from, to, link);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Ссылка на ресурс БД со scope perService (postgres) из calls сервиса — его собственная БД (payments_db), а не общий элемент:
+    /// найденная связь uses с ней получает подпись записи, лишней общей БД не появляется.
+    /// </summary>
+    private C4Element? OwnDatabase(C4Element service, string reference)
+    {
+        var ctx = containers.FirstOrDefault(c => c.Element == service);
+        return ctx is not null && databases.TryGetValue(ctx, out var db)
+               && model.DatabaseResources.TryGetValue(db.Fqn, out var resourceId)
+               && string.Equals(resourceId, reference, StringComparison.OrdinalIgnoreCase)
+            ? db
+            : null;
     }
 
     // ================================================================== связи между сервисами

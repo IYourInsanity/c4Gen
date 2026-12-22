@@ -147,16 +147,25 @@ public class ConfigLinksTests
     [Fact]
     public void Disabled_target_is_a_warning()
     {
-        // выключенная запись без ссылок на неё — не проблема
-        Assert.Empty(Check(c => c.Elements[1].Enabled = false));
+        // выключенная запись без ссылок на неё — не проблема (связь фронта Acme на scoring убрана)
+        Assert.Empty(Check(c =>
+        {
+            c.Elements[0].Calls.Clear();
+            c.Elements[1].Enabled = false;
+        }));
 
         var p = Single(Check(c =>
         {
+            c.Elements[0].Calls.Clear();
             c.Elements[1].Enabled = false;
             c.Actors[0].Uses.Add(new ElementLink { To = "scoring" });
         }), ConfigLinks.RuleDisabled);
         Assert.Equal(ConfigLevel.Warning, p.Level);
         Assert.Equal("$.actors[0].uses[1].to", p.Path);
+
+        // связь записи (calls) на выключенную запись — то же предупреждение
+        var call = Single(Check(c => c.Elements[1].Enabled = false), ConfigLinks.RuleDisabled);
+        Assert.Equal("$.elements[0].calls[0].to", call.Path);
     }
 
     [Fact]
@@ -191,17 +200,103 @@ public class ConfigLinksTests
     }
 
     [Fact]
+    public void Calls_of_service_frontend_and_resource_are_checked_like_external_calls()
+    {
+        // у фронта Acme calls уже есть (acme_portal → scoring)
+        Assert.Single(Acme().Elements[0].Calls);
+        Assert.Empty(Check(c =>
+        {
+            c.Elements.Add(new ElementEntry { Type = "service", Id = "pay", Calls = [new ElementLink { To = "acme_portal" }] });
+            c.Elements.Add(new ElementEntry { Type = "resource", Id = "pg", Kind = "database", Calls = [new ElementLink { To = "pay" }] });
+        }));
+
+        var missing = Single(Check(c => c.Elements.Add(new ElementEntry { Type = "service", Id = "pay", Calls = [new ElementLink { To = "nowhere" }] })),
+            ConfigLinks.RuleTarget);
+        Assert.Equal("$.elements[2].calls[0].to", missing.Path);
+        Assert.Equal(ConfigLevel.Error, missing.Level);
+    }
+
+    [Fact]
+    public void Library_calls_are_an_error_with_path_while_other_hidden_fields_stay_warnings()
+    {
+        var problems = Check(c =>
+        {
+            c.Elements.Add(new ElementEntry { Type = "library", Id = "lib", Calls = [new ElementLink { To = "scoring" }] });   // elements[2]
+            c.Elements[1].Role = "gateway";                                                                                     // скрытое поле
+        });
+
+        var library = Single(problems, ConfigLinks.RuleLibraryCalls);
+        Assert.Equal(ConfigLevel.Error, library.Level);
+        Assert.Equal("$.elements[2].calls", library.Path);
+        Assert.DoesNotContain(problems, p => p.Rule == ConfigLinks.RuleHidden && p.Path == "$.elements[2].calls");
+
+        var hidden = Single(problems, ConfigLinks.RuleHidden);
+        Assert.Equal(ConfigLevel.Warning, hidden.Level);
+        Assert.Equal("$.elements[1].role", hidden.Path);
+    }
+
+    [Fact]
+    public void Second_call_to_the_same_target_is_an_error_pointing_to_the_first()
+    {
+        // и у внешней системы, и у фронта; регистр id не важен
+        var problems = Check(c =>
+        {
+            c.Elements[1].Calls.Add(new ElementLink { To = "acme_portal", Title = "callback" });
+            c.Elements[1].Calls.Add(new ElementLink { To = "ACME_PORTAL", Title = "уведомление" });
+            c.Elements[0].Calls.Add(new ElementLink { To = "scoring", Title = "другая подпись" });   // у фронта Acme calls[0] → scoring уже есть
+        }).Where(p => p.Rule == ConfigLinks.RuleDuplicateLink).ToList();
+
+        Assert.Equal(2, problems.Count);
+        Assert.All(problems, p => Assert.Equal(ConfigLevel.Error, p.Level));
+        var external = Assert.Single(problems, p => p.Path.StartsWith("$.elements[1]"));
+        Assert.Equal("$.elements[1].calls[1].to", external.Path);
+        Assert.Contains("calls[0]", external.Message);
+        var frontend = Assert.Single(problems, p => p.Path.StartsWith("$.elements[0]"));
+        Assert.Equal("$.elements[0].calls[1].to", frontend.Path);
+        Assert.Contains("calls[0]", frontend.Message);
+    }
+
+    [Theory]
+    [InlineData("acme_portal", "acme-portal")]
+    [InlineData("acme-portal", "acme_portal")]
+    public void Same_record_by_id_and_by_project_key_is_one_target(string first, string second)
+    {
+        // id «acme_portal» и ключ проекта «acme-portal» — одна запись реестра: вторая строка — повтор, в каком бы порядке ни шли
+        var problems = Check(c => c.Elements.Add(new ElementEntry
+        {
+            Type = "service", Id = "pay",
+            Calls = [new ElementLink { To = first, Title = "первая" }, new ElementLink { To = second, Title = "вторая" }],
+        }));
+
+        var duplicate = Single(problems, ConfigLinks.RuleDuplicateLink);
+        Assert.Equal(ConfigLevel.Error, duplicate.Level);
+        Assert.Equal("$.elements[2].calls[1].to", duplicate.Path);
+        Assert.Contains("calls[0]", duplicate.Message);
+
+        // неизвестные цели — по тексту: «нет в реестре» у первой, повтор у второй
+        var unknown = Check(c => c.Elements.Add(new ElementEntry
+        {
+            Type = "service", Id = "pay", Calls = [new ElementLink { To = "nowhere" }, new ElementLink { To = "NOWHERE" }],
+        }));
+        Assert.Equal("$.elements[2].calls[0].to", Single(unknown, ConfigLinks.RuleTarget).Path);
+        Assert.Equal("$.elements[2].calls[1].to", Single(unknown, ConfigLinks.RuleDuplicateLink).Path);
+    }
+
+    [Fact]
     public void Hidden_fields_are_listed_and_cleared_for_the_card()
     {
-        var entry = new ElementEntry { Type = "resource", Id = "db", Role = "gateway", Owner = "payments", Calls = [new ElementLink { To = "x" }] };
+        var entry = new ElementEntry { Type = "library", Id = "lib", Role = "gateway", Kind = "database", Calls = [new ElementLink { To = "x" }] };
         var hidden = ConfigLinks.HiddenFields(entry).Select(p => p.Name).Order().ToArray();
-        Assert.Equal(new[] { "Calls", "Owner", "Role" }, hidden);
+        Assert.Equal(new[] { "Calls", "Kind", "Role" }, hidden);
 
         foreach (var property in ConfigLinks.HiddenFields(entry)) ConfigLinks.Clear(entry, property);
         Assert.Null(entry.Role);
-        Assert.Null(entry.Owner);
+        Assert.Null(entry.Kind);
         Assert.Empty(entry.Calls);
         Assert.Empty(ConfigLinks.HiddenFields(entry));
+
+        // calls теперь у ресурса свой (v74): не скрытое поле
+        Assert.Empty(ConfigLinks.HiddenFields(new ElementEntry { Type = "resource", Id = "db", Calls = [new ElementLink { To = "x" }] }));
     }
 
     [Fact]

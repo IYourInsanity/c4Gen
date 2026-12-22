@@ -43,7 +43,8 @@ public class RegistryTests
         ResourceCatalog.Build(resources, []).Select(r => Signature(r)).ToList();
 
     private static string Signature(ElementConfig e) => string.Join("|",
-        e.Id, e.Title, e.Description, e.Kind, e.System, e.Owner, string.Join(",", e.Hints.Select(h => h.Value)), string.Join(",", e.Tags));
+        e.Id, e.Title, e.Description, e.Kind, e.System, e.Owner, string.Join(",", e.Hints.Select(h => h.Value)), string.Join(",", e.Tags),
+        string.Join(",", e.Calls.Select(c => c.To + "=" + c.Title)));
 
     [Fact]
     public void Registry_gives_the_engine_resources_and_overrides()
@@ -52,7 +53,7 @@ public class RegistryTests
         Assert.Empty(config.LoadNotes);
 
         var overrides = config.ElementOverrides();
-        Assert.Equal("pay|Платежи|||||*payments-svc*|core", Signature(overrides["Acme.Payments.Api"]));
+        Assert.Equal("pay|Платежи|||||*payments-svc*|core|", Signature(overrides["Acme.Payments.Api"]));
         Assert.Equal("module", overrides["Acme.Reports"].Kind);
         Assert.Equal("gateway", overrides["Acme.Gw"].Kind);
         Assert.Equal("ignore", overrides["Acme.Seeder"].Kind);           // выключенный сервис — как исключённый проект
@@ -113,6 +114,33 @@ public class RegistryTests
         Assert.Equal(ResourceKind.Actor, actor.Kind);
         Assert.Equal("оформляет полисы", actor.UseTitle("backoffice"));
         Assert.Equal("actors[operator]", actor.ConfigLabel);
+    }
+
+    [Fact]
+    public void Service_and_frontend_calls_reach_the_engine_but_library_calls_do_not()
+    {
+        var config = C4GenConfig.Parse("""
+            {
+              "elements": [
+                { "type": "service", "id": "pay", "find": [ { "by": "project", "value": "Acme.Payments.Api" } ],
+                  "calls": [ { "to": "postgres", "title": "хранит платежи" }, { "to": "scoring" } ] },
+                { "type": "frontend", "find": [ { "by": "project", "value": "acme-portal" } ], "calls": [ { "to": "scoring" } ] },
+                { "type": "library", "find": [ { "by": "project", "value": "Acme.Shared" } ], "calls": [ { "to": "scoring" } ] },
+                { "type": "resource", "id": "pg_main", "kind": "database", "calls": [ { "to": "scoring", "title": "репликация" } ] }
+              ]
+            }
+            """, "");
+        var overrides = config.ElementOverrides();
+
+        var pay = overrides["Acme.Payments.Api"];
+        Assert.Equal(new[] { "postgres=хранит платежи", "scoring=" }, pay.Calls.Select(c => c.To + "=" + c.Title).ToArray());
+        Assert.Equal("scoring", Assert.Single(overrides["acme-portal"].Calls).To);
+        Assert.Empty(overrides["Acme.Shared"].Calls);
+
+        // ресурс — по-прежнему через каталог: подпись своя, пустая — «вызывает»
+        var pg = ResourceCatalog.Build(config.ResourceConfigs(), []).Single(r => r.Id == "pg_main");
+        Assert.Equal("репликация", pg.UseTitle("scoring"));
+        Assert.Equal("вызывает", ResourceCatalog.Build(config.ResourceConfigs(), []).Single(r => r.Id == "pg_main").UseTitle("other"));
     }
 
     [Fact]
@@ -190,16 +218,18 @@ public class RegistryFixtureTests
         Assert.DoesNotContain("Boundary", service);
         Assert.DoesNotContain("Scope", service);
         Assert.DoesNotContain("Owner", service);
-        Assert.DoesNotContain("Calls", service);
+        Assert.Contains("Calls", service);
+        Assert.Contains("Calls", Fields(ElementEntry.Frontend));
 
         Assert.Contains("Owner", Fields(ElementEntry.Library));
         Assert.DoesNotContain("Role", Fields(ElementEntry.Library));
+        Assert.DoesNotContain("Calls", Fields(ElementEntry.Library));   // связи библиотеки строит анализ
 
         var resource = Fields(ElementEntry.Resource);
         Assert.Contains("Kind", resource);
         Assert.Contains("Boundary", resource);
         Assert.Contains("Scope", resource);
-        Assert.DoesNotContain("Calls", resource);
+        Assert.Contains("Calls", resource);
 
         var external = Fields(ElementEntry.External);
         Assert.Contains("Calls", external);

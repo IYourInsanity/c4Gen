@@ -142,6 +142,23 @@ public static class TableColumns
                 else cell.AppendChild(id);
                 break;
 
+            case ColumnKind.MonoWithLinks:
+                // «Найти по» и под ним «связей · N» (v74, макет 30); без связей вторая строка скрыта
+                cell = new FrameworkElementFactory(typeof(StackPanel));
+                cell.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+                var find = new FrameworkElementFactory(typeof(TextBlock));
+                find.SetBinding(TextBlock.TextProperty, new Binding(c.Path) { Mode = BindingMode.OneWay });
+                find.SetResourceReference(FrameworkElement.StyleProperty, "CellMono");
+                var links = new FrameworkElementFactory(typeof(TextBlock));
+                links.SetBinding(TextBlock.TextProperty, new Binding(nameof(ListItemNode.LinksText)) { Mode = BindingMode.OneWay });
+                links.SetResourceReference(FrameworkElement.StyleProperty, "CellText");
+                links.SetResourceReference(TextBlock.ForegroundProperty, "C.TextSoft");
+                links.SetValue(TextBlock.FontSizeProperty, 12.0);
+                links.SetBinding(UIElement.VisibilityProperty, new Binding(nameof(ListItemNode.HasLinks)) { Mode = BindingMode.OneWay, Converter = DotVisibility });
+                cell.AppendChild(find);
+                cell.AppendChild(links);
+                break;
+
             default:
                 cell = new FrameworkElementFactory(typeof(TextBlock));
                 cell.SetBinding(TextBlock.TextProperty, new Binding(c.Path) { Mode = BindingMode.OneWay });

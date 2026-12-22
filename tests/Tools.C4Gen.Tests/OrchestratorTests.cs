@@ -190,6 +190,66 @@ public class OrchestratorTests : IDisposable
     }
 
     [Fact]
+    public void Call_to_a_declared_external_system_works_without_dotnet()
+    {
+        // .NET выключен: модель начинается пустой, scoring нет ни во фрагменте, ни в модели — только в реестре и в calls
+        File.WriteAllText(Path.Combine(copy.Path, "node.fragment.json"), """
+            {
+              "protocol": "1",
+              "analyzer": { "id": "node", "version": "test" },
+              "root": ".",
+              "elements": [ { "id": "node:bff", "c4": "container", "title": "BFF", "technology": "Node.js" } ]
+            }
+            """);
+        var configPath = Path.Combine(copy.Path, "c4gen.json");
+        var config = Fixture.Json(configPath)!.AsObject();
+        config["analyzers"] = new JsonObject
+        {
+            ["dotnet"] = new JsonObject { ["enabled"] = false },
+            ["node"] = new JsonObject { ["fragment"] = "node.fragment.json" },
+        };
+        config["elements"] = JsonNode.Parse("""
+            [
+              { "type": "service", "find": [ { "by": "project", "value": "node:bff" } ], "calls": [ { "to": "scoring", "title": "проверка партнёра" } ] },
+              { "type": "external", "id": "scoring", "title": "Скоринг партнёра" }
+            ]
+            """);
+        config.Remove("actors");
+        File.WriteAllText(configPath, config.ToJsonString());
+
+        var result = Run(AnalyzerMode.InProcess);
+        var model = result.Model;
+        var scoring = Assert.Single(model.AllElements(), e => e.Id == "scoring" || e.Id.StartsWith("scoring_", StringComparison.Ordinal));
+        var bff = Assert.Single(model.AllElements(), e => e.Title == "BFF");
+        var call = Assert.Single(model.Relations, r => r.Source == bff.Fqn && r.Target == scoring.Fqn);
+        Assert.Equal("проверка партнёра", call.Title);
+        Assert.DoesNotContain(result.Diagnostics.Warnings, w => w.Contains("calls: 'scoring' не найден", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Configured_call_titles_a_found_relation_instead_of_adding_a_second_one()
+    {
+        var model = new Model.C4Model();
+        var a = model.AddRoot("a", "container", "A");
+        var b = model.AddRoot("b", "container", "B");
+        var c = model.AddRoot("c", "container", "C");
+        model.Relations.Add(new Model.C4Relation("a", "b", "GET /x", Kind: "http", Evidence: ["a.cs:1 — x"]));
+
+        Building.ConfiguredCalls.Apply(model.Relations, a, b, new Config.ElementLink { To = "b", Title = "отчёты" });
+        Building.ConfiguredCalls.Apply(model.Relations, a, b, new Config.ElementLink { To = "b" });   // без подписи — найденная не меняется
+        Building.ConfiguredCalls.Apply(model.Relations, a, c, new Config.ElementLink { To = "c" });
+        Building.ConfiguredCalls.Apply(model.Relations, a, a, new Config.ElementLink { To = "a" });   // сама на себя — нельзя в LikeC4
+
+        Assert.Equal(2, model.Relations.Count);
+        var found = model.Relations.Single(r => r.Target == "b");
+        Assert.Equal("отчёты", found.Title);
+        Assert.Equal(new[] { "a.cs:1 — x", "c4gen.json" }, found.Evidence!.ToArray());
+        var added = model.Relations.Single(r => r.Target == "c");
+        Assert.Equal("вызывает", added.Title);
+        Assert.Equal("http", added.Kind);
+    }
+
+    [Fact]
     public void Relations_of_one_pair_and_kind_merge()
     {
         var model = new Model.C4Model();

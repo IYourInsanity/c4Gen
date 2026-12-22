@@ -66,8 +66,9 @@ public sealed class ElementEntry
                  "секция конфига — путь и маска значения (у сервиса — адреса, под которыми его вызывают: кластер шлюза, URL в чужом конфиге).")]
     public List<ResourceFind> Find { get; set; } = [];
 
-    [ForTypes(External)]
-    [Description("Внешняя система: кого вызывает сама (callback) — id элемента с подписью связи.")]
+    [ForTypes(Service, Frontend, Resource, External)]
+    [Description("Связи: к кому элемент обращается сам — id элемента с подписью связи. Связь, уже найденная анализом, не дублируется: " +
+                 "из записи берётся подпись. У библиотеки нет: её связи строит анализ.")]
     public List<ElementLink> Calls { get; set; } = [];
 
     [Description("Теги (добавляются к найденным).")]
@@ -105,7 +106,7 @@ public sealed class ElementLink
     [Description("Элемент: id из реестра (или имя проекта, папка фронта).")]
     public string To { get; set; } = "";
 
-    [Description("Подпись связи. Пусто — «работает через» у актора, «вызывает» у внешней системы.")]
+    [Description("Подпись связи. Пусто — «работает через» у актора, «вызывает» у записи реестра.")]
     public string? Title { get; set; }
 
     /// <summary>Ячейка таблицы Desktop: «portal — работает через».</summary>
@@ -227,6 +228,7 @@ public static class ElementRegistry
         Owner = e.Owner,
         Tags = e.Tags.ToList(),
         Type = e.Type,
+        Calls = e.Type == ElementEntry.Library ? [] : e.Calls.Where(c => !string.IsNullOrWhiteSpace(c.To)).ToList(),
     };
 
     /// <summary>Ключи привязки записи к найденному элементу.</summary>

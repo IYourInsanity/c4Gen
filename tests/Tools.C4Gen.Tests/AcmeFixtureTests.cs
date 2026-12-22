@@ -202,4 +202,119 @@ public class AcmeFixtureTests : IDisposable
             first.Model.AllElements().Where(e => e.Kind == "container").Select(e => e.Fqn).Order(StringComparer.Ordinal),
             second.Model.AllElements().Where(e => e.Kind == "container").Select(e => e.Fqn).Order(StringComparer.Ordinal));
     }
+
+    // ------------------------------------------------------------------ связи из реестра (v74)
+
+    /// <summary>Поправить elements в копии Acme до запуска.</summary>
+    private void Elements(Action<System.Text.Json.Nodes.JsonArray> change)
+    {
+        var path = Path.Combine(copy.Path, "c4gen.json");
+        var json = Fixture.Json(path)!;
+        change(json["elements"]!.AsArray());
+        File.WriteAllText(path, json.ToJsonString());
+    }
+
+    private static System.Text.Json.Nodes.JsonObject Entry(string json) => System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+
+    [Fact]
+    public void Frontend_call_from_registry_is_drawn_with_its_title()
+    {
+        // фикстура: acme_portal → scoring «виджет скоринга»; анализ этой связи не находит
+        var front = Element("acme-portal").Fqn;
+        var call = Assert.Single(Model.Relations, r => r.Source == front && r.Target == "scoring");
+        Assert.Equal("виджет скоринга", call.Title);
+        Assert.Equal("http", call.Kind);
+        Assert.Contains("c4gen.json", call.Evidence!);
+    }
+
+    [Fact]
+    public void Call_that_analysis_already_found_only_gets_the_title()
+    {
+        Elements(elements =>
+        {
+            var front = elements[0]!.AsObject();
+            front["calls"]!.AsArray().Add(Entry("""{ "to": "Acme.History.Api", "title": "история платежей" }"""));
+            // у сервиса: найденная связь без подписи в записи — без изменений, новая — «вызывает»
+            elements.Add(Entry("""
+                { "type": "service", "find": [ { "by": "project", "value": "Acme.Payments.Api" } ],
+                  "calls": [ { "to": "scoring" }, { "to": "acme_portal" }, { "to": "nowhere" } ] }
+                """));
+        });
+
+        var front = Element("acme-portal").Fqn;
+        var history = Element("History").Fqn;
+        var toHistory = Assert.Single(Model.Relations, r => r.Source == front && r.Target == history);   // одна стрелка, не две
+        Assert.Equal("история платежей", toHistory.Title);
+        Assert.Equal("http", toHistory.Kind);
+        Assert.Contains("c4gen.json", toHistory.Evidence!);
+
+        var payments = Element("Payments").Fqn;
+        var toScoring = Assert.Single(Model.Relations, r => r.Source == payments && r.Target == "scoring");
+        Assert.NotEqual("вызывает", toScoring.Title);                                                      // подпись анализа осталась
+        var toFront = Assert.Single(Model.Relations, r => r.Source == payments && r.Target == front);
+        Assert.Equal("вызывает", toFront.Title);
+        Assert.Contains(result.Value.Diagnostics.Warnings, w => w.Contains("calls: 'nowhere' не найден"));
+    }
+
+    [Fact]
+    public void Call_to_a_per_service_database_titles_the_own_database()
+    {
+        // postgres — scope perService: у Payments своя payments_db, связь uses с ней уже найдена
+        Elements(elements => elements.Add(Entry("""
+            { "type": "service", "find": [ { "by": "project", "value": "Acme.Payments.Api" } ],
+              "calls": [ { "to": "postgres", "title": "хранит платежи" } ] }
+            """)));
+
+        var payments = Element("Payments").Fqn;
+        var toDb = Assert.Single(Model.Relations, r => r.Source == payments && r.Target == payments + "_db");
+        Assert.Equal("uses", toDb.Kind);
+        Assert.Equal("хранит платежи", toDb.Title);
+        Assert.DoesNotContain(Model.Roots, r => r.Id == "postgres");                       // лишней общей БД нет
+        Assert.DoesNotContain(Model.Relations, r => r.Source == payments && r.Target == "postgres");
+        Assert.DoesNotContain(result.Value.Diagnostics.Warnings, w => w.Contains("calls: 'postgres' не найден", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Calls_of_a_per_service_database_go_from_every_copy()
+    {
+        // решение 22.12: у БД perService связь от каждой копии, общей БД postgres нет
+        Elements(elements => elements.Add(Entry("""{ "type": "resource", "id": "postgres", "calls": [ { "to": "scoring", "title": "выгрузка" } ] }""")));
+
+        var copies = result.Value.Model.DatabaseResources.Where(x => x.Value == "postgres").Select(x => x.Key).ToList();
+        Assert.Contains(Element("Payments").Fqn + "_db", copies);
+        foreach (var db in copies)
+            Assert.Equal("выгрузка", Assert.Single(Model.Relations, r => r.Source == db && r.Target == "scoring").Title);
+        Assert.DoesNotContain(Model.Roots, r => r.Id == "postgres");
+        Assert.DoesNotContain(Model.Relations, r => r.Source == "postgres");
+    }
+
+    [Fact]
+    public void Resource_calls_and_library_calls()
+    {
+        Elements(elements =>
+        {
+            elements.Add(Entry("""{ "type": "resource", "id": "keycloak", "calls": [ { "to": "scoring", "title": "федерация" } ] }"""));
+            // у библиотеки calls — ошибка проверки, генерация его не проводит
+            elements.Add(Entry("""
+                { "type": "library", "find": [ { "by": "project", "value": "Acme.Payments.Application" } ],
+                  "calls": [ { "to": "scoring", "title": "из библиотеки" } ] }
+                """));
+        });
+
+        var federation = Assert.Single(Model.Relations, r => r.Source == "keycloak" && r.Target == "scoring");
+        Assert.Equal("федерация", federation.Title);
+        Assert.DoesNotContain(Model.Relations, r => r.Title == "из библиотеки");
+    }
+
+    [Fact]
+    public void Calls_survive_a_rerun_from_cache()
+    {
+        var first = result.Value;
+        var front = Element("acme-portal").Fqn;
+        Assert.Contains(first.Model.Relations, r => r.Source == front && r.Target == "scoring" && r.Title == "виджет скоринга");
+
+        var second = C4GenEngine.Run(new EngineOptions { Inputs = [copy.Path] });
+        Assert.True(second.CacheHits > 0);
+        Assert.Single(second.Model.Relations, r => r.Source == front && r.Target == "scoring" && r.Title == "виджет скоринга");
+    }
 }

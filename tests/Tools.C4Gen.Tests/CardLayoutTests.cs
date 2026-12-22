@@ -42,8 +42,22 @@ public class CardLayoutTests
     public void Find_precedes_secondary_fields_without_losing_type_specific_fields()
     {
         var layout = CardLayout.Group(new[] { "type", "id", "enabled", "title", "kind", "find", "calls", "tags" }, false);
-        Assert.Equal(new[] { "type", "id", "title", "find" }, layout.Main);
-        Assert.Equal(new[] { "enabled", "kind", "calls", "tags" }, layout.More);
+        Assert.Equal(new[] { "type", "id", "title", "find", "calls" }, layout.Main);
+        Assert.Equal(new[] { "enabled", "kind", "tags" }, layout.More);
+    }
+
+    [Fact]
+    public void Calls_are_links_right_after_find_and_counted_in_the_table()
+    {
+        Assert.Equal("Связи", CardLayout.Label("calls"));
+        var layout = CardLayout.Group(new[] { "type", "id", "title", "calls", "find", "system" }, false);
+        Assert.Equal(new[] { "type", "id", "title", "find", "calls" }, layout.Main);
+
+        var service = new ElementEntry { Type = "service", Calls = [new ElementLink { To = "postgres" }, new ElementLink { To = "scoring" }, new ElementLink { To = " " }] };
+        Assert.Equal("связей · 2", CardLayout.LinksText(service));
+        Assert.Equal("", CardLayout.LinksText(new ElementEntry { Type = "resource" }));
+        // у библиотеки связей нет, даже если calls остался в файле (это ошибка проверки, а не счётчик)
+        Assert.Equal("", CardLayout.LinksText(new ElementEntry { Type = "library", Calls = [new ElementLink { To = "x" }] }));
     }
 
     [Fact]

@@ -67,13 +67,15 @@
   //   Свой вид ресурса даёт element LikeC4. Нужные для фильтра теги указывайте явно в tags.
   //   ресурс:  kind — вид из справочника (.c4gen/catalogs/resource-kinds.json): database | cache | queue | search | storage |
   //            identity | external или свой; boundary: internal | external; scope: shared | perService (по умолчанию для database)
-  //   внешняя: calls — кого вызывает сама (callback): { to, title }
+  //   calls:   связи (сервис, фронт, ресурс, внешняя; не библиотека — её связи строит анализ): { to, title }, пустая подпись — «вызывает».
+  //            Найденную анализом связь A → B запись не дублирует, а подписывает. Одна цель — одна строка (повтор — ошибка).
   // Desktop: «＋ Добавить» при фильтре «все типы» открывает меню. Поля system и tags находятся в «Ещё».
   "elements": [
     { "type": "service", "id": "payments", "title": "Платежи",             // закреплённый id и заголовок
       "find": [ { "by": "project", "value": "Acme.Payments.Api" },
                 { "by": "section", "path": "**", "value": "*payments-svc*" } ] },       // адрес в чужих конфигах и кластерах шлюза
-    { "type": "service", "role": "module", "find": [ { "by": "project", "value": "Acme.Reports" } ] },
+    { "type": "service", "role": "module", "find": [ { "by": "project", "value": "Acme.Reports" } ],
+      "calls": [ { "to": "acquiring", "title": "сверка платежей" } ] },                     // связь, которую анализ не находит
     { "type": "library", "owner": "payments", "find": [ { "by": "project", "value": "Acme.Common.Billing" } ] },
     { "type": "frontend", "system": "portal", "find": [ { "by": "project", "value": "acme-portal" } ] },  // точечно, мимо системы источника
     {
