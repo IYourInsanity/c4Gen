@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>30 · Связи у всех элементов</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+body{padding:14px 20px}
+button,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer;background:var(--card);border:0;border-radius:8px;padding:8px 13px;color:var(--primary)}
+button:hover,summary:hover{background:var(--hover)}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{background:var(--selected);color:white}
+.toggle{display:none}
+#demo,header,.bar,footer,.pair{display:flex;align-items:center;gap:12px}
+#demo{margin:0 auto 12px;max-width:1440px;flex-wrap:wrap}
+#demo strong{color:#8eddd1;font-weight:500}
+.push{margin-left:auto}.pair{align-items:flex-start}
+.layout{overflow:hidden}
+.window{grid-template-rows:56px minmax(0,1fr);transform-origin:top left}
+.body{grid-template-columns:112px 1fr}
+.rail{overflow-y:auto}
+.main{padding:16px 20px 0;gap:14px}
+header{height:40px}
+small,.muted{color:var(--text-soft);font-size:12px}
+h2,h3{margin:0;font-weight:500;font-size:20px}
+h3{font-size:16px}
+.workspace{display:grid;grid-template-columns:186px minmax(0,1fr);gap:20px;flex:1;min-height:0}
+.sections{background:var(--rail);border-radius:12px;padding:6px;align-self:start}
+
+.sections button{display:block;width:100%;text-align:left;background:transparent;color:inherit;padding:12px}
+.sections button[aria-pressed=true],.line[aria-pressed=true]{background:var(--selected);box-shadow:inset 3px 0 var(--primary)}
+section,article,#list{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px}
+.columns{display:grid;grid-template-columns: minmax(0,1.12fr) minmax(0,1fr);gap:14px;min-height:0;flex:1}
+.columns.single{grid-template-columns:1fr}
+#rows,.fields{overflow:auto;scrollbar-color:#786f84 transparent;min-height:0}
+#rows,article{border:1px solid var(--outline);border-radius:12px;background:var(--card)}
+#rows{background:var(--rail)}
+.line{display:grid;width:100%;gap:10px;align-items:center;text-align:left;background:transparent;padding:12px;color:inherit;border-radius:0;border-bottom:1px solid var(--outline);grid-template-columns:1fr 1.4fr 1.1fr}
+.line span,.line b,h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.line small{display:block;overflow:hidden;text-overflow:ellipsis}
+.line.head{position:sticky;top:0;background:var(--card-hi);color:var(--text-soft);font-size:12px}
+.sys .line{grid-template-columns:1fr 1.65fr}
+.el .line{grid-template-columns:34px 1.15fr 1fr 1.12fr}
+article{padding:14px 16px;align-self:start;max-height:100%;overflow:hidden}
+.fields{padding-right:5px}
+label{display:block;color:var(--text-soft);font-size:12px;margin-bottom:12px;flex:1;min-width:0}
+input,textarea{display:block;background:var(--bg);border:1px solid #736d7c;border-radius:7px;padding:9px;width:100%;color:var(--text);font:13px monospace;min-width:0}
+label input,textarea{margin-top:5px}
+textarea{resize:vertical}
+details,.box{padding:12px;border:1px solid var(--outline);border-radius:10px;margin:9px 0}
+summary{cursor:pointer}details label{margin-top:10px}
+.err{color:var(--error)}.invalid{border-color:var(--error)}
+footer{min-height:34px;background:var(--rail);padding:7px 18px;margin:0 -20px}
+#before{display:block;width:100%}
+[hidden]{display:none!important}
+.bar>*{flex-shrink:0}.bar input,h3{flex-shrink:1}
+h3{font-size:17px}
+.legacy .columns{grid-template-columns:minmax(0,1fr) 360px}
+.legacy .line{grid-template-columns:22px 1fr 1fr 1fr 1fr}
+.legacy .line[aria-pressed=true]{background:#696969;box-shadow:none}
+.legacy .columns.single{grid-template-columns:1fr}
+.empty{padding:24px}
+#demo{margin-top:12px}
+
+.link{display:flex;gap:10px;align-items:flex-start}
+.link .del{margin-top:26px}
+.link label{margin-bottom:0}
+.link .del{color:var(--text-soft);font-size:12px;padding:8px 4px;white-space:nowrap}
+.links{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}
+.hint{color:var(--text-soft);font-size:12px;margin:4px 0 8px}
+.add{color:var(--primary);padding:6px 0;background:none}
+.line .cnt{color:var(--text-soft);font-size:12px}
+</style></head>
+<body data-title="30 · Связи у всех элементов" data-tab="settings" data-rail="grouped" data-badge="2">
+<div id="demo">
+<button id="old">Сейчас (main)</button><button id="proposed">v74 · макет</button>
+<select aria-label="Сценарий" id="scenario">
+<option>Внешняя · scoring (callback)</option>
+<option>Сервис · payments · две связи</option>
+<option>Ресурс · postgres · связей нет</option>
+<option>Фронтенд · acme_portal · новая связь</option>
+<option>Библиотека · billing</option>
+<option>Связь · элемента нет в реестре</option>
+<option>Длинные значения · 6 связей</option>
+</select>
+<strong id="mode"></strong>
+<select class="push" id="size" aria-label="Размер окна"><option>1280×720</option><option>1440×900</option></select>
+</div>
+<template id="main">
+<header><div><h2>c4gen.json</h2><small class="mono">Acme / c4gen.json</small></div>
+<span class="push">◯　JSON　　ⓘ　 ↗</span><span class="pill text">✦ Конфиг из проекта</span><span class="pill outlined">Перечитать</span></header>
+<div class="workspace">
+<div class="sections"><div style="padding:12px">⚙　Общее</div><div style="padding:12px">⌕　Источники</div>
+<div style="padding:12px">◫　Системы</div><button aria-pressed="true">◇　Элементы</button><div style="padding:12px">♧　Акторы</div></div>
+<section><div class="bar" id="tools"></div>
+<div class="columns"><div id="list" class="el"><div id="rows"></div></div><article></article></div>
+</section></div><footer></footer>
+</template>
+<div class="notes">
+<div class="note"><h3>Сейчас (main @b18e749)</h3><p>Ручные связи есть только у внешней системы: поле calls («Вызывает») спрятано в «Ещё». У сервиса, фронтенда, ресурса и библиотеки поля нет, связь можно добавить только правилом Lua или в manual/*.c4. Реконструкция по CardLayout.cs и EditorTemplates.xaml, не снимок.</p></div>
+<div class="note idea"><h3>v74 · предложение</h3><p>Поле calls разрешено для service, frontend, resource и external; в карточке оно называется «Связи» и стоит в основной части сразу после «Найти по», как «Работает с» у актора. Строка связи — «Элемент» с поиском по реестру и «Подпись» рядом. Пустая подпись — «вызывает» (как сейчас у внешней). У библиотеки поля нет: её связи строит анализ. В таблице счётчик связей под «Найти по».</p></div>
+<div class="note idea"><h3>Поведение (согласовано 21.12)</h3><p>Формат не ломается: старые calls у внешних систем работают как раньше. Если анализ уже нашёл ту же связь A → B, второй стрелки нет, из записи берётся только подпись. Элемент в нескольких системах — связь от каждой копии. Вид связи (kind) — позже. Проверка ссылок, «На запись ссылаются» и «Переименовать везде» работают для всех calls.</p></div>
+</div>
+<script src="assets/shell.js"></script>
+<script>
+const $=s=>document.querySelector(s), frame=$('.window'), layout=$('.layout')
+const scenario=$('#scenario'),size=$('#size'),old=$('#old'),proposed=$('#proposed')
+$('.page-head').after($('#demo'))
+const LONG='acme_payments_processing_service_with_very_long_identifier'
+const base=[
+ {id:'payments',title:'Платежи',t:'service',find:'проект Acme.Payments.Api',links:[]},
+ {id:'acme_portal',title:'Портал клиента',t:'frontend',find:'проект acme-portal',links:[]},
+ {id:'billing',title:'',t:'library',find:'проект Acme.Common.Billing',links:[]},
+ {id:'postgres',title:'PostgreSQL',t:'resource',find:'пакет Npgsql* · +2',links:[]},
+ {id:'scoring',title:'Скоринг партнёра',t:'external',find:'секция ExternalHttp:Routes:*:Address',links:[['payments','callback']]},
+]
+let previous=false,selected=0,data,scene
+function fit(){
+ const [w,h]=size.value.split('×').map(Number)
+ layout.style.maxWidth=w+'px'
+ const scale=layout.clientWidth/w
+ frame.style.cssText='width:'+w+'px;height:'+h+'px;transform:scale('+scale+')'
+ layout.style.height=h*scale+'px'
+}
+const rows=$('#rows'),card=$('article')
+function go(i){
+ scenario.selectedIndex=scene=i
+ data=base.map(r=>({...r,links:r.links.map(l=>[...l])}))
+ const by=id=>data.find(r=>r.id===id)
+ if(i>=1&&i!==4) by('payments').links=[['postgres','хранит платежи'],['scoring','проверка партнёра']]
+ if(i===3) by('acme_portal').links=[['','']]
+ if(i===5) by('payments').links=[['payments_gw',''],['scoring','проверка партнёра']]
+ if(i===6){by('payments').links=[[LONG,'передаёт распоряжения на исполнение в процессинг партнёра'],['postgres','хранит платежи'],['redis','кэш курсов'],['kafka','публикует PaymentCompleted'],['scoring',''],['keycloak','получение токена сервисного аккаунта']];by('payments').title='Сервис обработки входящих платёжных распоряжений'}
+ selected=[4,0,3,1,2,0,0][i]
+ compare(previous)
+}
+function compare(show){
+ previous=show
+ old.setAttribute('aria-pressed',show);proposed.setAttribute('aria-pressed',!show)
+ $('#mode').textContent=show?'По XAML':'Acme'
+ $('#tools').innerHTML='<h3>Элементы</h3><small>Записей · '+data.length+'</small><select aria-label="Тип"><option>Все типы</option></select><input id="query" placeholder="Поиск" aria-label="Поиск"><span class="pill primary">＋ Добавить ▾</span>'
+ $('#query').oninput=drawRows
+ draw();rows.scrollTop=0;fit()
+}
+const can=t=>previous?t==='external':t!=='library'
+function drawRows(){
+ const q=$('#query').value.toLowerCase()
+ let html=''
+ data.forEach((r,i)=>{
+  if(![r.id,r.title,r.t,r.find].join(' ').toLowerCase().includes(q))return
+  const cnt=!previous&&r.links.filter(l=>l[0]).length?'<small class="cnt">связей · '+r.links.filter(l=>l[0]).length+'</small>':''
+  html+='<button class="line" aria-pressed="'+(selected===i)+'" onclick="choose('+i+')"><span>☑ ○</span><span title="'+r.id+'">'+r.id+'<small>'+r.t+'</small></span><span title="'+r.title+'">'+(r.title||'—')+'</span><span title="'+r.find+'">'+r.find+cnt+'</span></button>'
+ })
+ rows.innerHTML='<div class="line head"><span></span><span>id / Тип</span><span>Название</span><span>Найти по</span></div>'+(html||'<div class="empty">Нет совпадений</div>')
+}
+function choose(i){selected=i;draw()}
+function field(label,key,v='',error='',ph=''){
+ return '<label title="'+key+'">'+label+'<input class="'+(error?'invalid':'')+'" title="'+v+'" value="'+v+'" placeholder="'+ph+'">'+(error?'<span class="err">'+error+'</span>':'')+'</label>'
+}
+function linksBlock(r,label){
+ const ids=data.map(d=>d.id)
+ const list=r.links.map(([to,title],j)=>{
+  const err=to&&!ids.includes(to)&&!['redis','kafka','keycloak',LONG].includes(to)?'Нет в реестре. Возможно, payments.':''
+  return '<div class="link">'+field('Элемент','to',to,err,'Начните вводить id')+field('Подпись','title',title,'','вызывает')+'<span class="del">✕</span></div>'
+ }).join('')
+ return '<b>'+label+'</b>'+(!previous?'<div class="hint">Связь от этого элемента к другому. Пустая подпись — «вызывает». Найденную анализом связь запись не дублирует, а подписывает.</div>':'')+
+  '<div class="links">'+(list||'<p class="muted" style="margin:0">Связей пока нет</p>')+'</div><button class="add">＋ Добавить связь</button>'
+}
+function draw(){
+ drawRows()
+ const r=data[selected]
+ card.hidden=!r
+ $('.columns').classList.toggle('single',!r)
+ const bad=scene===5&&!previous
+ $('footer').innerHTML=bad?'<span>●　1 изменение</span><span class="err">1 ошибка</span><button onclick="choose(0)">Показать</button><span class="push">Что изменится　　Сохранить　　Сохранить и сгенерировать</span>':scene===3&&!previous?'<span>●　1 изменение</span><span class="push">Что изменится　　Сохранить　　Сохранить и сгенерировать</span>':'<small>Генерация завершена</small>'
+ if(!r)return
+ const pair=(a,b)=>'<div class="pair">'+a+b+'</div>'
+ const find='<div class="bar"><b>Найти по</b><span class="push" style="color:var(--primary)">Проверить способы</span></div><div class="box">'+r.find+'<br><span style="color:var(--primary)">＋ Добавить способ</span></div>'
+ const more=(inner,open)=>'<details '+(open?'open':'')+'><summary>Ещё</summary>'+field('Система','system')+'<label>Описание<textarea rows="2"></textarea></label>'+field('Технология','technology')+field('Теги','tags')+(inner||'')+'</details>'
+ let content=pair(field('Тип','type',r.t),field('Идентификатор','id',r.id))+field('Название','title',r.title)+find
+ const showLinks=can(r.t)
+ if(previous) content+=more(showLinks?linksBlock(r,'Вызывает'):'',scene===0)
+ else content+=(showLinks?linksBlock(r,'Связи'):'<p class="muted">Связи библиотеки строит анализ: они достаются хозяину и тем, кто её подключает.</p>')+more('',false)
+ if(r.id==='payments'&&!previous) content+='<b>На запись ссылаются</b><br><button>Внешняя scoring · callback ↗</button>'
+ if(r.id==='payments'&&previous) content+='<b>На запись ссылаются</b><br><button>Внешняя scoring · callback ↗</button>'
+ card.innerHTML='<div class="bar"><h3 title="'+r.id+'">'+r.id+'</h3><small class="push">Удалить</small><button aria-label="Закрыть" onclick="choose(-1)">✕</button></div><div class="fields">'+content+'</div>'
+}
+old.onclick=()=>compare(true)
+proposed.onclick=()=>compare(false)
+scenario.onchange=()=>go(scenario.selectedIndex)
+size.onchange=()=>compare(previous)
+window.addEventListener('resize',fit)
+go(1)
+</script></body></html>
