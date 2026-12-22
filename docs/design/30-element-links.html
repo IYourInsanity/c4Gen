@@ -169,7 +169,7 @@ function draw(){
  const r=data[selected]
  card.hidden=!r
  $('.columns').classList.toggle('single',!r)
- const bad=scene===5
+ const bad=scene===5&&!previous
  $('footer').innerHTML=bad?'<span>●　1 изменение</span><span class="err">1 ошибка</span><button onclick="choose(0)">Показать</button><span class="push">Что изменится　　Сохранить　　Сохранить и сгенерировать</span>':scene===3&&!previous?'<span>●　1 изменение</span><span class="push">Что изменится　　Сохранить　　Сохранить и сгенерировать</span>':'<small>Генерация завершена</small>'
  if(!r)return
  const pair=(a,b)=>'<div class="pair">'+a+b+'</div>'
