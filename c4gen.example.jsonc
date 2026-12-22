@@ -18,7 +18,8 @@
         "id": "domain_gateways", "title": "Шлюзы", "enabled": true,
         "types": ["service"], "systems": [], "tags": ["gateway"],
         "except": { "tags": ["legacy"], "elements": [] },
-        "neighbors": 0, "groupBySystems": true, "technology": true
+        "neighbors": 0, "groupBySystems": true, "technology": true,
+        "libraries": true                      // общие библиотеки элементов схемы на всю глубину; false — без них
       },
       // neighbors: 1 — только связи самого элемента, соседи между собой не соединяются
       { "id": "focus_payments", "title": "Платежи", "focus": "backoffice.payments", "neighbors": 1 }

@@ -122,7 +122,9 @@
           </ItemsControl>
           <WrapPanel Visibility="{Binding Selected.Custom, Converter={StaticResource BoolToVis}}">
             <CheckBox Content="Группировать по системам" IsChecked="{Binding GroupBySystems}" Margin="0,8,18,0"/>
-            <CheckBox Content="Технологии на связях" IsChecked="{Binding Technology}" Margin="0,8,0,0"/>
+            <CheckBox Content="Технологии на связях" IsChecked="{Binding Technology}" Margin="0,8,18,0"/>
+            <CheckBox Content="Общие библиотеки" IsChecked="{Binding Libraries}" Margin="0,8,0,0"
+                      ToolTip="Библиотеки основного элемента со всеми вложенными зависимостями. Без галочки библиотек на схеме нет."/>
           </WrapPanel>
         </StackPanel>
       </Border>

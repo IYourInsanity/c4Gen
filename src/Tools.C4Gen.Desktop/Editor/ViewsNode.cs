@@ -142,6 +142,11 @@ public sealed class ViewsNode : ConfigNode
         get => Selected?.View?.Technology ?? false;
         set { if (Selected?.View is { } v && v.Technology != value) { v.Technology = value; Changed(); } }
     }
+    public bool Libraries
+    {
+        get => Selected?.View?.Libraries ?? false;
+        set { if (Selected?.View is { } v && v.Libraries != value) { v.Libraries = value; Changed(); } }
+    }
 
     public string[] ElementIds => elements.Select(e => e.Fqn).Order().ToArray();
     /// <summary>Элементы для поиска в «Элемент» и «Кроме элементов» (UI-02).</summary>
