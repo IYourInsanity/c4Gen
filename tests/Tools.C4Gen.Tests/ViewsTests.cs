@@ -146,6 +146,81 @@ public class ViewsTests
         Assert.True(At("include host.core -> y") < At("include host.core -> y with { technology '' }"));
     }
 
+    /// <summary>
+    /// a — сервис из двух проектов: на bus ссылается его компонент; b — из одного, на bus и logs ссылается сам.
+    /// bus → contracts → types. c с a и b не связан, только с bus.
+    /// </summary>
+    private static ViewFilter Libraries()
+    {
+        var model = new C4Model();
+        var system = model.AddRoot("s", "system", "S");
+        foreach (var id in new[] { "a", "b", "c" }) system.AddChild(id, "container", id);
+        model.Find("s.a")!.AddChild("domain", "component", "Domain");
+        var libs = model.AddRoot("l", "libraries", "Shared libraries");
+        foreach (var id in new[] { "bus", "contracts", "types", "logs" }) libs.AddChild(id, "library", id);
+        foreach (var (from, to) in new[] { ("s.a", "s.b"), ("s.a.domain", "l.bus"), ("s.b", "l.bus"), ("s.b", "l.logs"), ("s.c", "l.bus"), ("l.bus", "l.contracts"), ("l.contracts", "l.types") })
+            model.Relations.Add(new(from, to, "зависит от"));
+        return new ViewFilter(model);
+    }
+
+    [Fact]
+    public void Libraries_of_the_focus_are_shown_with_the_whole_chain()
+    {
+        var filter = Libraries();
+        var view = new CustomView { Focus = "a", Neighbors = 1 };
+        var one = filter.Select(view);
+        Assert.Equal(new[] { "l.bus", "l.contracts", "l.types", "s.a", "s.b" }, one.Elements.Select(e => e.Fqn));
+        Assert.Equal(new[] { "a>b", "a>bus", "bus>contracts", "contracts>types" }, Links(one));
+        Assert.Equal(new[] { ("s.b", "l.bus") }, one.Hidden);
+
+        // без соседей библиотеки остаются
+        view.Neighbors = 0;
+        Assert.Equal(new[] { "a>bus", "bus>contracts", "contracts>types" }, Links(filter.Select(view)));
+
+        // второй шаг: библиотеки соседа, но не другие потребители bus
+        view.Neighbors = 2;
+        var two = filter.Select(view);
+        Assert.Equal(new[] { "a>b", "a>bus", "b>bus", "b>logs", "bus>contracts", "contracts>types" }, Links(two));
+        Assert.DoesNotContain(two.Elements, e => e.Fqn == "s.c");
+
+        // исключённая библиотека обрывает цепочку
+        view.Neighbors = 1;
+        view.Except.Elements.Add("contracts");
+        Assert.Equal(new[] { "a>b", "a>bus" }, Links(filter.Select(view)));
+    }
+
+    [Fact]
+    public void Libraries_do_not_depend_on_the_number_of_projects_in_the_service()
+    {
+        var filter = Libraries();
+        Assert.Contains("a>bus", Links(filter.Select(new CustomView { Focus = "a" })));   // ссылка компонента
+        Assert.Contains("b>bus", Links(filter.Select(new CustomView { Focus = "b" })));   // ссылка самого сервиса
+    }
+
+    [Fact]
+    public void Libraries_can_be_turned_off()
+    {
+        var filter = Libraries();
+        var view = new CustomView { Focus = "a", Neighbors = 3, Libraries = false };
+        var result = filter.Select(view);
+        Assert.Equal(new[] { "s.a", "s.b" }, result.Elements.Select(e => e.Fqn));
+        Assert.Equal(new[] { "a>b" }, Links(result));
+        Assert.Empty(result.Excluded);
+        // домен по всем элементам
+        Assert.DoesNotContain(filter.Select(new CustomView { Libraries = false }).Elements, e => e.IsSharedLibrary);
+        Assert.Contains(filter.Select(new CustomView()).Elements, e => e.Fqn == "l.types");
+    }
+
+    [Fact]
+    public void Focus_on_a_library_shows_who_uses_it()
+    {
+        var filter = Libraries();
+        var view = new CustomView { Focus = "l.bus", Neighbors = 1 };
+        Assert.Equal(new[] { "a.domain>bus", "b>bus", "bus>contracts", "c>bus", "contracts>types" }, Links(filter.Select(view)));
+        view.Libraries = false;
+        Assert.Equal(new[] { "a.domain>bus", "b>bus", "c>bus" }, Links(filter.Select(view)));
+    }
+
     [Theory]
     [InlineData("""{"auto":{"container":{"bad":true}}}""", "auto.container.bad")]
     [InlineData("""{"custom":[{"id":"a","title":"A","except":{"bad":true}}]}""", "custom[0].except.bad")]
@@ -176,12 +251,15 @@ public class ViewsTests
             """;
         var config = C4GenConfig.Parse(text, ".");
         config.Views.Custom[0].Enabled = false;
+        config.Views.Custom[0].Libraries = false;
         var patch = ConfigFile.Render(text, config);
         Assert.True(patch.Ok, patch.Error);
         Assert.Contains("// оставить", patch.Text);
         Assert.Contains("// ссылка", patch.Text);
         var saved = C4GenConfig.Parse(patch.Text, ".");
         Assert.False(saved.Views.Custom[0].Enabled);
+        Assert.False(saved.Views.Custom[0].Libraries);
+        Assert.True(saved.Views.Custom[1].Libraries);
         var files = LikeC4Writer.Render(Sample(), saved, "Demo");
         Assert.DoesNotContain(files, f => f.Content.Contains("view index {"));
         Assert.Contains(files, f => f.Content.Contains("view v2 {"));
@@ -234,6 +312,13 @@ public class ViewsTests
         Assert.All(step.Relations, r => Assert.True(r.Source.EndsWith("_gateway", StringComparison.Ordinal) || r.Target.EndsWith("_gateway", StringComparison.Ordinal)));
         Assert.Contains(("external.acme_portal", "internal.history"), step.Hidden);
         Assert.Contains(("internal.payments", "internal.history"), step.Hidden);
+        // Payments подключает Shared.Contracts из внутреннего проекта Application
+        var payments = new CustomView { Id = "pay", Title = "Платежи", Focus = "internal.payments", Neighbors = 1 };
+        var withLibraries = ViewFilter.Select(run.Model, payments);
+        Assert.Contains(withLibraries.Relations, r => r is { Source: "internal.payments", Target: "shared_libs.shared_contracts" });
+        Assert.Equal(6, withLibraries.Relations.Count);
+        payments.Libraries = false;
+        Assert.Equal(5, ViewFilter.Select(run.Model, payments).Relations.Count);
         var plain = new C4GenConfig();
         var baseline = LikeC4Writer.Render(run.Model, plain, "Acme");
         Assert.DoesNotContain("views", plain.SerializeMinimal());

@@ -21,6 +21,7 @@ jobs:
           s=s.replace(a, a+''',
             { "id": "h1", "title": "h1", "focus": "internal.history", "neighbors": 1 },
             { "id": "f1", "title": "f1", "focus": "internal.payments", "neighbors": 1 },
+            { "id": "off", "title": "off", "focus": "internal.payments", "neighbors": 1, "libraries": false },
             { "id": "f1plain", "title": "f1p", "focus": "internal.payments", "neighbors": 1, "technology": false, "groupBySystems": false },
             { "id": "f2", "title": "f2", "focus": "internal.payments", "neighbors": 2 },
             { "id": "d1", "title": "d1", "tags": ["gateway"], "neighbors": 1 }''',1)
@@ -56,12 +57,12 @@ jobs:
           }
           M
           cp -r /tmp/acme/docs/c4 /tmp/before; sed -i '/exclude .* -> /d' /tmp/before/views/custom.c4
-          for d in /tmp/before /tmp/acme/docs/c4; do echo "DIR $d"
+          for d in /tmp/acme/docs/c4; do echo "DIR $d"
             npx -y likec4@1.62.0 export json -o /tmp/out.json $d
             python3 - <<'P'
           import json
           v=json.load(open('/tmp/out.json'))['views']
-          for k in ('h1','domain_gateways','f1','f1plain','f2','d1','near'):
+          for k in ('off','h1','domain_gateways','f1','f1plain','f2','d1','near'):
               if k in v:
                   print('VIEW',k,'nodes',sorted(n['id'] for n in v[k]['nodes']))
                   for e in v[k]['edges']: print('  EDGE',e['source'],'->',e['target'],e.get('label'),e.get('technology'))
