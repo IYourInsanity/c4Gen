@@ -92,19 +92,30 @@ public static partial class ConfigLinks
 
             if (Applies(nameof(ElementEntry.Calls), e))
             {
-                // одна цель — одна связь: вторая строка с той же целью — ошибка, чтобы подпись не зависела от порядка строк
-                var firstCall = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                // одна цель — одна связь: вторая строка с той же целью — ошибка, чтобы подпись не зависела от порядка строк.
+                // Цель сравнивается по записи реестра (id главнее ключа проекта: «acme_portal» и «acme-portal» — одна запись),
+                // неизвестная — по тексту ссылки (о ней скажет CheckLink).
+                var firstByEntry = new Dictionary<ElementEntry, int>(ReferenceEqualityComparer.Instance);
+                var firstByText = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 for (var j = 0; j < e.Calls.Count; j++)
                 {
                     var to = e.Calls[j].To?.Trim() ?? "";
-                    if (to.Length > 0 && firstCall.TryGetValue(to, out var was))
+                    if (to.Length > 0)
                     {
-                        problems.Add(new ConfigProblem($"{at}.calls[{j}].to", $"связь с «{to}» уже задана в calls[{was}].",
-                            $"Оставьте одну строку: подпись — в calls[{was}].")
-                        { Group = "повтор связи", Rule = RuleDuplicateLink });
-                        continue;
+                        var entry = targets.Resolve(to).Entry;
+                        int was;
+                        var seen = entry is not null ? firstByEntry.TryGetValue(entry, out was) : firstByText.TryGetValue(to, out was);
+                        if (seen)
+                        {
+                            var same = string.Equals(e.Calls[was].To?.Trim(), to, StringComparison.OrdinalIgnoreCase) ? "" : $" («{e.Calls[was].To?.Trim()}» — та же запись)";
+                            problems.Add(new ConfigProblem($"{at}.calls[{j}].to", $"связь с «{to}» уже задана в calls[{was}]{same}.",
+                                $"Оставьте одну строку: подпись — в calls[{was}].")
+                            { Group = "повтор связи", Rule = RuleDuplicateLink });
+                            continue;
+                        }
+                        if (entry is not null) firstByEntry[entry] = j;
+                        else firstByText[to] = j;
                     }
-                    if (to.Length > 0) firstCall[to] = j;
                     CheckLink(problems, targets, $"{at}.calls[{j}].to", e.Calls[j].To);
                 }
             }

@@ -257,6 +257,38 @@ public class AcmeFixtureTests : IDisposable
     }
 
     [Fact]
+    public void Call_to_a_per_service_database_titles_the_own_database()
+    {
+        // postgres — scope perService: у Payments своя payments_db, связь uses с ней уже найдена
+        Elements(elements => elements.Add(Entry("""
+            { "type": "service", "find": [ { "by": "project", "value": "Acme.Payments.Api" } ],
+              "calls": [ { "to": "postgres", "title": "хранит платежи" } ] }
+            """)));
+
+        var payments = Element("Payments").Fqn;
+        var toDb = Assert.Single(Model.Relations, r => r.Source == payments && r.Target == payments + "_db");
+        Assert.Equal("uses", toDb.Kind);
+        Assert.Equal("хранит платежи", toDb.Title);
+        Assert.DoesNotContain(Model.Roots, r => r.Id == "postgres");                       // лишней общей БД нет
+        Assert.DoesNotContain(Model.Relations, r => r.Source == payments && r.Target == "postgres");
+        Assert.DoesNotContain(result.Value.Diagnostics.Warnings, w => w.Contains("calls: 'postgres' не найден", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Calls_of_a_per_service_database_go_from_every_copy()
+    {
+        // решение 22.12: у БД perService связь от каждой копии, общей БД postgres нет
+        Elements(elements => elements.Add(Entry("""{ "type": "resource", "id": "postgres", "calls": [ { "to": "scoring", "title": "выгрузка" } ] }""")));
+
+        var copies = result.Value.Model.DatabaseResources.Where(x => x.Value == "postgres").Select(x => x.Key).ToList();
+        Assert.Contains(Element("Payments").Fqn + "_db", copies);
+        foreach (var db in copies)
+            Assert.Equal("выгрузка", Assert.Single(Model.Relations, r => r.Source == db && r.Target == "scoring").Title);
+        Assert.DoesNotContain(Model.Roots, r => r.Id == "postgres");
+        Assert.DoesNotContain(Model.Relations, r => r.Source == "postgres");
+    }
+
+    [Fact]
     public void Resource_calls_and_library_calls()
     {
         Elements(elements =>

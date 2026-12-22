@@ -256,6 +256,32 @@ public class ConfigLinksTests
         Assert.Contains("calls[0]", frontend.Message);
     }
 
+    [Theory]
+    [InlineData("acme_portal", "acme-portal")]
+    [InlineData("acme-portal", "acme_portal")]
+    public void Same_record_by_id_and_by_project_key_is_one_target(string first, string second)
+    {
+        // id «acme_portal» и ключ проекта «acme-portal» — одна запись реестра: вторая строка — повтор, в каком бы порядке ни шли
+        var problems = Check(c => c.Elements.Add(new ElementEntry
+        {
+            Type = "service", Id = "pay",
+            Calls = [new ElementLink { To = first, Title = "первая" }, new ElementLink { To = second, Title = "вторая" }],
+        }));
+
+        var duplicate = Single(problems, ConfigLinks.RuleDuplicateLink);
+        Assert.Equal(ConfigLevel.Error, duplicate.Level);
+        Assert.Equal("$.elements[2].calls[1].to", duplicate.Path);
+        Assert.Contains("calls[0]", duplicate.Message);
+
+        // неизвестные цели — по тексту: «нет в реестре» у первой, повтор у второй
+        var unknown = Check(c => c.Elements.Add(new ElementEntry
+        {
+            Type = "service", Id = "pay", Calls = [new ElementLink { To = "nowhere" }, new ElementLink { To = "NOWHERE" }],
+        }));
+        Assert.Equal("$.elements[2].calls[0].to", Single(unknown, ConfigLinks.RuleTarget).Path);
+        Assert.Equal("$.elements[2].calls[1].to", Single(unknown, ConfigLinks.RuleDuplicateLink).Path);
+    }
+
     [Fact]
     public void Hidden_fields_are_listed_and_cleared_for_the_card()
     {

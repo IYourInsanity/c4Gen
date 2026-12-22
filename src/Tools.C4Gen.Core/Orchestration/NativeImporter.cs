@@ -156,7 +156,7 @@ public static class NativeImporter
             result.Warnings.Add($"{title}: {u.Provide.Contract} никому не нужен (нет подписчиков)");
         }
         // ручные связи — последними: найденная анализаторами и контрактами связь только получает подпись записи
-        AddElementCalls(model, config, result, dotnetWarnings);
+        AddElementCalls(model, config, catalog, result, dotnetWarnings);
         return result;
     }
 
@@ -164,7 +164,8 @@ public static class NativeImporter
     /// calls сервисов и фронтов из реестра (v74): источник — элемент этого анализатора по записи, а для элементов .NET —
     /// только те связи, цель которых .NET не нашёл (<see cref="C4Model.PendingCalls"/>). Слияние — <see cref="Building.ConfiguredCalls"/>.
     /// </summary>
-    private static void AddElementCalls(C4Model model, C4GenConfig config, Result result, IReadOnlyCollection<string>? dotnetWarnings)
+    private static void AddElementCalls(C4Model model, C4GenConfig config, IReadOnlyList<Resource> catalog, Result result,
+        IReadOnlyCollection<string>? dotnetWarnings)
     {
         C4Element? Target(string reference)
         {
@@ -175,7 +176,14 @@ public static class NativeImporter
                 .Select(kv => kv.Value).Distinct().Take(2).ToList();
             if (byProject.Count == 1) return byProject[0];
             var byId = model.AllElements().Where(e => string.Equals(e.Id, reference, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
-            return byId.Count == 1 ? byId[0] : null;
+            if (byId.Count == 1) return byId[0];
+            // внешняя система или актор из реестра, которых ещё нет в модели (без .NET их никто не создал): как у uses — общий элемент
+            if (ResourceElements.Declared(catalog).FirstOrDefault(r => string.Equals(r.Id, reference, StringComparison.OrdinalIgnoreCase)) is { } declared)
+            {
+                var fqn = model.ResourceIds.FirstOrDefault(x => string.Equals(x.Value, declared.Id, StringComparison.OrdinalIgnoreCase)).Key;
+                return fqn is not null ? model.Find(fqn) : ResourceElements.Create(model, declared);
+            }
+            return null;
         }
 
         foreach (var element in config.ElementOverrides().Values.Distinct().Where(e => e.Calls.Count > 0))
@@ -634,6 +642,16 @@ public static class NativeImporter
             if (!result.ByKey.TryGetValue(reference, out var to)) continue;
             var warning = $"{resource.ConfigLabel}.uses: '{reference}' не найден.";
             if (dotnetWarnings is not null && !dotnetWarnings.Contains(warning)) continue; // .NET уже провёл эту связь
+            if (resource.PerService && resource.Kind != ResourceKind.Actor)
+            {
+                // БД perService — от каждой копии (payments_db…), общей БД не создаём (решение 22.12)
+                foreach (var copy in model.DatabaseResources.Where(x => string.Equals(x.Value, resource.Id, StringComparison.OrdinalIgnoreCase))
+                             .Select(x => model.Find(x.Key)).OfType<C4Element>())
+                    Building.ConfiguredCalls.Apply(model.Relations, copy, to,
+                        new ElementLink { To = reference, Title = resource.UseTitles.GetValueOrDefault(reference) });
+                result.Resolved.Add(warning);
+                continue;
+            }
             var fqn = model.ResourceIds.FirstOrDefault(x => string.Equals(x.Value, resource.Id, StringComparison.OrdinalIgnoreCase)).Key;
             var from = fqn is not null ? model.Find(fqn)! : ResourceElements.Create(model, resource);
             if (from == to) continue;
