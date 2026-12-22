@@ -53,7 +53,7 @@ public class RegistryTests
         Assert.Empty(config.LoadNotes);
 
         var overrides = config.ElementOverrides();
-        Assert.Equal("pay|Платежи|||||*payments-svc*|core", Signature(overrides["Acme.Payments.Api"]));
+        Assert.Equal("pay|Платежи|||||*payments-svc*|core|", Signature(overrides["Acme.Payments.Api"]));
         Assert.Equal("module", overrides["Acme.Reports"].Kind);
         Assert.Equal("gateway", overrides["Acme.Gw"].Kind);
         Assert.Equal("ignore", overrides["Acme.Seeder"].Kind);           // выключенный сервис — как исключённый проект
