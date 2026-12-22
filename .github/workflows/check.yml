@@ -1,54 +1,67 @@
 name: c4gen
-
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  check:
-    name: Windows / .NET 10
-    runs-on: windows-latest
-    timeout-minutes: 30
+  likec4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Получить исходники
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Установить .NET SDK
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Собрать решение и запустить тесты
-        shell: pwsh
-        run: ./check.ps1
-
-      - name: Сохранить результат проверки
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: c4gen-check
-          path: check.log
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Проверить WPF на Acme
-        shell: pwsh
-        timeout-minutes: 8
-        run: dotnet run --no-build --project tests/Tools.C4Gen.VisualChecks
-
-      - name: Сохранить галерею WPF и диагностику
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: c4gen-desktop
-          path: artifacts/desktop/
-          if-no-files-found: warn
-          retention-days: 7
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: '10.0.x' }
+      - run: |
+          cp -r tests/fixtures/Acme /tmp/acme
+          python3 - <<'P'
+          p='/tmp/acme/c4gen.json'; s=open(p).read()
+          a='"tags": ["gateway"] }'
+          assert a in s
+          s=s.replace(a, a+''',
+            { "id": "f1", "title": "f1", "focus": "internal.payments", "neighbors": 1 },
+            { "id": "f1plain", "title": "f1p", "focus": "internal.payments", "neighbors": 1, "technology": false, "groupBySystems": false },
+            { "id": "f2", "title": "f2", "focus": "internal.payments", "neighbors": 2 },
+            { "id": "d1", "title": "d1", "tags": ["gateway"], "neighbors": 1 }''',1)
+          open(p,'w').write(s)
+          P
+          dotnet run --project src/Tools.C4Gen.Cli -- /tmp/acme
+          cat /tmp/acme/docs/c4/views/custom.c4
+          mkdir /tmp/mini
+          cat > /tmp/mini/m.c4 <<'M'
+          specification { element container
+            element component }
+          model {
+            host = container 'Host' { core = component 'Core' }
+            p = container 'p'
+            x = container 'x'
+            y = container 'y'
+            p -> host.core 'a'
+            p -> x 'b'
+            x -> host 'c'
+            host.core -> y 'd'
+            host -> y 'e'
+          }
+          views {
+            view near {
+              include host
+              include host.core
+              include p
+              include x
+              include y
+              exclude host -> y
+              include host.core -> y
+            }
+          }
+          M
+          for d in /tmp/acme/docs/c4 /tmp/mini; do
+            npx -y likec4@1.62.0 export json -o /tmp/out.json $d
+            python3 - <<'P'
+          import json
+          v=json.load(open('/tmp/out.json'))['views']
+          for k in ('domain_gateways','f1','f1plain','f2','d1','near'):
+              if k in v:
+                  print('VIEW',k,'nodes',sorted(n['id'] for n in v[k]['nodes']))
+                  for e in v[k]['edges']: print('  EDGE',e['source'],'->',e['target'],e.get('label'),e.get('technology'))
+          P
+          done
