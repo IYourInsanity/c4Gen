@@ -327,12 +327,16 @@ public static class LikeC4Writer
         {
             var selection = filter.Select(view);
             var rules = selection.Elements.Select(e => e.Fqn).ToList();
-            if (!view.Technology)
-                rules.AddRange(selection.Relations.Select(r => $"{r.Source} -> {r.Target} with {{ technology '' }}")
-                    .Distinct().Order(StringComparer.Ordinal));
+            var technology = view.Technology ? new List<string>() : selection.Relations
+                .Select(r => $"{r.Source} -> {r.Target} with {{ technology '' }}")
+                .Distinct().Order(StringComparer.Ordinal).ToList();
             if (custom.Length > 0) custom.Append('\n');
             custom.Append($"  view {view.Id} {{\n    title {Str(view.Title)}\n");
             foreach (var rule in rules) custom.Append($"    include {rule}\n");
+            // LikeC4 соединяет все элементы вида. Связи между крайними соседями убираем явно; порядок правил важен.
+            foreach (var (source, target) in selection.Hidden) custom.Append($"    exclude {source} -> {target}\n");
+            foreach (var (source, target) in selection.Restored) custom.Append($"    include {source} -> {target}\n");
+            foreach (var rule in technology) custom.Append($"    include {rule}\n");
             // LikeC4 автоматически добавляет общих предков. Явно выбранные системы оставляем.
             if (!view.GroupBySystems)
                 foreach (var root in selection.Elements.Select(e => e.Root).Distinct())

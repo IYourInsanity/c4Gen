@@ -73,7 +73,7 @@ public sealed class CustomView
     public List<string> Systems { get; set; } = [];
     public List<string> Tags { get; set; } = [];
     public ViewExclusions Except { get; set; } = new();
-    [Description("Расстояние по входящим и исходящим связям.")]
+    [Description("Расстояние по входящим и исходящим связям. Крайние соседи между собой не соединяются.")]
     public int Neighbors { get; set; }
     public bool GroupBySystems { get; set; } = true;
     public bool Technology { get; set; } = true;
