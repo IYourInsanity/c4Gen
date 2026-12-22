@@ -35,6 +35,8 @@ public static partial class ConfigLinks
     public const string RuleDisabled = "disabled-target";
     public const string RuleProjectKey = "project-key";
     public const string RuleHidden = "hidden-field";
+    public const string RuleLibraryCalls = "library-calls";
+    public const string RuleDuplicateLink = "duplicate-link";
 
     /// <summary>Все места со ссылками: сначала ошибки, затем предупреждения; внутри уровня — в порядке файла.</summary>
     public static IReadOnlyList<ConfigProblem> Check(C4GenConfig config, ConfigCatalogs? catalogs = null)
@@ -89,8 +91,23 @@ public static partial class ConfigLinks
                 CheckOwner(problems, targets, $"{at}.owner", e.Owner.Trim());
 
             if (Applies(nameof(ElementEntry.Calls), e))
+            {
+                // одна цель — одна связь: вторая строка с той же целью — ошибка, чтобы подпись не зависела от порядка строк
+                var firstCall = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 for (var j = 0; j < e.Calls.Count; j++)
+                {
+                    var to = e.Calls[j].To?.Trim() ?? "";
+                    if (to.Length > 0 && firstCall.TryGetValue(to, out var was))
+                    {
+                        problems.Add(new ConfigProblem($"{at}.calls[{j}].to", $"связь с «{to}» уже задана в calls[{was}].",
+                            $"Оставьте одну строку: подпись — в calls[{was}].")
+                        { Group = "повтор связи", Rule = RuleDuplicateLink });
+                        continue;
+                    }
+                    if (to.Length > 0) firstCall[to] = j;
                     CheckLink(problems, targets, $"{at}.calls[{j}].to", e.Calls[j].To);
+                }
+            }
 
             CheckHidden(problems, e, at);
         }
@@ -206,6 +223,14 @@ public static partial class ConfigLinks
         foreach (var property in HiddenFields(e))
         {
             var name = JsonNamingPolicy.CamelCase.ConvertName(property.Name);
+            if (property.Name == nameof(ElementEntry.Calls) && string.Equals(e.Type, ElementEntry.Library, StringComparison.OrdinalIgnoreCase))
+            {
+                // у библиотеки связи строит анализ: ручные связи не проводятся, поэтому это ошибка, а не забытое значение
+                problems.Add(new ConfigProblem($"{at}.{name}", "у библиотеки связи строит анализ: calls не используется.",
+                    "Уберите calls или задайте связи у сервиса-хозяина.")
+                { Group = "связи библиотеки", Rule = RuleLibraryCalls });
+                continue;
+            }
             problems.Add(new ConfigProblem($"{at}.{name}", $"поле {name} у типа {e.Type} не используется, но в файле есть значение.", "Очистите поле.")
             { Level = ConfigLevel.Warning, Group = "скрытое поле", Rule = RuleHidden });
         }

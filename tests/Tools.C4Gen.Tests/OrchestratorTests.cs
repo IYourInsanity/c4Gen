@@ -190,6 +190,29 @@ public class OrchestratorTests : IDisposable
     }
 
     [Fact]
+    public void Configured_call_titles_a_found_relation_instead_of_adding_a_second_one()
+    {
+        var model = new Model.C4Model();
+        var a = model.AddRoot("a", "container", "A");
+        var b = model.AddRoot("b", "container", "B");
+        var c = model.AddRoot("c", "container", "C");
+        model.Relations.Add(new Model.C4Relation("a", "b", "GET /x", Kind: "http", Evidence: ["a.cs:1 — x"]));
+
+        Building.ConfiguredCalls.Apply(model.Relations, a, b, new Config.ElementLink { To = "b", Title = "отчёты" });
+        Building.ConfiguredCalls.Apply(model.Relations, a, b, new Config.ElementLink { To = "b" });   // без подписи — найденная не меняется
+        Building.ConfiguredCalls.Apply(model.Relations, a, c, new Config.ElementLink { To = "c" });
+        Building.ConfiguredCalls.Apply(model.Relations, a, a, new Config.ElementLink { To = "a" });   // сама на себя — нельзя в LikeC4
+
+        Assert.Equal(2, model.Relations.Count);
+        var found = model.Relations.Single(r => r.Target == "b");
+        Assert.Equal("отчёты", found.Title);
+        Assert.Equal(new[] { "a.cs:1 — x", "c4gen.json" }, found.Evidence!.ToArray());
+        var added = model.Relations.Single(r => r.Target == "c");
+        Assert.Equal("вызывает", added.Title);
+        Assert.Equal("http", added.Kind);
+    }
+
+    [Fact]
     public void Relations_of_one_pair_and_kind_merge()
     {
         var model = new Model.C4Model();

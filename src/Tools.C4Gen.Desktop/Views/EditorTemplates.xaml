@@ -681,6 +681,8 @@
                     <DataTemplate DataType="{x:Type ed:ObjectListNode}">
                       <StackPanel Margin="0,4,0,10">
                         <TextBlock Text="{Binding CardLabel}" ToolTip="{Binding CardTip}" Style="{StaticResource FieldNameMono}" />
+                        <TextBlock Text="{Binding InlineHint, Mode=OneWay}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,4"
+                                   Visibility="{Binding HasInlineHint, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Text="Связей пока нет" Style="{StaticResource Hint}"
                                    Visibility="{Binding HasItems, ElementName=links, Converter={StaticResource InverseBoolToVis}}" />
                         <ItemsControl x:Name="links" ItemsSource="{Binding Items}" Focusable="False">
@@ -720,6 +722,10 @@
                                Foreground="{StaticResource C.TextSoft}" />
                   </StackPanel>
                   <ItemsControl ItemsSource="{Binding SelectedItem.Node.Rows}" ItemTemplate="{StaticResource CardFieldRow}" Focusable="False" />
+                  <!-- у библиотеки поля «Связи» нет: их строит анализ (v74, макет 30) -->
+                  <TextBlock Text="Связи библиотеки строит анализ: они достаются хозяину и тем, кто её подключает."
+                             Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0"
+                             Visibility="{Binding SelectedItem.IsLibrary, Converter={StaticResource BoolToVis}}" />
                   <TextBlock Text="Поле system у источника определяет, в какую систему он входит."
                              Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0"
                              Visibility="{Binding IsSystems, Converter={StaticResource BoolToVis}}" />

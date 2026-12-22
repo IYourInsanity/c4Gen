@@ -12,7 +12,7 @@ internal static class CardLayout
         "title" => "Название", "enabled" => "Включён", "description" => "Описание",
         "kind" => "Вид", "role" => "Роль", "system" => "Система", "owner" => "Владелец",
         "boundary" => "Граница", "scope" => "Область действия", "technology" => "Технология",
-        "find" => "Найти по", "calls" => "Вызывает", "tags" => "Теги", "uses" => "Работает с",
+        "find" => "Найти по", "calls" => "Связи", "tags" => "Теги", "uses" => "Работает с",
         "to" => "Элемент", _ => key,
     };
 
@@ -32,6 +32,17 @@ internal static class CardLayout
         return entry;
     }
 
+    /// <summary>Подсказка под заголовком «Связи» (calls записи реестра).</summary>
+    internal const string CallsHint = "Связь от этого элемента к другому. Пустая подпись — «вызывает». Найденную анализом связь запись не дублирует, а подписывает.";
+
+    /// <summary>Счётчик под «Найти по» в таблице: «связей · N»; нет связей или тип без связей — пусто.</summary>
+    internal static string LinksText(ElementEntry entry)
+    {
+        if (string.Equals(entry.Type, ElementEntry.Library, StringComparison.OrdinalIgnoreCase)) return "";
+        var count = entry.Calls.Count(c => c is not null && !string.IsNullOrWhiteSpace(c.To));
+        return count > 0 ? $"связей · {count}" : "";
+    }
+
     internal static string FindText(ElementEntry entry) =>
         RegistryRows.FindText(entry) is { Length: > 0 } text ? text : "—";
 
@@ -39,7 +50,8 @@ internal static class CardLayout
     {
         var keys = fields.ToArray();
         if (missingType) return (new[] { "type" }, Array.Empty<string>());
-        var main = new[] { "type", "id", "title", "find", "uses" }.Intersect(keys).ToArray();
+        // связи (uses актора, calls записи) — в основной части сразу после «Найти по» (v74, макет 30)
+        var main = new[] { "type", "id", "title", "find", "uses", "calls" }.Intersect(keys).ToArray();
         return (main, keys.Except(main).ToArray());
     }
 

@@ -49,6 +49,8 @@ public static class NativeImporter
         internal HashSet<string> Ignored { get; } = new(StringComparer.Ordinal);
         /// <summary>Ключи для resources[].uses: id, путь, папка, имя единицы, заголовок → элемент.</summary>
         internal Dictionary<string, C4Element> ByKey { get; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Запись реестра (ключ записи) → её элемент у этого анализатора: источник calls (v74).</summary>
+        internal Dictionary<string, C4Element> Configured { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
     private const string HttpTechnology = "HTTPS / JSON";
@@ -153,7 +155,52 @@ public static class NativeImporter
             var title = result.Elements.GetValueOrDefault(u.Provide.Element)?.Title ?? u.Provide.Element;
             result.Warnings.Add($"{title}: {u.Provide.Contract} никому не нужен (нет подписчиков)");
         }
+        // ручные связи — последними: найденная анализаторами и контрактами связь только получает подпись записи
+        AddElementCalls(model, config, result, dotnetWarnings);
         return result;
+    }
+
+    /// <summary>
+    /// calls сервисов и фронтов из реестра (v74): источник — элемент этого анализатора по записи, а для элементов .NET —
+    /// только те связи, цель которых .NET не нашёл (<see cref="C4Model.PendingCalls"/>). Слияние — <see cref="Building.ConfiguredCalls"/>.
+    /// </summary>
+    private static void AddElementCalls(C4Model model, C4GenConfig config, Result result, IReadOnlyCollection<string>? dotnetWarnings)
+    {
+        C4Element? Target(string reference)
+        {
+            if ((result.ByKey.GetValueOrDefault(reference) ?? model.Find(reference)) is { } known) return known;
+            // элемент .NET по имени проекта (как в AliasIndex), иначе по id, если он один
+            var byProject = model.ContainerOfProject
+                .Where(kv => string.Equals(Path.GetFileNameWithoutExtension(kv.Key), reference, StringComparison.OrdinalIgnoreCase))
+                .Select(kv => kv.Value).Distinct().Take(2).ToList();
+            if (byProject.Count == 1) return byProject[0];
+            var byId = model.AllElements().Where(e => string.Equals(e.Id, reference, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+            return byId.Count == 1 ? byId[0] : null;
+        }
+
+        foreach (var element in config.ElementOverrides().Values.Distinct().Where(e => e.Calls.Count > 0))
+        {
+            if (!result.Configured.TryGetValue(element.Key, out var from)) continue;
+            foreach (var link in element.Calls)
+            {
+                var to = Target(link.To.Trim());
+                if (to is null)
+                {
+                    var warning = Building.ConfiguredCalls.NotFound(element, link.To.Trim());
+                    if (dotnetWarnings is null || !dotnetWarnings.Contains(warning)) result.Warnings.Add(warning);
+                    continue;
+                }
+                Building.ConfiguredCalls.Apply(model.Relations, from, to, link);
+            }
+        }
+
+        if (dotnetWarnings is null) return;
+        foreach (var (fromFqn, reference, title, warning) in model.PendingCalls)
+        {
+            if (model.Find(fromFqn) is not { } from || Target(reference) is not { } to) continue;
+            Building.ConfiguredCalls.Apply(model.Relations, from, to, new ElementLink { To = reference, Title = title });
+            result.Resolved.Add(warning);
+        }
     }
 
     /// <summary>«GET /api/x/{}» → «/api/x/{}».</summary>
@@ -302,6 +349,7 @@ public static class NativeImporter
                     foreach (var tag in ec.Tags) element.Tags.Add(Ids.ToId(tag));
                 }
                 result.Elements[fe.Id] = element;
+                if (ec is not null) result.Configured.TryAdd(ec.Key, element);
                 // id записи (как в реестре и в uses.to) — тоже ключ: «acme_portal» при имени проекта «acme-portal»
                 foreach (var key in KeysOf(fe, units).Append(element.Title).Append(element.Id)) result.ByKey.TryAdd(key, element);
                 model.ElementKeys[element.Fqn] = RegistryKeysOf(fe, units);
@@ -589,9 +637,11 @@ public static class NativeImporter
             var fqn = model.ResourceIds.FirstOrDefault(x => string.Equals(x.Value, resource.Id, StringComparison.OrdinalIgnoreCase)).Key;
             var from = fqn is not null ? model.Find(fqn)! : ResourceElements.Create(model, resource);
             if (from == to) continue;
-            var actor = resource.Kind == ResourceKind.Actor;
-            AddOrMerge(model, new C4Relation(from.Fqn, to.Fqn, resource.UseTitle(reference),
-                Kind: actor ? null : "http", Evidence: ["c4gen.json"]));
+            if (resource.Kind == ResourceKind.Actor)
+                AddOrMerge(model, new C4Relation(from.Fqn, to.Fqn, resource.UseTitle(reference), Evidence: ["c4gen.json"]));
+            else
+                Building.ConfiguredCalls.Apply(model.Relations, from, to,
+                    new ElementLink { To = reference, Title = resource.UseTitles.GetValueOrDefault(reference) });
             result.Resolved.Add(warning);
         }
     }

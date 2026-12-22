@@ -853,6 +853,13 @@ public sealed class ListItemNode : ObservableObject
     /// <summary>«Найти по» одной строкой («проект Acme.Payments.Api · секция ** = *payments-api*»); у других записей — пусто.</summary>
     public string FindText => Auto?.FindText ?? (Item is Tools.C4Gen.Config.ElementEntry entry ? CardLayout.FindText(entry) : "");
 
+    /// <summary>«связей · N» под «Найти по» (v74); у строки «Авто», библиотеки и записи без связей — пусто.</summary>
+    public string LinksText => Auto is null && Item is Tools.C4Gen.Config.ElementEntry entry ? CardLayout.LinksText(entry) : "";
+    public bool HasLinks => LinksText.Length > 0;
+
+    /// <summary>Пояснение в карточке библиотеки: связей у неё нет, их строит анализ (v74).</summary>
+    public bool IsLibrary => Auto is null && Item is Tools.C4Gen.Config.ElementEntry { Type: Tools.C4Gen.Config.ElementEntry.Library };
+
     /// <summary>Включён ли элемент (свойство Enabled), — флажок в строке таблицы; у элементов без Enabled всегда true.</summary>
     public bool IsEnabledItem
     {
@@ -985,6 +992,10 @@ public partial class ObjectListNode : ConfigNode
     }
 
     public bool HasPresets => presets is not null;
+
+    /// <summary>Подсказка под заголовком списка: у calls записи реестра — как работает связь (v74); у остальных — нет.</summary>
+    public string? InlineHint => Name == "calls" && itemType == typeof(Tools.C4Gen.Config.ElementLink) ? CardLayout.CallsHint : null;
+    public bool HasInlineHint => InlineHint is not null;
 
     /// <summary>Тип элементов списка (ElementEntry, ActorConfig…).</summary>
     public Type ItemType => itemType;
@@ -1366,6 +1377,8 @@ public enum ColumnKind
     /// <summary>id моноширинным и точка «не сохранено» (HasChanges) рядом, 0.7.17.</summary>
     Id,
     IdWithType,
+    /// <summary>Моноширинный текст и под ним счётчик связей (LinksText), v74.</summary>
+    MonoWithLinks,
 }
 
 /// <summary>
@@ -1567,7 +1580,7 @@ public static class NodeFactory
         new("", "StatusKey", 28, ColumnKind.Status),
         new("id / Тип", "[Id]", 150, ColumnKind.IdWithType),
         new("Название", "[Title]", 200),
-        new("Найти по", "FindText", 160, ColumnKind.Mono, Star: true),
+        new("Найти по", "FindText", 160, ColumnKind.MonoWithLinks, Star: true),
     ];
 
     /// <summary>Фильтр реестра по типу: gateway — шлюзы (service с role gateway), service — все сервисы.</summary>

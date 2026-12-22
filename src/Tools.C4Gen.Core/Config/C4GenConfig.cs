@@ -876,10 +876,15 @@ public sealed class ElementConfig
     [Description("Теги.")]
     public List<string> Tags { get; set; } = [];
 
+    /// <summary>Ручные связи записи (calls): сервис и фронт; у библиотеки пусто — её связи строит анализ.</summary>
+    [JsonIgnore]
+    public List<ElementLink> Calls { get; set; } = [];
+
     internal void Normalize()
     {
         Hints ??= [];
         Tags ??= [];
+        Calls ??= [];
     }
 }
 

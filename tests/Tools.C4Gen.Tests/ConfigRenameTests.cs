@@ -49,7 +49,10 @@ public class ConfigRenameTests
     public void A_record_nobody_points_to_has_no_references_and_an_actor_never_has_any()
     {
         var config = Acme();
-        Assert.Empty(ConfigLinks.References(config, LinkKind.Element, "scoring"));
+        Assert.Empty(ConfigLinks.References(config, LinkKind.Element, "acme_portal_missing"));
+        // на scoring в Acme ссылается связь фронта (v74: calls у всех типов, кроме библиотеки)
+        var scoring = Assert.Single(ConfigLinks.References(config, LinkKind.Element, "scoring"));
+        Assert.Equal("$.elements[0].calls[0].to", scoring.Path);
         Assert.Empty(ConfigLinks.References(config, LinkKind.Element, ""));
         Assert.Empty(ConfigLinks.References(config, LinkKind.Actor, "client"));
         Assert.Empty(ConfigLinks.Rename(config, LinkKind.Actor, "client", "customer"));
