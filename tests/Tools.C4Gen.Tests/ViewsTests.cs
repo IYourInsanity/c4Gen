@@ -53,6 +53,99 @@ public class ViewsTests
         Assert.Empty(ViewFilter.Select(new C4Model(), new CustomView()).Relations);
     }
 
+    /// <summary>A — B, A — C, B — C, у B и C общий с A redis, у B своя база, у базы архив.</summary>
+    private static C4Model Neighbors()
+    {
+        var model = new C4Model();
+        var system = model.AddRoot("s", "system", "S");
+        foreach (var id in new[] { "a", "b", "c" }) system.AddChild(id, "container", id.ToUpperInvariant());
+        foreach (var id in new[] { "redis", "b_db", "archive" }) system.AddChild(id, "database", id);
+        foreach (var (from, to) in new[] { ("a", "b"), ("c", "a"), ("c", "b"), ("a", "redis"), ("b", "redis"), ("b", "b_db"), ("b", "archive"), ("b_db", "archive") })
+            model.Relations.Add(new("s." + from, "s." + to, "связь"));
+        return model;
+    }
+
+    private static string[] Links(ViewSelection selection) =>
+        selection.Relations.Select(r => $"{r.Source[2..]}>{r.Target[2..]}").Order(StringComparer.Ordinal).ToArray();
+
+    [Fact]
+    public void One_step_shows_only_links_of_the_focus()
+    {
+        var filter = new ViewFilter(Neighbors());
+        var view = new CustomView { Focus = "a", Neighbors = 1 };
+        var one = filter.Select(view);
+        Assert.Equal(new[] { "s.a", "s.b", "s.c", "s.redis" }, one.Elements.Select(e => e.Fqn));
+        Assert.Equal(new[] { "a>b", "a>redis", "c>a" }, Links(one));
+        Assert.Equal(new[] { ("s.b", "s.redis"), ("s.c", "s.b") }, one.Hidden);
+        Assert.Empty(one.Restored);
+
+        // второй шаг: все связи соседей, но не связь b_db — archive между крайними элементами
+        view.Neighbors = 2;
+        var two = filter.Select(view);
+        Assert.Equal(new[] { "a>b", "a>redis", "b>archive", "b>b_db", "b>redis", "c>a", "c>b" }, Links(two));
+        Assert.Equal(new[] { ("s.b_db", "s.archive") }, two.Hidden);
+
+        view.Neighbors = 3;
+        Assert.Empty(filter.Select(view).Hidden);
+        view.Neighbors = 0;
+        Assert.Empty(filter.Select(view).Relations);
+    }
+
+    [Fact]
+    public void Domain_keeps_inner_links_and_hides_links_between_neighbors()
+    {
+        var model = Neighbors();
+        model.Find("s.b")!.Tags.Add("core");
+        model.Find("s.c")!.Tags.Add("core");
+        var filter = new ViewFilter(model);
+        var view = new CustomView { Tags = ["core"] };
+        Assert.Equal(new[] { "c>b" }, Links(filter.Select(view)));
+        view.Neighbors = 1;
+        var result = filter.Select(view);
+        Assert.Equal(new[] { "a>b", "b>archive", "b>b_db", "b>redis", "c>a", "c>b" }, Links(result));
+        Assert.Equal(new[] { ("s.a", "s.redis"), ("s.b_db", "s.archive") }, result.Hidden);
+    }
+
+    [Fact]
+    public void Nested_links_of_neighbors_are_hidden_on_the_diagram()
+    {
+        // связь компонента соседа LikeC4 поднял бы до самого соседа
+        var model = Neighbors();
+        model.Find("s.c")!.AddChild("api", "component", "Api");
+        model.Relations.Add(new("s.c.api", "s.redis", "кэш"));
+        var result = ViewFilter.Select(model, new CustomView { Focus = "a", Neighbors = 1 });
+        Assert.Contains(("s.c", "s.redis"), result.Hidden);
+        Assert.Equal(3, result.Relations.Count);
+    }
+
+    [Fact]
+    public void Exclusion_of_an_owner_restores_the_link_of_its_nested_element()
+    {
+        // p → host.core → y: core в одном шаге, host и y — в двух. exclude host -> y убрал бы и нужную связь core -> y
+        var model = new C4Model();
+        model.AddRoot("host", "container", "Host").AddChild("core", "component", "Core");
+        foreach (var id in new[] { "p", "x", "y" }) model.AddRoot(id, "container", id);
+        foreach (var (from, to) in new[] { ("p", "host.core"), ("p", "x"), ("x", "host"), ("host.core", "y"), ("host", "y") })
+            model.Relations.Add(new(from, to, "связь"));
+        var config = new C4GenConfig();
+        var view = new CustomView { Id = "near", Title = "Рядом", Focus = "p", Neighbors = 2, Technology = false };
+        config.Views.Custom.Add(view);
+        var selection = ViewFilter.Select(model, view);
+        Assert.Equal(new[] { ("host", "y") }, selection.Hidden);
+        Assert.Equal(new[] { ("host.core", "y") }, selection.Restored);
+
+        var dsl = LikeC4Writer.Render(model, config, "Demo").Single(f => f.RelativePath == "views/custom.c4").Content;
+        var lines = dsl.Split('\n').Select(l => l.Trim()).ToList();
+        int At(string line)
+        {
+            Assert.Contains(line, lines);
+            return lines.IndexOf(line);
+        }
+        Assert.True(At("include y") < At("exclude host -> y"));
+        Assert.True(At("exclude host -> y") < At("include host.core -> y"));
+        Assert.True(At("include host.core -> y") < At("include host.core -> y with { technology '' }"));
+    }
+
     [Theory]
     [InlineData("""{"auto":{"container":{"bad":true}}}""", "auto.container.bad")]
     [InlineData("""{"custom":[{"id":"a","title":"A","except":{"bad":true}}]}""", "custom[0].except.bad")]
@@ -134,6 +227,13 @@ public class ViewsTests
         Assert.Equal(2, ViewFilter.Select(run.Model, domain).Elements.Count);
         C4GenEngine.Run(new EngineOptions { Inputs = [copy.Path] });
         Assert.Equal(dsl, File.ReadAllText(path));
+        // шлюзы и соседи на шаг: связи соседей между собой (фронт и Payments с History) не рисуются
+        var near = new CustomView { Id = "near", Title = "Рядом", Tags = ["gateway"], Neighbors = 1 };
+        var step = ViewFilter.Select(run.Model, near);
+        Assert.NotEmpty(step.Relations);
+        Assert.All(step.Relations, r => Assert.True(r.Source.EndsWith("_gateway", StringComparison.Ordinal) || r.Target.EndsWith("_gateway", StringComparison.Ordinal)));
+        Assert.Contains(("external.acme_portal", "internal.history"), step.Hidden);
+        Assert.Contains(("internal.payments", "internal.history"), step.Hidden);
         var plain = new C4GenConfig();
         var baseline = LikeC4Writer.Render(run.Model, plain, "Acme");
         Assert.DoesNotContain("views", plain.SerializeMinimal());

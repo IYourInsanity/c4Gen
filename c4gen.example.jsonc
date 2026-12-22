@@ -20,6 +20,7 @@
         "except": { "tags": ["legacy"], "elements": [] },
         "neighbors": 0, "groupBySystems": true, "technology": true
       },
+      // neighbors: 1 — только связи самого элемента, соседи между собой не соединяются
       { "id": "focus_payments", "title": "Платежи", "focus": "backoffice.payments", "neighbors": 1 }
     ]
   },

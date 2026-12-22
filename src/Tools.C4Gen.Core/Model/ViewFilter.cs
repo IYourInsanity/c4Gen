@@ -17,7 +17,11 @@ public sealed record ViewElement(string Fqn, string Kind, string Title, IReadOnl
 }
 
 public sealed record ViewEdge(string Source, string Target, string? Kind, string? Title);
-public sealed record ViewSelection(List<ViewElement> Elements, List<ViewEdge> Relations, List<ViewElement> Excluded);
+/// <param name="Relations">Связи, которые попадут на схему: их считает форма «Схемы».</param>
+/// <param name="Hidden">Пары элементов схемы, стрелку между которыми рисовать не нужно (LikeC4 сам соединяет все элементы вида).</param>
+/// <param name="Restored">Нужные пары, которые исключение из <paramref name="Hidden"/> задело бы вместе с вложенными элементами.</param>
+public sealed record ViewSelection(List<ViewElement> Elements, List<ViewEdge> Relations, List<ViewElement> Excluded,
+    List<(string Source, string Target)> Hidden, List<(string Source, string Target)> Restored);
 
 public sealed class ViewFilter
 {
@@ -46,7 +50,7 @@ public sealed class ViewFilter
     public ViewSelection Select(CustomView view)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var selected = new HashSet<string>(StringComparer.Ordinal);
+        var selected = new Dictionary<string, int>(StringComparer.Ordinal);   // fqn → шагов от основного элемента
         var excluded = new List<ViewElement>();
         var queue = new Queue<(string Fqn, int Depth)>();
         void Visit(ViewElement e, int depth)
@@ -57,7 +61,7 @@ public sealed class ViewFilter
                 excluded.Add(e);
                 return;
             }
-            selected.Add(e.Fqn);
+            selected.Add(e.Fqn, depth);
             if (depth < view.Neighbors) queue.Enqueue((e.Fqn, depth));
         }
 
@@ -80,7 +84,45 @@ public sealed class ViewFilter
         while (queue.TryDequeue(out var item))
             foreach (var next in adjacent[item.Fqn]) Visit(elements[next], item.Depth + 1);
 
-        return new(selected.Order(StringComparer.Ordinal).Select(id => elements[id]).ToList(),
-            edges.Where(r => selected.Contains(r.Source) && selected.Contains(r.Target)).ToList(), excluded);
+        // Связь видна, если по ней шёл обход: хотя бы один её конец ближе последнего шага. Крайние соседи между собой
+        // не соединяются. Связи внутри исходной выборки (домена) видны всегда.
+        bool Visible(string source, string target)
+        {
+            var nearest = Math.Min(selected[source], selected[target]);
+            return nearest < view.Neighbors || (selected[source] == 0 && selected[target] == 0);
+        }
+
+        // LikeC4 поднимает связь вложенного элемента до ближайшего элемента вида, поэтому и пары считаются по нему.
+        string? OnView(string fqn)
+        {
+            while (!selected.ContainsKey(fqn))
+            {
+                var dot = fqn.LastIndexOf('.');
+                if (dot < 0) return null;
+                fqn = fqn[..dot];
+            }
+            return fqn;
+        }
+
+        var shown = new HashSet<(string Source, string Target)>();
+        var hidden = new HashSet<(string Source, string Target)>();
+        foreach (var edge in edges)
+        {
+            if (OnView(edge.Source) is not { } source || OnView(edge.Target) is not { } target) continue;
+            if (Within(source, target) || Within(target, source)) continue;
+            (Visible(source, target) ? shown : hidden).Add((source, target));
+        }
+
+        return new(selected.Keys.Order(StringComparer.Ordinal).Select(id => elements[id]).ToList(),
+            edges.Where(r => selected.ContainsKey(r.Source) && selected.ContainsKey(r.Target) && Visible(r.Source, r.Target)).ToList(),
+            excluded, Sort(hidden),
+            Sort(shown.Where(s => hidden.Any(h => Within(s.Source, h.Source) && Within(s.Target, h.Target)))));
     }
+
+    /// <summary>Элемент — сам владелец или вложен в него.</summary>
+    private static bool Within(string fqn, string owner) =>
+        fqn == owner || fqn.StartsWith(owner + ".", StringComparison.Ordinal);
+
+    private static List<(string Source, string Target)> Sort(IEnumerable<(string Source, string Target)> pairs) =>
+        pairs.OrderBy(p => p.Source, StringComparer.Ordinal).ThenBy(p => p.Target, StringComparer.Ordinal).ToList();
 }
