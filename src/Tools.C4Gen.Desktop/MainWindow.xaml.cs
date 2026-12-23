@@ -39,7 +39,9 @@ public partial class MainWindow : Window
         webView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x16, 0x15, 0x1A);
         webView.CoreWebView2InitializationCompleted += OnWebViewReady;
         webView.NavigationCompleted += OnNavigationCompleted;
-        SetupRuleEditor();
+        // Ctrl+F — поиск в дереве «Правил»; в других разделах сочетание не перехватывается
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Find, (_, _) => rulesView.FocusSearch(),
+            (_, e) => e.CanExecute = vm.Nav.Current == NavPage.Rules && !vm.Rules.ShowSettings));
         vm.Editor.RevealLineRequested += RevealRawLine;
         vm.Preview.NavigateRequested += uri =>
         {
@@ -50,72 +52,6 @@ public partial class MainWindow : Window
         vm.Preview.MapFolder = MapStaticFolderAsync;
         // приветствие — когда главное окно уже нарисовано
         Loaded += (_, _) => Dispatcher.BeginInvoke(new Action(vm.OnStartup), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-    }
-
-    // ================================================================== редактор правил
-
-    private bool syncingRule;
-
-    /// <summary>
-    /// TextEditor (AvalonEdit) не умеет привязку Text — синхронизация с RulesViewModel.Text в обе стороны,
-    /// подсветка Lua, автодополнение API, переход к строке и подсветка ошибки.
-    /// </summary>
-    private void SetupRuleEditor()
-    {
-        var rules = vm.Rules;
-        ruleEditor.SyntaxHighlighting = LuaHighlighting.Get();
-        ruleEditor.Options.ConvertTabsToSpaces = true;
-        ruleEditor.Options.IndentationSize = 2;
-        ruleEditor.Options.HighlightCurrentLine = true;
-        ruleEditor.Options.EnableHyperlinks = false;
-        ruleEditor.TextArea.SelectionBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x66, 0x7E, 0x57, 0xC2));
-        ruleEditor.TextArea.Caret.CaretBrush = System.Windows.Media.Brushes.White;
-        ruleEditor.Text = rules.Text;
-        RuleCompletion.Attach(ruleEditor);
-        ruleEditor.TextArea.TextView.LineTransformers.Add(new RuleErrorHighlight(() => rules.ErrorLine));
-
-        ruleEditor.TextChanged += (_, _) =>
-        {
-            if (syncingRule) return;
-            syncingRule = true;
-            rules.Text = ruleEditor.Text;
-            syncingRule = false;
-        };
-        rules.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(RulesViewModel.ErrorLine)) ruleEditor.TextArea.TextView.Redraw();
-            if (e.PropertyName != nameof(RulesViewModel.Text) || syncingRule || ruleEditor.Text == rules.Text) return;
-            syncingRule = true;
-            ruleEditor.Text = rules.Text;
-            ruleEditor.ScrollToHome();
-            syncingRule = false;
-        };
-        rules.GoToLineRequested += line =>
-        {
-            var document = ruleEditor.Document;
-            if (document.LineCount == 0) return;
-            var target = document.GetLineByNumber(Math.Clamp(line, 1, document.LineCount));
-            ruleEditor.ScrollToLine(target.LineNumber);
-            ruleEditor.Select(target.Offset, target.Length);
-            ruleEditor.Focus();
-        };
-    }
-
-    private void RuleMenu(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { DataContext: RuleFileRow row, ContextMenu: { } menu } button) return;
-        e.Handled = true;
-        vm.Rules.SelectedFile = row;
-        menu.DataContext = vm.Rules;
-        menu.PlacementTarget = button;
-        menu.IsOpen = true;
-    }
-
-    private void RuleToggle(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { DataContext: RuleFileRow row }) return;
-        vm.Rules.SelectedFile = row;
-        vm.Rules.ToggleEnabledCommand.Execute(null);
     }
 
     /// <summary>Место из плашки формата → строка в сыром JSON: выделить и прокрутить (после того как поле стало видимым).</summary>

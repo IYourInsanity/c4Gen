@@ -88,6 +88,44 @@ internal sealed class Gallery(string output)
                     LayoutError($"{id} · не видна выбранная запись справочника или образец");
                 continue;
             }
+            if (name.StartsWith("rules", StringComparison.Ordinal))
+            {
+                var rules = ((MainViewModel)window.DataContext).Rules;
+                void Inside(FrameworkElement? element, string what, double minWidth, double minHeight = 12)
+                {
+                    if (element is null || element.ActualWidth < minWidth || element.ActualHeight < minHeight
+                        || element.TranslatePoint(new Point(element.ActualWidth, element.ActualHeight), surface) is var end && (end.X > width || end.Y > height))
+                        LayoutError($"{id} · {what}: {element?.ActualWidth:F0} × {element?.ActualHeight:F0} или за краем окна");
+                }
+                if (name == "rules-empty")
+                {
+                    Inside(controls.OfType<Button>().FirstOrDefault(b => b.Content is string s && s.Contains("первый скрипт", StringComparison.Ordinal)), "нет кнопки первого скрипта", 120);
+                    continue;
+                }
+                var tree = controls.OfType<ListBox>().Single(l => l.Name == "tree");
+                Inside(tree, "дерево", 270, 200);
+                Inside(controls.OfType<TextBox>().FirstOrDefault(t => t.Name == "search"), "поле поиска", 150, 26);
+                Inside(controls.OfType<TextBox>().FirstOrDefault(t => t.Name == "scriptTitle"), "поле «Название»", 150, 24);
+                Inside(controls.OfType<ComboBox>().FirstOrDefault(c => c.Name == "scriptType"), "поле «Тип»", 110, 20);
+                Inside(controls.OfType<ICSharpCode.AvalonEdit.TextEditor>().SingleOrDefault(), "редактор", 380, 100);
+                foreach (var chip in controls.OfType<ListBoxItem>().Where(c => c.Content is string s && rules.TypeTitles.Contains(s)))
+                    if (chip.TranslatePoint(new Point(chip.ActualWidth, 0), tree).X > tree.ActualWidth + 6) LayoutError($"{id} · чип «{chip.Content}» за краем дерева");
+                // имя скрипта и переключатель не выходят за дерево
+                foreach (var row in tree.Items.Cast<RuleTreeRow>().Where(r => !r.IsFolder))
+                {
+                    if (tree.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem item) continue;
+                    var title = Descendants(item).OfType<TextBlock>().FirstOrDefault(t => t.IsVisible && new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text == row.Title);
+                    if (title is null || title.ActualWidth < 40) LayoutError($"{id} · не видно имени {row.Title}");
+                    if (Descendants(item).OfType<System.Windows.Controls.Primitives.ToggleButton>().FirstOrDefault(t => t.IsVisible) is { } toggle
+                        && toggle.TranslatePoint(new Point(toggle.ActualWidth, 0), tree).X > tree.ActualWidth) LayoutError($"{id} · переключатель {row.Title} за краем дерева");
+                }
+                if (name == "rules-search" && !controls.OfType<TextBlock>().Any(t => t.IsVisible && t.DataContext is RuleTreeRow { HasLine: true } hit
+                        && new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text == hit.LineText))
+                    LayoutError($"{id} · не видно найденной строки кода");
+                if (name == "rules-error" && !controls.OfType<TextBlock>().Any(t => t.Text == rules.HeaderProblem && t.ActualHeight > 0))
+                    LayoutError($"{id} · не видно ошибки метаданных");
+                continue;
+            }
             if (name.StartsWith("quality", StringComparison.Ordinal))
             {
                 var main = (MainViewModel)window.DataContext;

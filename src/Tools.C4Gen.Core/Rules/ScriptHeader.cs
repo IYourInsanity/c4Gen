@@ -18,7 +18,14 @@ public sealed record ScriptProblem(int Line, string Message);
 
 /// <param name="Header">Заполнен всегда: без блока это model, generate, включён; заголовок — первый комментарий.</param>
 /// <param name="Found">Блок script есть в начале файла.</param>
-public sealed record ScriptHeaderResult(ScriptHeader Header, IReadOnlyList<ScriptProblem> Problems, bool Found);
+public sealed record ScriptHeaderResult(ScriptHeader Header, IReadOnlyList<ScriptProblem> Problems, bool Found)
+{
+    /// <summary>Блок не разобран: править его по полям нельзя.</summary>
+    public bool Broken { get; init; }
+
+    /// <summary>type указан и такого типа нет. В Header при этом model.</summary>
+    public bool UnknownType { get; init; }
+}
 
 /// <summary>
 /// Читает блок <c>script { … }</c> по тексту, без выполнения скрипта: список, фильтры и выбор файлов для запуска не должны
@@ -50,7 +57,7 @@ public static class ScriptHeaderReader
         _ => ScriptRun.None,
     };
 
-    private static ScriptRun DefaultRun(ScriptType type) => type == ScriptType.Check ? ScriptRun.Analyze : Allowed(type);
+    internal static ScriptRun DefaultRun(ScriptType type) => type == ScriptType.Check ? ScriptRun.Analyze : Allowed(type);
 
     public static ScriptHeaderResult Read(string name, string code)
     {
@@ -62,7 +69,7 @@ public static class ScriptHeaderReader
         }
         catch (ScriptBlockException ex)
         {
-            return new ScriptHeaderResult(Default(title), new[] { new ScriptProblem(ex.Line, ex.Message) }, Found: true);
+            return new ScriptHeaderResult(Default(title), new[] { new ScriptProblem(ex.Line, ex.Message) }, Found: true) { Broken = true };
         }
         if (block is null) return new ScriptHeaderResult(Default(title), Array.Empty<ScriptProblem>(), Found: false);
 
@@ -136,7 +143,7 @@ public static class ScriptHeaderReader
             tags = tagNames.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         return new ScriptHeaderResult(new ScriptHeader(title, type, enabled, run, applies, tags),
-            problems.OrderBy(p => p.Line).ToList(), Found: true);
+            problems.OrderBy(p => p.Line).ToList(), Found: true) { UnknownType = !typeKnown };
     }
 
     private static ScriptHeader Default(string title) =>
@@ -190,50 +197,155 @@ public static class ScriptHeaderReader
     }
 }
 
-/// <summary>Точечная правка метаданных в тексте скрипта: остальной текст, комментарии и отступы не меняются.</summary>
+/// <summary>
+/// Точечная правка метаданных в тексте скрипта: остальной текст, комментарии и отступы не меняются.
+/// Поля нет — оно добавляется в блок, блока нет — короткий блок после первого комментария.
+/// Методы возвращают null, если блок не разобран: править его вслепую нельзя.
+/// </summary>
 public static class ScriptHeaderWriter
 {
-    /// <summary>
-    /// Поставить enabled. Поля нет — добавляется первым в блок; блока нет — короткий блок после первого комментария.
-    /// null — блок не разобран, править его вслепую нельзя.
-    /// </summary>
-    public static string? SetEnabled(string code, bool enabled)
+    /// <summary>Порядок полей в блоке: новое поле встаёт после предыдущего по этому списку.</summary>
+    private static readonly string[] Order = ["title", "type", "enabled", "run", "applies", "tags"];
+
+    public static string? SetEnabled(string code, bool enabled) =>
+        enabled && ScriptHeaderReader.Read("", code) is { Found: false } ? code : Set(code, "enabled", enabled ? "true" : "false");
+
+    /// <summary>Пустое название убирает поле: вместо него снова первый комментарий.</summary>
+    public static string? SetTitle(string code, string title) => Set(code, "title", title.Trim() is { Length: > 0 } text ? Quote(text) : null);
+
+    public static string? SetTags(string code, IReadOnlyList<string> tags) => Set(code, "tags", tags.Count == 0 ? null : List(tags));
+
+    /// <summary>Сменить тип. Запуск возвращается к обычному для типа, applies убирается там, где его не бывает.</summary>
+    public static string? SetType(string code, ScriptType type)
     {
-        ScriptBlock? block;
+        var read = ScriptHeaderReader.Read("", code);
+        if (read.Broken) return null;
+        if (!read.UnknownType && read.Header.Type == type) return code;
+        var changed = Set(code, "type", Quote(ScriptHeaderReader.NameOf(type)));
+        if (changed is not null) changed = Set(changed, "run", null);
+        return changed is not null && type is ScriptType.Model or ScriptType.Library ? Set(changed, "applies", null) : changed;
+    }
+
+    /// <summary>
+    /// Включить или убрать один запуск. Убран последний — скрипт выключается; у выключенного нажатый запуск становится единственным.
+    /// </summary>
+    public static string? ToggleRun(string code, ScriptRun run)
+    {
+        var read = ScriptHeaderReader.Read("", code);
+        if (read.Broken) return null;
+        var next = read.Header.Enabled ? read.Header.Run ^ run : run;
+        if (next == ScriptRun.None) return SetEnabled(code, false);
+        var changed = read.Header.Enabled ? code : SetEnabled(code, true);
+        if (changed is null || next == read.Header.Run) return changed;
+        var names = new[] { (ScriptRun.Generate, "generate"), (ScriptRun.Analyze, "analyze") };
+        return Set(changed, "run", List(names.Where(n => next.HasFlag(n.Item1)).Select(n => n.Item2).ToList()));
+    }
+
+    /// <summary>Маски applies.files. Пустой список — все файлы; исключения except сохраняются.</summary>
+    public static string? SetFiles(string code, IReadOnlyList<string> files)
+    {
+        var read = ScriptHeaderReader.Read("", code);
+        if (read.Broken) return null;
+        var except = read.Header.Applies?.Except ?? Array.Empty<string>();
+        if (files.Count == 0 && except.Count == 0) return Set(code, "applies", null);
+        var masks = files.Count == 0 ? "\"**/*\"" : files.Count == 1 ? Quote(files[0]) : List(files);
+        // applies уже есть — меняется только files, комментарии внутри таблицы остаются
+        if (Parse(code)?.Table.Entries.FirstOrDefault(e => e.Key == "applies").Value is { Entries: { } fields } applies)
+            return fields.FirstOrDefault(e => e.Key == "files").Value is { } value
+                ? code[..value.Start] + masks + code[value.End..]
+                : code.Insert(applies.Start + 1, $" files = {masks},");
+        return Set(code, "applies", $"{{ files = {masks}{(except.Count == 0 ? "" : ", except = " + List(except))} }}");
+    }
+
+    /// <summary>Метки из поля ввода: через запятую, без повторов.</summary>
+    public static IReadOnlyList<string> Split(string text) =>
+        text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Маски из поля ввода. «~» в начале — одно регулярное выражение: в нём запятая не разделитель.</summary>
+    public static IReadOnlyList<string> SplitMasks(string text) => text.TrimStart().StartsWith('~') ? new[] { text.Trim() } : Split(text);
+
+    private static ScriptBlock? Parse(string code)
+    {
         try
         {
-            block = ScriptBlock.Parse(code);
+            return ScriptBlock.Parse(code);
         }
         catch (ScriptBlockException)
         {
             return null;
         }
-        var literal = enabled ? "true" : "false";
+    }
+
+    /// <summary>literal = null — убрать поле.</summary>
+    private static string? Set(string code, string field, string? literal)
+    {
+        if (ScriptHeaderReader.Read("", code).Broken) return null;
         var newLine = code.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        if (block is null)
-        {
-            if (enabled) return code;
-            var at = code.StartsWith('\uFEFF') ? 1 : 0;
-            var end = code.IndexOf('\n', at);
-            var firstLine = (end < 0 ? code[at..] : code[at..end]).TrimStart();
-            var line = $"script {{ enabled = {literal} }}{newLine}";
-            if (!firstLine.StartsWith("--", StringComparison.Ordinal) || firstLine.StartsWith("--[", StringComparison.Ordinal))
-                return code.Insert(at, line);
-            return end < 0 ? code + newLine + line : code.Insert(end + 1, line);
-        }
+        if (Parse(code) is not { } block) return literal is null ? code : AddBlock(code, $"script {{ {field} = {literal} }}{newLine}", newLine);
 
-        var found = block.Table.Entries.FirstOrDefault(e => e.Key == "enabled").Value;
-        if (found is not null) return code[..found.Start] + literal + code[found.End..];
+        var entries = block.Table.Entries;
+        if (entries.FirstOrDefault(e => e.Key == field).Value is { } found)
+            return literal is null ? Remove(code, found) : code[..found.Start] + literal + code[found.End..];
+        if (literal is null) return code;
+        // enabled — первым: выключенный скрипт видно сразу
+        var place = field == "enabled" ? 0 : Array.IndexOf(Order, field);
+        var previous = entries.LastOrDefault(e => e.Key is { } key && Array.IndexOf(Order, key) is >= 0 and var index && index < place).Value;
+        return previous is null ? AddFirst(code, block.Table.Start + 1, $"{field} = {literal}", newLine)
+            : AddAfter(code, previous, $"{field} = {literal}", newLine);
+    }
 
-        var open = block.Table.Start + 1;
+    private static string AddBlock(string code, string line, string newLine)
+    {
+        var at = code.StartsWith('\uFEFF') ? 1 : 0;
+        var end = code.IndexOf('\n', at);
+        var firstLine = (end < 0 ? code[at..] : code[at..end]).TrimStart();
+        if (!firstLine.StartsWith("--", StringComparison.Ordinal) || firstLine.StartsWith("--[", StringComparison.Ordinal))
+            return code.Insert(at, line);
+        return end < 0 ? code + newLine + line : code.Insert(end + 1, line);
+    }
+
+    private static string AddFirst(string code, int open, string text, string newLine)
+    {
         var rest = open;
         while (rest < code.Length && code[rest] is ' ' or '\t' or '\r') rest++;
-        if (rest >= code.Length || code[rest] != '\n') return code.Insert(open, $" enabled = {literal},");
+        if (rest >= code.Length || code[rest] != '\n') return code.Insert(open, $" {text},");
         var indentEnd = rest + 1;
         while (indentEnd < code.Length && code[indentEnd] is ' ' or '\t') indentEnd++;
         var indent = indentEnd < code.Length && code[indentEnd] is not ('}' or '\r' or '\n') ? code[(rest + 1)..indentEnd] : "  ";
-        return code.Insert(rest + 1, $"{indent}enabled = {literal},{newLine}");
+        return code.Insert(rest + 1, $"{indent}{text},{newLine}");
     }
+
+    private static string AddAfter(string code, ScriptValue previous, string text, string newLine)
+    {
+        var separator = ScriptBlock.AfterSeparator(code, previous.End);
+        var comma = separator is null ? "" : ",";
+        if (separator is null) code = code.Insert(previous.End, ",");
+        var at = separator ?? previous.End + 1;
+        var lineStart = code.LastIndexOf('\n', previous.From) + 1;
+        var indent = code[lineStart..previous.From];
+        var lineEnd = code.IndexOf('\n', at);
+        // поле на своей строке — новое на следующей, комментарий в конце строки остаётся у своего поля
+        if (string.IsNullOrWhiteSpace(indent) && lineEnd >= 0 && code[at..lineEnd].Trim() is var tail
+            && (tail.Length == 0 || tail.StartsWith("--", StringComparison.Ordinal) && !tail.StartsWith("--[", StringComparison.Ordinal)))
+            return code.Insert(lineEnd + 1, $"{indent}{text},{newLine}");
+        return code.Insert(at, $" {text}{comma}");
+    }
+
+    private static string Remove(string code, ScriptValue value)
+    {
+        var end = ScriptBlock.AfterSeparator(code, value.End) ?? value.End;
+        var lineStart = code.LastIndexOf('\n', value.From) + 1;
+        var lineEnd = code.IndexOf('\n', end);
+        if (lineEnd >= 0 && string.IsNullOrWhiteSpace(code[lineStart..value.From]) && string.IsNullOrWhiteSpace(code[end..lineEnd]))
+            return code.Remove(lineStart, lineEnd + 1 - lineStart);
+        while (end < code.Length && code[end] is ' ' or '\t') end++;
+        return code.Remove(value.From, end - value.From);
+    }
+
+    private static string List(IReadOnlyList<string> items) => "{ " + string.Join(", ", items.Select(Quote)) + " }";
+
+    private static string Quote(string text) => "\"" + text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)
+        .Replace("\r", "\\r", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal).Replace("\t", "\\t", StringComparison.Ordinal) + "\"";
 }
 
 internal sealed class ScriptBlockException(int line, string message) : Exception(message)
@@ -244,6 +356,8 @@ internal sealed class ScriptBlockException(int line, string message) : Exception
 /// <summary>Значение в блоке: заполнено одно из Text, Flag, Entries. Start и End — место в тексте.</summary>
 internal sealed record ScriptValue(int Line, int Start, int End)
 {
+    /// <summary>Начало поля вместе с именем.</summary>
+    public int From { get; init; } = Start;
     public string? Text { get; init; }
     public bool? Flag { get; init; }
     public IReadOnlyList<(string? Key, ScriptValue Value)>? Entries { get; init; }
@@ -281,9 +395,19 @@ internal sealed class ScriptBlock
         return new ScriptBlock { Table = new ScriptTable(table.Start, table.Entries!) };
     }
 
-    private sealed class Reader(string code)
+    /// <summary>Позиция после «,» или «;», которая идёт за значением, или null.</summary>
+    public static int? AfterSeparator(string code, int end)
     {
-        private int pos;
+        var reader = new Reader(code, end);
+        reader.SkipTrivia();
+        return reader.Take(',') || reader.Take(';') ? reader.Position : null;
+    }
+
+    private sealed class Reader(string code, int origin = 0)
+    {
+        private int pos = origin;
+
+        public int Position => pos;
 
         public char Peek() => pos < code.Length ? code[pos] : '\0';
 
@@ -378,10 +502,10 @@ internal sealed class ScriptBlock
                 if (Peek() == '=' && At(pos + 1) != '=') key = word;
                 else pos = start;
             }
-            if (key is null) return (null, Value(depth));
+            if (key is null) return (null, Value(depth) with { From = start });
             pos++; // =
             SkipTrivia();
-            return (key, Value(depth));
+            return (key, Value(depth) with { From = start });
         }
 
         private ScriptValue Value(int depth)

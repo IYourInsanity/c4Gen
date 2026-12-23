@@ -57,7 +57,7 @@ internal static class Program
                         await Run(window, root, gallery);
                         await HelpChecks.Run(window, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 81 PNG");
+                        Console.WriteLine("Acme: 99 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -324,6 +324,108 @@ internal static class Program
             table.Filter = "";
             vm.Editor.Load(Path.Combine(root, "c4gen.json"), () => root);
         }
+        await CheckRules(window, vm, root, gallery);
+    }
+
+    /// <summary>v79, макет 31: дерево скриптов, поиск, фильтры и свойства на временной копии Acme.</summary>
+    private static async Task CheckRules(MainWindow window, MainViewModel vm, string root, Gallery gallery)
+    {
+        static void Fail(string message) => throw new InvalidOperationException("Правила: " + message);
+        var rules = vm.Rules;
+        var dir = Path.Combine(root, ".c4gen", "rules");
+        void Write(string path, string code)
+        {
+            var file = Path.Combine(dir, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, code);
+        }
+        async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        RuleTreeRow Row(string path) => rules.Rows.FirstOrDefault(r => r.File?.Label == path) ?? throw new InvalidOperationException("Правила: в дереве нет " + path);
+
+        vm.Nav.Open(NavPage.Rules);
+        rules.ShowSettings = false;
+        if (rules.HasFiles) Fail("в Acme появились скрипты");
+        await gallery.Capture(window, "rules-empty");
+
+        Write("grpc.lua", "script {\n  title = \"Клиенты и серверы gRPC\",\n  tags = { \"grpc\" },\n}\nshow(facts.grpc_client)\n");
+        Write("gateways/crm.lua", "script {\n  title = \"Партнёрская CRM\",\n  tags = { \"шлюзы\" },\n}\nelement { id = \"crm\", title = \"CRM партнёра\" }\n");
+        Write("messaging/events.lua", "script {\n  title = \"Доменные события — не связи\",\n  enabled = false,\n  tags = { \"события\" },\n}\nclassify_messages { domain = { \"*DomainEvent\" } }\n");
+        Write("messaging/event-version.lua", "script {\n  title = \"Версия в имени контракта\",\n  type = \"check\",\n  run = { \"analyze\" },\n  applies = { files = \"src/Shared/**/*.cs\" },\n  tags = { \"контракты\" },\n}\nfor _, m in ipairs(facts.message_publish) do\n  show(m)\nend\n");
+        Write("messaging/broken.lua", "script {\n  title = \"Опечатка в типе\",\n  type = \"chek\",\n}\n");
+        Write("lib/wolverine.lua", "script {\n  title = \"Общие функции для Wolverine\",\n  type = \"library\",\n}\n");
+        rules.RefreshCommand.Execute(null);
+        rules.TestOnSave = false;
+        await rules.TestAllCommand.ExecuteAsync(null);
+        await Idle();
+        if (Row("gateways/crm.lua").File is not { Tone: "on" } || Row("messaging/broken.lua").File is not { Tone: "error" }
+            || Row("messaging/events.lua").File is not { Tone: "off" } || !rules.Rows.Any(r => r is { IsFolder: true, Title: "messaging", HasError: true }))
+            Fail("итоги проверки не видны в дереве: " + rules.Status);
+
+        // свойства меняют текст, Ctrl+Z их отменяет, файл на диске ждёт сохранения
+        rules.SelectedRow = Row("messaging/event-version.lua");
+        await gallery.Capture(window, "rules");
+        var before = rules.Text;
+        rules.ScriptTags = "контракты, события, ";
+        rules.ScriptTitle = "Событие без версии ";
+        rules.ToggleRunCommand.Execute(Tools.C4Gen.Rules.ScriptRun.Generate);
+        if (rules.ScriptTitle != "Событие без версии " || rules.ScriptTags != "контракты, события, " || !rules.IsDirty || !rules.RunsGenerate
+            || !rules.Text.Contains("title = \"Событие без версии\"", StringComparison.Ordinal)
+            || !rules.Text.Contains("tags = { \"контракты\", \"события\" }", StringComparison.Ordinal)
+            || !rules.Text.Contains("run = { \"generate\", \"analyze\" }", StringComparison.Ordinal))
+            Fail("свойства не попали в текст:\n" + rules.Text);
+        var editor = Gallery.Descendants(window).OfType<ICSharpCode.AvalonEdit.TextEditor>().Single(t => t.IsVisible);
+        if (editor.Text != rules.Text) Fail("редактор разошёлся с текстом скрипта");
+        while (editor.CanUndo) editor.Undo();
+        if (rules.Text != before || rules.IsDirty || rules.ScriptTitle != "Версия в имени контракта") Fail("Ctrl+Z не отменил правку свойств");
+        rules.ScriptTypeIndex = 0;
+        if (rules.ShowFiles || rules.CanAnalyze || rules.Text.Contains("applies", StringComparison.Ordinal)) Fail("смена типа оставила applies");
+        while (editor.CanUndo) editor.Undo();
+
+        // папка сворачивается, открытый скрипт остаётся открытым
+        var folder = rules.Rows.Single(r => r.Title == "messaging");
+        rules.ToggleFolderCommand.Execute(folder);
+        await Idle();
+        if (rules.Rows.Any(r => r.File?.Label == "messaging/events.lua") || rules.SelectedFile?.Label != "messaging/event-version.lua") Fail("папка не свернулась");
+
+        // поиск раскрывает папки и показывает строку кода
+        rules.Search = "PUBLISH";
+        await Idle();
+        if (rules.Rows.Where(r => !r.IsFolder).ToArray() is not [{ Line: 8 } hit] || hit.File?.Label != "messaging/event-version.lua")
+            throw new InvalidOperationException("Правила: поиск не нашёл строку");
+        rules.SelectedRow = hit;
+        await gallery.Capture(window, "rules-search");
+        rules.Search = "сага";
+        if (!rules.NothingFound) Fail("нет «Ничего не найдено»");
+        await gallery.Capture(window, "rules-nothing");
+        rules.ClearFiltersCommand.Execute(null);
+        rules.ToggleFolderCommand.Execute(rules.Rows.Single(r => r.Title == "messaging"));
+        await Idle();
+
+        rules.SelectedRow = Row("messaging/broken.lua");
+        if (rules.ScriptTypeIndex != -1 || rules.ErrorLine != 3 || !rules.HasHeaderProblem) Fail("ошибка метаданных не видна в свойствах");
+        await gallery.Capture(window, "rules-error");
+
+        for (var i = 0; i < 38; i++)
+            Write($"{new[] { "billing", "contracts", "frontend", "identity", "quality", "search" }[i % 6]}/script-{i:00}.lua",
+                $"script {{\n  title = \"Скрипт с длинным названием для проверки обрезки строки {i}\",\n  enabled = {(i % 8 == 7 ? "false" : "true")},\n}}\n");
+        rules.RefreshCommand.Execute(null);
+        await Idle();
+        if (rules.Files.Count != 44 || rules.SelectedFile?.Label != "messaging/broken.lua") Fail("после обновления потерян открытый скрипт");
+        await gallery.Capture(window, "rules-large");
+        rules.GroupIndex = 1;
+        rules.StateIndex = 1;
+        await Idle();
+        if (rules.Rows.Count(r => !r.IsFolder) != 5 || rules.Rows.Any(r => r.File is { Enabled: true })) Fail("фильтр «Выключенные»");
+        // включённый прямо сейчас скрипт остаётся на виду
+        rules.SelectedRow = Row("messaging/events.lua");
+        await Idle();
+        rules.ToggleEnabledCommand.Execute(null);
+        await Idle();
+        if (!Row("messaging/events.lua").File!.Enabled) Fail("скрипт не включился");
+        ((IUnsavedSource)rules).Revert();
+        rules.GroupIndex = 0;
+        rules.ClearFiltersCommand.Execute(null);
+        if (rules.IsDirty) Fail("остались правки");
     }
 
     /// <summary>UI-02: поиск в «Элемент» и «Кроме элементов» с клавиатуры; в конфиг попадают только выбранные id.</summary>
