@@ -80,7 +80,7 @@ public class RulePreviewTests
         json["rules"] = System.Text.Json.Nodes.JsonNode.Parse("""{"files":[".c4gen/rules/**/*.lua"]}""");
         File.WriteAllText(path, json.ToJsonString());
         var draft = new RuleFile(".c4gen/rules/a/test.lua", "script { enabled = false }\nelement { id='draft', title='Draft' }");
-        copy.Write(draft.Name, "error('disk')");
+        copy.Write(draft.Name, "script { enabled = false }\nerror('disk')");
         copy.Write(".c4gen/rules/b/test.lua", "element { id='other', title='Other' }");
         var options = new EngineOptions { Inputs = [copy.Path] };
         var one = RulePreview.Check(options, draft, all: false);
