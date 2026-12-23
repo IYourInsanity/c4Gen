@@ -9,6 +9,12 @@ public static class TemplateMatcher
     {
         ct.ThrowIfCancellationRequested();
         var pattern = new TemplateLexer(template, profile, true, ct).Read();
+        return Match(pattern, source, profile, ct);
+    }
+
+    internal static TemplateMatch Match(List<Token> pattern, string source, LanguageProfile profile, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
         var input = new TemplateLexer(source, profile, false, ct).Read();
         return new Search(pattern, input, ct).Run();
     }

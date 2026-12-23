@@ -128,8 +128,16 @@ public static partial class RuleHost
     public static RuleFileResult Run(RuleSnapshot snapshot, RuleFile file, TimeSpan timeout, CancellationToken ct = default) =>
         Run(snapshot, file, new RuleLimits { Timeout = timeout }, declare: false, ct);
 
-    public static RuleFileResult Run(RuleSnapshot snapshot, RuleFile file, RuleLimits limits, bool declare, CancellationToken ct = default)
+    public static RuleFileResult Run(RuleSnapshot snapshot, RuleFile file, RuleLimits limits, bool declare, CancellationToken ct = default) =>
+        Execute(snapshot, file, limits, declare, ct, null);
+
+    internal static RuleFileResult RunTemplate(RuleFile file, RuleLimits limits, CancellationToken ct, Action<Script> register) =>
+        Execute(new RuleSnapshot(), file, limits, false, ct, register);
+
+    private static RuleFileResult Execute(RuleSnapshot snapshot, RuleFile file, RuleLimits limits, bool declare,
+        CancellationToken ct, Action<Script>? registerTemplate)
     {
+        ct.ThrowIfCancellationRequested();
         var result = new RuleFileResult { Name = file.Name };
         var watch = Stopwatch.StartNew();
         var header = ScriptHeaderReader.Read(file.Name, file.Code);
@@ -144,9 +152,18 @@ public static partial class RuleHost
         var session = new Session(script, snapshot, file, result, limits, declare, header.Found);
         try
         {
-            session.Register();
-            script.DoString(Prelude.Value, null, PreludeName);
-            session.WrapApi();
+            if (registerTemplate is null)
+            {
+                session.Register();
+                script.DoString(Prelude.Value, null, PreludeName);
+                session.WrapApi();
+            }
+            else
+            {
+                // У шаблона нет доступа к чтению произвольных файлов профиля или изменению модели.
+                session.RegisterHeader();
+                registerTemplate(script);
+            }
 
             var function = script.LoadString(file.Code, null, file.Name);
             MoonSharpFix.RestoreCallLocations(script); // строки у вызовов-операторов (ошибка MoonSharp 2.0.0)
@@ -219,6 +236,9 @@ public static partial class RuleHost
         private Dictionary<string, string>? unitNames;
         private bool headerSeen;
         private int grepCount;
+
+        public void RegisterHeader() =>
+            script.Globals.Set("script", DynValue.NewCallback((_, _) => Header(), "script"));
 
         public void Register()
         {

@@ -1,3 +1,6 @@
+using Tools.C4Gen.Config;
+using Tools.C4Gen.Templates;
+
 namespace Tools.C4Gen.Quality;
 
 /// <summary>Каталог правил. Тексты — для отчёта, SARIF, Desktop и справки (c4gen analyze --rules).</summary>
@@ -118,6 +121,9 @@ public static class QualityRules
         SharedDbContext, NoOutbox, Unconsumed, Unpublished, UnknownEndpoint, GatewayBypass, VulnerableNuGet, VulnerableNpm,
         DualWrite, CrossSlice, OpenAggregate, AsyncVoid, SyncOverAsync, SaveInLoop, NewHttpClient, EmptyCatch, SystemClock,
     ];
+
+    public static IReadOnlyList<QualityRule> ForProfile(C4GenConfig config, string root) =>
+        All.Concat(TemplateDefinition.Active(config, root).Select(TemplateQuality.Describe)).ToList();
 
     public static QualityRule? Find(string id) => All.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
 }
