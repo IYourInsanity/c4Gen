@@ -19,8 +19,17 @@ public static class RulePreview
         {
             ct.ThrowIfCancellationRequested();
             var current = string.Equals(file.Name, draft?.Name, StringComparison.OrdinalIgnoreCase);
-            if (file.Disabled && (all || !current)) continue;
-            files.Add(new RuleFile(file.Name, current ? draft!.Code : File.ReadAllText(file.FullPath)));
+            var code = current ? draft!.Code : File.ReadAllText(file.FullPath);
+            // у черновика действуют метаданные из редактора, а не с диска
+            var read = ScriptHeaderReader.Read(file.Name, code);
+            if (read.Problems.Count == 0 && read.Header.Type != ScriptType.Model)
+            {
+                if (!all && current)
+                    throw new C4GenException($"Скрипт типа {ScriptHeaderReader.NameOf(read.Header.Type)} при генерации модели не выполняется.");
+                continue;
+            }
+            if (!read.Header.Enabled && (all || !current)) continue;
+            files.Add(new RuleFile(file.Name, code));
         }
         var selected = files.FirstOrDefault(f => string.Equals(f.Name, draft?.Name, StringComparison.OrdinalIgnoreCase));
         if (!all && selected is null)

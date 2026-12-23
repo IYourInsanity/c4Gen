@@ -19,6 +19,14 @@ public sealed partial class RuleFileRow : ObservableObject
     public required string Name { get; init; }
     public required string FullPath { get; init; }
     public string FileName => Path.GetFileName(FullPath);
+    /// <summary>Путь от папки правил: одинаковые имена в разных папках различимы.</summary>
+    public required string Label { get; init; }
+    /// <summary>Ошибка в блоке script или null.</summary>
+    public ScriptProblem? Problem { get; private set; }
+    public ScriptType Type { get; private set; }
+    /// <summary>Текст, по которому прочитаны метаданные.</summary>
+    public string Code { get; private set; } = "";
+    private bool Runs => Enabled && Problem is null && Type == ScriptType.Model;
 
     [ObservableProperty]
     private bool enabled = true;
@@ -44,12 +52,30 @@ public sealed partial class RuleFileRow : ObservableObject
     [ObservableProperty]
     private string description = "";
 
-    public void ReadOverrides(string code)
+    /// <summary>Метаданные и метка override по тексту файла или черновика, без запуска.</summary>
+    public void ReadCode(string code)
     {
-        var first = code.Split('\n', 2)[0].Trim();
-        Description = first.StartsWith("--", StringComparison.Ordinal) ? first[2..].Trim() : "";
+        Code = code;
+        var read = ScriptHeaderReader.Read(Name, code);
+        Description = read.Header.Title;
+        Enabled = read.Header.Enabled;
+        Type = read.Header.Type;
+        Problem = read.Problems.Count > 0 ? read.Problems[0] : null;
         var names = RuleRunner.OverridesIn(code);
         Overrides = names.Count == 0 ? "" : "override " + string.Join(", ", names);
+        if (!Runs) ShowIdle();
+    }
+
+    /// <summary>Состояние без результата проверки.</summary>
+    public void ShowIdle() => (Tone, Summary) = Problem is { } problem ? ("error", $"метаданные · строка {problem.Line}: {problem.Message}")
+        : !Enabled ? ("off", "выключено")
+        : Type != ScriptType.Model ? ("idle", $"тип {ScriptHeaderReader.NameOf(Type)}: при генерации не выполняется")
+        : ("idle", "не проверялось");
+
+    /// <summary>Вернуть итог прошлой проверки, если скрипт по-прежнему выполняется.</summary>
+    public void Restore(string tone, string summary)
+    {
+        if (Runs) (Tone, Summary) = (tone, summary);
     }
 }
 
@@ -67,7 +93,7 @@ public sealed class RuleResultLine
 }
 
 /// <summary>
-/// Вкладка «Правила»: файлы .c4gen/rules/*.lua — список (вкл/выкл), редактор, проверка (как c4gen rules test) и разница модели.
+/// Вкладка «Правила»: файлы .c4gen/rules/**/*.lua — список (вкл/выкл), редактор, проверка (как c4gen rules test) и разница модели.
 /// Правила — обычные файлы репозитория: их можно править и здесь, и во внешнем редакторе (список и текст перечитываются).
 /// </summary>
 public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUnsavedSource
@@ -90,8 +116,6 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     private readonly Func<Profile?> profile;
     private readonly Action<string> notify;
     private readonly Action<string, int> openExternal;
-    /// <summary>Правка конфига через редактор «Настроек» — единственного писателя c4gen.json.</summary>
-    private readonly Func<Action<C4GenConfig>, ConfigEditResult> editConfig;
     /// <summary>Конфиг редактора для пути профиля (null — читать с диска).</summary>
     private readonly Func<string, C4GenConfig?> editorConfig;
     private FileSystemWatcher? watcher;
@@ -100,13 +124,12 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     private CancellationTokenSource? runCts;
     private RulesReply? lastTest;
     public RulesViewModel(WorkerClient worker, Func<Profile?> profile, Action<string> notify, Action<string, int> openExternal,
-        Func<Action<C4GenConfig>, ConfigEditResult> editConfig, Func<string, C4GenConfig?> editorConfig)
+        Func<string, C4GenConfig?> editorConfig)
     {
         this.worker = worker;
         this.profile = profile;
         this.notify = notify;
         this.openExternal = openExternal;
-        this.editConfig = editConfig;
         this.editorConfig = editorConfig;
     }
 
@@ -161,9 +184,9 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
 
     void IUnsavedSource.Revert()
     {
-        InvalidateResult();
         LoadText(SelectedFile);
-        SelectedFile?.ReadOverrides(Text);
+        SelectedFile?.ReadCode(Text);
+        InvalidateResult();
     }
 
     [ObservableProperty]
@@ -191,7 +214,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     {
         if (profile() is not { } p) return null;
         var root = p.RootDirectory;
-        // конфиг редактора: выключение правила видно сразу, даже если ещё не сохранено
+        // конфиг редактора: маски rules.files действуют сразу, даже если ещё не сохранены
         C4GenConfig config;
         try
         {
@@ -212,7 +235,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     public void Refresh()
     {
         var selected = SelectedFile?.FullPath;
-        var tones = Files.ToDictionary(f => f.FullPath, f => (f.Tone, f.Summary), StringComparer.OrdinalIgnoreCase);
+        var tones = Files.ToDictionary(f => f.FullPath, f => (f.Tone, f.Summary, f.Code), StringComparer.OrdinalIgnoreCase);
         Files.Clear();
         if (Context() is not { } ctx)
         {
@@ -223,17 +246,21 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         RulesDir = RuleRunner.RulesDir(ctx.Config.Rules, ctx.BaseDir);
         foreach (var f in RuleRunner.ListFiles(ctx.Config.Rules, ctx.BaseDir, ctx.RootDir))
         {
-            var row = new RuleFileRow { Name = f.Name, FullPath = f.FullPath, Enabled = !f.Disabled };
+            var label = Path.GetRelativePath(RulesDir, f.FullPath).Replace('\\', '/');
+            var row = new RuleFileRow
+            {
+                Name = f.Name, FullPath = f.FullPath,
+                Label = label.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(label) ? f.Name : label,
+            };
             try
             {
-                row.ReadOverrides(File.ReadAllText(f.FullPath));
+                row.ReadCode(File.ReadAllText(f.FullPath));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // метка — подсказка: нечитаемый файл покажет ошибку при открытии
             }
-            if (f.Disabled) (row.Tone, row.Summary) = ("off", "выключено (rules.disabled)");
-            else if (tones.TryGetValue(f.FullPath, out var t)) (row.Tone, row.Summary) = t;
+            if (tones.TryGetValue(f.FullPath, out var t) && t.Code == row.Code) row.Restore(t.Tone, t.Summary);
             Files.Add(row);
         }
         OnPropertyChanged(nameof(HasFiles));
@@ -270,7 +297,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         else
         {
             row.HasChanges = true;
-            row.ReadOverrides(Text);
+            row.ReadCode(Text);
         }
         ShowResults();
     }
@@ -314,7 +341,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     {
         if (loading) return;
         IsDirty = value != loadedText;
-        SelectedFile?.ReadOverrides(value);
+        SelectedFile?.ReadCode(value);
         InvalidateResult();
     }
 
@@ -332,7 +359,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         try
         {
             File.WriteAllText(row.FullPath, content, new UTF8Encoding(false));
-            row.ReadOverrides(content);
+            row.ReadCode(content);
             if (row == SelectedFile)
             {
                 loadedText = content;
@@ -407,28 +434,21 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         }
     }
 
-    /// <summary>Выключить или включить правило: rules.disabled в конфиге редактора (файл правила остаётся в репозитории).</summary>
+    /// <summary>
+    /// Выключить или включить скрипт: enabled в его блоке script. Меняется текст в редакторе, файл пишет обычное сохранение —
+    /// правку видно в коде и можно отменить.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(HasFile))]
     private void ToggleEnabled()
     {
-        if (SelectedFile is not { } row || profile() is null) return;
+        if (SelectedFile is not { } row || IsRunning) return;
         var enable = !row.Enabled;
-        var state = enable ? "включено" : "выключено";
-        if (Context() is not { } ctx) return;
-        var key = Files.Count(f => string.Equals(f.FileName, row.FileName, StringComparison.OrdinalIgnoreCase)) > 1
-            ? RuleRunner.NameOf(row.FullPath, ctx.BaseDir) : row.FileName;
-        if (enable && !ctx.Config.Rules.Disabled.Contains(key, StringComparer.OrdinalIgnoreCase))
+        if (ScriptHeaderWriter.SetEnabled(Text, enable) is { } changed)
         {
-            notify("Правило выключено маской или путём. Проверьте rules.disabled в настройках правил.");
-            Refresh();
-            return;
+            Text = changed;
+            notify($"{row.FileName}: {(enable ? "включено" : "выключено")}, не сохранено. Ctrl+S — записать файл.");
         }
-        var edit = editConfig(c => ConfigChanges.SetRuleEnabled(c, key, enable));
-        notify(edit.Kind switch
-        {
-            ConfigEditKind.Pending => $"{row.FileName}: {state} в конфиге (rules.disabled), не сохранено: «Сохранить» внизу окна, Ctrl+S или F5.",
-            _ => $"{row.FileName}: не {state} — {edit.Problem}",
-        });
+        else notify($"{row.FileName}: блок script не разобран. Исправьте его в начале файла.");
         Refresh();
     }
 
@@ -458,7 +478,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
             notify("Не удалось проверить ссылки правила: " + ex.Message);
             return false;
         }
-        if (blocked) notify("Файл указан явно или выключен. Проверьте rules.files и rules.disabled в настройках правил и сохраните конфиг.");
+        if (blocked) notify("Файл указан в конфиге явно. Уберите его из rules.files в настройках правил и сохраните конфиг.");
         return !blocked;
     }
 
@@ -583,20 +603,37 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
                 Refresh();
                 return;
             }
-            if (SelectedFile is { } row && string.Equals(row.FullPath, path, StringComparison.OrdinalIgnoreCase) && !IsDirty)
+            if (Files.FirstOrDefault(f => string.Equals(f.FullPath, path, StringComparison.OrdinalIgnoreCase)) is { } other && other != SelectedFile)
             {
-                string disk;
                 try
                 {
-                    disk = File.ReadAllText(path);
+                    var disk = File.ReadAllText(path);
+                    if (disk == other.Code) return; // своя запись: итог проверки остаётся
+                    other.ReadCode(disk);
+                    lastTest?.Files.RemoveAll(f => Same(f.Name, other));
+                    other.ShowIdle();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // файл ещё пишется — придёт следующее событие
+                }
+                return;
+            }
+            if (SelectedFile is { } row && string.Equals(row.FullPath, path, StringComparison.OrdinalIgnoreCase) && !IsDirty)
+            {
+                string content;
+                try
+                {
+                    content = File.ReadAllText(path);
                 }
                 catch (IOException)
                 {
                     return; // файл ещё пишется — придёт следующее событие
                 }
-                if (disk == loadedText) return;
-                InvalidateResult();
+                if (content == loadedText) return;
                 LoadText(row);
+                row.ReadCode(Text);
+                InvalidateResult();
                 Status = $"{row.Name} изменён снаружи — перечитан.";
             }
         });
@@ -672,7 +709,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
             var file = lastTest.Files.FirstOrDefault(f => Same(f.Name, row));
             if (file is null)
             {
-                (row.Tone, row.Summary) = ("off", "не участвовало по сохранённому конфигу");
+                row.ShowIdle();
                 continue;
             }
             (row.Tone, row.Summary) = file.Error is not null
@@ -723,7 +760,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         if (SelectedFile is { } row)
         {
             lastTest?.Files.RemoveAll(f => Same(f.Name, row));
-            (row.Tone, row.Summary) = row.Enabled ? ("idle", "не проверялось") : ("off", "выключено");
+            row.ShowIdle();
         }
         ErrorLine = 0;
         Results.Clear();

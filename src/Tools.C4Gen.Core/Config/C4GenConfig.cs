@@ -104,7 +104,7 @@ public sealed class C4GenConfig
 
     [Category("Правила")]
     [EditedIn(ConfigPlace.Rules)]
-    [Description("Правила проекта на Lua (.c4gen/rules/*.lua): связи, которые c4gen сам не находит, по фактам анализаторов. " +
+    [Description("Правила проекта на Lua (.c4gen/rules/**/*.lua): связи, которые c4gen сам не находит, по фактам анализаторов. " +
                  "Проверка: c4gen rules test. Справка — docs/rules/README.md.")]
     public RulesConfig Rules { get; set; } = new();
 
@@ -281,7 +281,6 @@ public sealed class C4GenConfig
         HttpConfigTemplates ??= [];
         Rules ??= new RulesConfig();
         Rules.Files ??= [];
-        Rules.Disabled ??= [];
         if (Rules.TimeoutSeconds <= 0) Rules.TimeoutSeconds = 10;
         HttpConfigTemplates.RemoveAll(t => t is null || string.IsNullOrWhiteSpace(t.Section));
         Naming ??= new NamingConfig();
@@ -1078,14 +1077,13 @@ public sealed class LayerConfig
 
 public sealed class RulesConfig
 {
+    public const string DefaultFiles = ".c4gen/rules/**/*.lua";
+
     [Description("Выполнять правила при генерации.")]
     public bool Enabled { get; set; } = true;
 
-    [Description("Файлы правил относительно папки c4gen.json (маски: * — в имени, ** — любые папки). Выполняются по алфавиту, все видят модель до правил; *.d.lua (подсказки редактора) не выполняются.")]
-    public List<string> Files { get; set; } = [".c4gen/rules/*.lua"];
-
-    [Description("Выключенные правила: имя файла (grpc.lua), путь от папки c4gen.json или маска. Файл остаётся в репозитории, но не выполняется.")]
-    public List<string> Disabled { get; set; } = [];
+    [Description("Файлы правил относительно папки c4gen.json (маски: * — в имени, ** — любые папки). Выполняются по алфавиту, все видят модель до правил; *.d.lua (подсказки редактора) не выполняются. Выключить отдельный файл — enabled = false в его блоке script.")]
+    public List<string> Files { get; set; } = [DefaultFiles];
 
     [Description("Лимит времени на один файл, секунды. Бесконечный цикл прерывается с файл:строка, остальные правила выполняются.")]
     public int TimeoutSeconds { get; set; } = 10;

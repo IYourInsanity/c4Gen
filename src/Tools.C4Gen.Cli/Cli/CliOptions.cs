@@ -273,7 +273,7 @@ internal sealed record CliOptions(
           c4gen rules facts [вид] [--where "file_not=**/obj/**;project=*.Api"] [--limit 30] [папка]
                                              какие факты есть (без вида — сколько каких)
           c4gen rules test [папка] [--only имя] [--watch]
-                                             правила проекта (.c4gen/rules/*.lua): что добавил каждый файл, ключи link
+                                             правила проекта (.c4gen/rules/**/*.lua): что добавил каждый файл, ключи link
                                              без пары, вывод show/print, ошибки с файл:строка; код 1 — ошибка или expect;
                                              --watch — перезапуск при сохранении правил
           c4gen rules api [функция]          справка по API правил; с именем — описание и пример (rules api link)

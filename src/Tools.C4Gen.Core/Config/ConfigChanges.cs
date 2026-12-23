@@ -3,18 +3,11 @@ using System.Text.Json.Nodes;
 namespace Tools.C4Gen.Config;
 
 /// <summary>
-/// Правки конфига из вкладок Desktop «Анализаторы» и «Правила». Меняют модель конфига (её держит редактор — единственный
+/// Правки конфига из вкладки Desktop «Анализаторы». Меняют модель конфига (её держит редактор — единственный
 /// писатель c4gen.json), а не файл: иначе несохранённая копия в редакторе затирает их запись при Ctrl+S.
 /// </summary>
 public static class ConfigChanges
 {
-    /// <summary>Включить или выключить файл правил: запись в rules.disabled по имени файла.</summary>
-    public static void SetRuleEnabled(C4GenConfig config, string fileName, bool enable)
-    {
-        config.Rules.Disabled.RemoveAll(d => string.Equals(d, fileName, StringComparison.OrdinalIgnoreCase));
-        if (!enable) config.Rules.Disabled.Add(fileName);
-    }
-
     /// <summary>Включить или выключить анализатор в этом конфиге (analyzers.&lt;id&gt;.enabled).</summary>
     public static void SetAnalyzerEnabled(C4GenConfig config, string id, bool enable) => Section(config, id).Enabled = enable;
 

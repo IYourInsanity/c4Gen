@@ -5,11 +5,11 @@
 
 local __facts, __elements, __units, __relations, __users, __fact_kinds, __glob, __where, __emit =
   __facts, __elements, __units, __relations, __users, __fact_kinds, __glob, __where, __emit
-local __mode, __stop_marker, __switches, __files, __element_files, __read, __json, __grep, __host =
-  __mode, __stop_marker, __switches, __files, __element_files, __read, __json, __grep, __host
+local __mode, __stop_marker, __switches, __files, __element_files, __read, __json, __grep, __host, __script =
+  __mode, __stop_marker, __switches, __files, __element_files, __read, __json, __grep, __host, __script
 -- служебное убираем из глобальных: правило видит только API
 for _, name in ipairs({ "__facts", "__elements", "__units", "__relations", "__users", "__fact_kinds", "__glob", "__where", "__emit",
-                        "__mode", "__stop_marker", "__switches", "__files", "__element_files", "__read", "__json", "__grep", "__host" }) do
+                        "__mode", "__stop_marker", "__switches", "__files", "__element_files", "__read", "__json", "__grep", "__host", "__script" }) do
   _G[name] = nil
 end
 
@@ -726,6 +726,11 @@ function element(spec)
 end
 
 -- ================================================================== объявления (первый проход)
+
+--- Метаданные скрипта: название, тип, запуск. c4gen читает их по тексту до запуска, при выполнении блок ничего не делает.
+function script(spec)
+  __script()
+end
 
 local function declare_check(what)
   if MODE == "run" and touched then
