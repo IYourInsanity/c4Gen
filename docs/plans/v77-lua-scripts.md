@@ -58,7 +58,8 @@ public sealed record ScriptHeader(string Title, ScriptType Type, bool Enabled, S
 public sealed record ScriptProblem(int Line, string Message);
 
 /// Header всегда заполнен: без блока script это Model + Generate, title — первый комментарий.
-public sealed record ScriptHeaderResult(ScriptHeader Header, IReadOnlyList<ScriptProblem> Problems);
+/// Found: блок есть в начале файла.
+public sealed record ScriptHeaderResult(ScriptHeader Header, IReadOnlyList<ScriptProblem> Problems, bool Found);
 
 public static class ScriptHeaderReader
 {
@@ -67,7 +68,7 @@ public static class ScriptHeaderReader
 ```
 
 - Заголовок читается без выполнения скрипта; в нём только значения.
-- `RuleRunner.ListFiles` отдаёт заголовок вместе с файлом. Скрипт с ошибкой в заголовке не выполняется.
+- `RuleRunner.ListFiles` отдаёт `Header` и `Problems` вместе с файлом, `Generates` — участвует ли скрипт в генерации. Скрипт с ошибкой в заголовке не выполняется.
 - v77 регистрирует в Lua функцию `script`, при выполнении она ничего не делает. `template`, `language`, `use` добавляет вторая линия.
 
 ## Стык 2: шаблоны для Desktop (v83 → v84)

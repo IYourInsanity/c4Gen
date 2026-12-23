@@ -1177,7 +1177,7 @@
           <v:AnalyzersView />
         </TabItem>
 
-        <!-- ======================================== Правила проекта (.c4gen/rules/*.lua) -->
+        <!-- ======================================== Правила проекта (.c4gen/rules/**/*.lua) -->
         <TabItem Tag="{x:Static vm:NavPage.Rules}">
           <DockPanel Margin="20,16">
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
@@ -1240,7 +1240,7 @@
                     <DockPanel>
                       <Button DockPanel.Dock="Top" Style="{StaticResource OutlinedPill}" Content="＋ Новое правило"
                               Command="{Binding NewRuleCommand}" Margin="10" />
-                      <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Text="Выполняются по имени файла" Margin="12,6" />
+                      <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Text="Выполняются по пути файла" Margin="12,6" />
                       <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" FontSize="12" TextWrapping="Wrap" Margin="10,0,10,6"
                                  Visibility="{Binding HasFiles, Converter={StaticResource InverseBoolToVis}}"
                                  Text="Правил пока нет. Создайте первое: имя и заготовка (grpc — связать gRPC-клиенты и серверы)." />
@@ -1263,7 +1263,7 @@
                                 </Button.ContextMenu>
                               </Button>
                               <ToggleButton DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,0,6,0" Style="{DynamicResource MaterialDesignSwitchToggleButton}"
-                                            IsChecked="{Binding Enabled, Mode=OneWay}" Click="RuleToggle" ToolTip="Участие в генерации (rules.disabled)" />
+                                            IsChecked="{Binding Enabled, Mode=OneWay}" Click="RuleToggle" ToolTip="Участие в генерации: enabled в блоке script" />
                               <Ellipse DockPanel.Dock="Left" Width="9" Height="9" Margin="0,6,10,0" VerticalAlignment="Top">
                                 <Ellipse.Style>
                                   <Style TargetType="Ellipse">
@@ -1289,7 +1289,7 @@
                               <Ellipse DockPanel.Dock="Right" Width="7" Height="7" Margin="8,7,0,0" VerticalAlignment="Top" Fill="{StaticResource C.Accent}"
                                        ToolTip="Текст изменён, не сохранён" Visibility="{Binding HasChanges, Converter={StaticResource BoolToVis}}" />
                               <StackPanel>
-                                <TextBlock Text="{Binding FileName}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource F.Mono}" FontSize="13">
+                                <TextBlock Text="{Binding Label}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource F.Mono}" FontSize="13">
                                   <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                       <Style.Triggers>

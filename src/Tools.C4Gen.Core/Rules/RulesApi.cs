@@ -119,6 +119,15 @@ public static partial class RulesApi
             new("title", "string?", "заголовок"), new("system", "string?", "система для container"), new("parent", "c4gen.Element|string?", "родитель"),
             new("tech", "string?", "технология"), new("desc", "string?", "описание"), new("tags", "string[]?", "теги"),
         ]),
+        new("c4gen.ScriptSpec", "Метаданные скрипта",
+        [
+            new("title", "string?", "название в списке; без него — первый комментарий"),
+            new("type", "\"model\"|\"check\"|\"template\"|\"library\"|nil", "тип, по умолчанию model"),
+            new("enabled", "boolean?", "false — только проверка вручную"),
+            new("run", "string|string[]|nil", "когда запускать: generate, analyze"),
+            new("applies", "{ files: string|string[], except: string|string[]|nil }?", "к каким файлам применять (check, template)"),
+            new("tags", "string|string[]|nil", "метки для поиска и группировки"),
+        ]),
     ];
 
     public static readonly ApiFunction[] Functions =
@@ -167,6 +176,8 @@ public static partial class RulesApi
         new("describe", "Поправки", "Описание элемента.", [new("target", "any", "элемент или маска"), new("text", "string", "описание")], null),
         new("element", "Поправки", "Элемент, которого нет в коде: внешняя система, легаси. Доступен в этом файле сразу (el, relate).",
             [new("spec", "c4gen.ElementSpec", "параметры")], "c4gen.Element"),
+        new("script", "Объявления", "Метаданные скрипта: название, тип, запуск, метки. Первый оператор файла; только значения, без вычислений — c4gen читает блок, не выполняя скрипт.",
+            [new("spec", "c4gen.ScriptSpec", "метаданные")], null),
         new("override", "Объявления", "Выключить встроенную связку: grpc, yarp, gateway-spec, http-config, http-code, frontend-literals, messaging. Только в начале файла.",
             [new("name", "string|string[]", "связка")], null),
         new("classify_messages", "Объявления", "Доменные сообщения (маски по имени) не дают связей между контейнерами и не попадают в DIAG006; integration — исключения. Только в начале файла.",

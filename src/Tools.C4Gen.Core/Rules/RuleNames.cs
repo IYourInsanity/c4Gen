@@ -4,8 +4,8 @@ namespace Tools.C4Gen.Rules;
 
 public static class RuleNames
 {
+    /// <summary>Файл назван в rules.files явно, без маски: переименование или удаление оборвёт ссылку в конфиге.</summary>
     public static bool Protected(string path, RulesConfig config, string baseDir) =>
-        RuleRunner.IsDisabled(config, path, baseDir) ||
         config.Files.Where(m => !string.IsNullOrWhiteSpace(m) && m.IndexOfAny(['*', '?']) < 0)
             .Any(m => string.Equals(Path.GetFullPath(m.Replace('\\', '/'), baseDir), path, StringComparison.OrdinalIgnoreCase));
 

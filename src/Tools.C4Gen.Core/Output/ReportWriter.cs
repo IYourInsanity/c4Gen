@@ -163,7 +163,7 @@ public static class ReportWriter
         if (fromRules.Count > 0)
         {
             sb.Append($"## Связи от правил проекта ({fromRules.Count})\n\n");
-            sb.Append("Построены правилами `.c4gen/rules/*.lua` (или подтверждены ими). Проверка правил: `c4gen rules test`.\n\n");
+            sb.Append("Построены правилами `.c4gen/rules/**/*.lua` (или подтверждены ими). Проверка правил: `c4gen rules test`.\n\n");
             sb.Append("| Откуда | Куда | Вид | Правило |\n|---|---|---|---|\n");
             foreach (var (r, rule) in fromRules)
                 sb.Append($"| `{r.Source}` | `{r.Target}` | {r.Kind} | `{Cell(rule!)}` |\n");
