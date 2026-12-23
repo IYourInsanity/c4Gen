@@ -279,6 +279,8 @@
                   <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavItem}">
                       <Setter Property="Padding" Value="8,5" />
+                      <!-- своё значение: стандартный стиль ищет его у списка, а строки заменяются целиком -->
+                      <Setter Property="VerticalContentAlignment" Value="Center" />
                       <Setter Property="Margin" Value="0,0,0,1" />
                     </Style>
                   </ListBox.ItemContainerStyle>
