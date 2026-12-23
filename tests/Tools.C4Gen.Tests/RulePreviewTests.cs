@@ -77,10 +77,10 @@ public class RulePreviewTests
         using var copy = Fixture.Copy("Acme");
         var path = Path.Combine(copy.Path, "c4gen.json");
         var json = Fixture.Json(path)!.AsObject();
-        json["rules"] = System.Text.Json.Nodes.JsonNode.Parse("""{"files":[".c4gen/rules/**/*.lua"],"disabled":[".c4gen/rules/a/test.lua"]}""");
+        json["rules"] = System.Text.Json.Nodes.JsonNode.Parse("""{"files":[".c4gen/rules/**/*.lua"]}""");
         File.WriteAllText(path, json.ToJsonString());
-        var draft = new RuleFile(".c4gen/rules/a/test.lua", "element { id='draft', title='Draft' }");
-        copy.Write(draft.Name, "error('disk')");
+        var draft = new RuleFile(".c4gen/rules/a/test.lua", "script { enabled = false }\nelement { id='draft', title='Draft' }");
+        copy.Write(draft.Name, "script { enabled = false }\nerror('disk')");
         copy.Write(".c4gen/rules/b/test.lua", "element { id='other', title='Other' }");
         var options = new EngineOptions { Inputs = [copy.Path] };
         var one = RulePreview.Check(options, draft, all: false);
@@ -91,18 +91,20 @@ public class RulePreviewTests
         Assert.Null(all.Diff);
         var enabled = RulePreview.Check(options, new RuleFile(".c4gen/rules/b/test.lua", "print('draft')"), all: true);
         Assert.Contains("draft", Assert.Single(Assert.Single(enabled.Report!.Files).Output).Text);
+        // включение в черновике действует до сохранения: на диске a/test.lua — error('disk')
+        var switched = RulePreview.Check(options, draft with { Code = "script { enabled = true }\nprint('on')" }, all: true);
+        Assert.Equal(2, switched.Report!.Files.Count);
+        var check = draft with { Code = "script { type = \"check\" }" };
+        Assert.Contains("check", Assert.Throws<C4GenException>(() => RulePreview.Check(options, check, all: false)).Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Explicit_and_disabled_paths_are_protected()
+    public void Explicit_paths_are_protected()
     {
         using var copy = new TempDir();
         var path = copy.Write(".c4gen/rules/test.lua", "");
         var config = new RulesConfig();
         Assert.False(RuleNames.Protected(path, config, copy.Path));
-        config.Disabled.Add("test*.lua");
-        Assert.True(RuleNames.Protected(path, config, copy.Path));
-        config.Disabled.Clear();
         config.Files.Add(".c4gen/rules/test.lua");
         Assert.True(RuleNames.Protected(path, config, copy.Path));
     }

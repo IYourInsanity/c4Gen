@@ -44,7 +44,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Analyzers = new AnalyzersViewModel(() => SelectedProfile, () => Result, () => settings.WorkerPath, m => Messages.Enqueue(m),
             EditConfig, Editor.ConfigFor);
         Rules = new RulesViewModel(worker, () => SelectedProfile, m => Messages.Enqueue(m),
-            (file, line) => Shell.OpenInEditor(settings.EditorCommand, file, line), EditConfig, Editor.ConfigFor);
+            (file, line) => Shell.OpenInEditor(settings.EditorCommand, file, line), Editor.ConfigFor);
         // справочник сохранён — формы конфига перестраиваются (варианты вида ресурса), несохранённое конфига остаётся
         Catalogs = new CatalogsViewModel(() => SelectedProfile, () => Editor.Config, m => Messages.Enqueue(m), () => Editor.RebuildForms(),
             () => Result, Analyzers.CatalogManifests);

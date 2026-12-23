@@ -811,9 +811,9 @@ public class RulesDesktopSupportTests
     {
         using var dir = new TempDir();
         dir.Write(".c4gen/rules/grpc.lua", "-- a");
-        dir.Write(".c4gen/rules/yarp.lua", "-- b");
-        dir.Write(".c4gen/rules/old/legacy.lua", "-- c");
-        var config = new RulesConfig { Files = [".c4gen/rules/**/*.lua"], Disabled = ["yarp.lua", ".c4gen/rules/old/*"] };
+        dir.Write(".c4gen/rules/yarp.lua", "-- b\nscript { enabled = false }");
+        dir.Write(".c4gen/rules/old/legacy.lua", "script { enabled = false }");
+        var config = new RulesConfig();
 
         var listed = RuleRunner.ListFiles(config, dir.Path, dir.Path);
         Assert.Equal(new[] { (".c4gen/rules/grpc.lua", false), (".c4gen/rules/old/legacy.lua", true), (".c4gen/rules/yarp.lua", true) },
@@ -821,6 +821,7 @@ public class RulesDesktopSupportTests
         Assert.Equal(new[] { ".c4gen/rules/grpc.lua" }, RuleRunner.FindFiles(config, dir.Path, dir.Path).Select(f => f.Name).ToArray());
         // проверка одного файла по имени — и выключенного тоже: перед включением
         Assert.Equal(".c4gen/rules/yarp.lua", Assert.Single(RuleRunner.FindFiles(config, dir.Path, dir.Path, only: "yarp")).Name);
+        Assert.Equal(".c4gen/rules/old/legacy.lua", Assert.Single(RuleRunner.FindFiles(config, dir.Path, dir.Path, only: "old/legacy")).Name);
     }
 
     [Fact]

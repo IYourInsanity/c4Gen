@@ -180,6 +180,16 @@ public static partial class RulesApi
             local billing = element { id = "billing-v1", kind = "container", title = "Billing v1", system = "internal", tags = { "legacy" } }
             relate(billing, "Payments", "сверка")
             """,
+        ["script"] = """
+            script {
+              title = "События платежей",
+              type = "model",                 -- model, check, template, library
+              enabled = true,                 -- false: только проверка вручную
+              run = { "generate" },           -- когда запускать
+              tags = { "события", "wolverine" },
+            }
+            show(facts.message_publish)
+            """,
         ["override"] = """
             -- в начале файла: встроенный разбор маршрутов шлюзов выключен — шлюзы связывает это правило
             override "yarp"

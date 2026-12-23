@@ -345,6 +345,21 @@ relate(billing, "Payments", "сверка")
 
 ## Объявления
 
+### `script(spec)`
+
+Метаданные скрипта: название, тип, запуск, метки. Первый оператор файла; только значения, без вычислений — c4gen читает блок, не выполняя скрипт.
+
+```lua
+script {
+  title = "События платежей",
+  type = "model",                 -- model, check, template, library
+  enabled = true,                 -- false: только проверка вручную
+  run = { "generate" },           -- когда запускать
+  tags = { "события", "wolverine" },
+}
+show(facts.message_publish)
+```
+
 ### `override(name)`
 
 Выключить встроенную связку: grpc, yarp, gateway-spec, http-config, http-code, frontend-literals, messaging. Только в начале файла.

@@ -132,9 +132,16 @@ public static partial class RuleHost
     {
         var result = new RuleFileResult { Name = file.Name };
         var watch = Stopwatch.StartNew();
+        var header = ScriptHeaderReader.Read(file.Name, file.Code);
+        if (header.Problems.Count > 0)
+        {
+            result.Error = $"{file.Name}:{header.Problems[0].Line}: {header.Problems[0].Message}";
+            result.Elapsed = watch.Elapsed;
+            return result;
+        }
         var script = new Script(Sandbox);
         script.Options.DebugPrint = _ => { };
-        var session = new Session(script, snapshot, file, result, limits, declare);
+        var session = new Session(script, snapshot, file, result, limits, declare, header.Found);
         try
         {
             session.Register();
@@ -207,9 +214,10 @@ public static partial class RuleHost
     private sealed class RuleTimeoutException(string message) : Exception(message);
 
     /// <summary>Мост одного прогона: данные снимка → таблицы Lua, вызовы __emit → результат.</summary>
-    private sealed partial class Session(Script script, RuleSnapshot snapshot, RuleFile file, RuleFileResult result, RuleLimits limits, bool declare)
+    private sealed partial class Session(Script script, RuleSnapshot snapshot, RuleFile file, RuleFileResult result, RuleLimits limits, bool declare, bool hasHeader)
     {
         private Dictionary<string, string>? unitNames;
+        private bool headerSeen;
         private int grepCount;
 
         public void Register()
@@ -234,6 +242,7 @@ public static partial class RuleHost
             Fn("__json", a => Json(Text(a, 0)));
             Fn("__grep", a => Grep(Text(a, 0), Text(a, 1)));
             Fn("__host", a => Host(Text(a, 0)));
+            Fn("__script", _ => Header());
             Fn("__emit", a => Emit(Text(a, 0), a.Count > 1 ? a[1] : DynValue.Nil));
             g.Set("__where", DynValue.NewCallback((ctx, _) => DynValue.NewString(Where(ctx)), "__where"));
         }
@@ -291,6 +300,15 @@ public static partial class RuleHost
                 list.Set(i++, DynValue.NewTable(t));
             }
             return DynValue.NewTable(list);
+        }
+
+        /// <summary>Метаданные уже прочитаны по тексту. При выполнении остаётся проверить, что блок первый и один.</summary>
+        private DynValue Header()
+        {
+            if (!hasHeader || headerSeen)
+                throw new ScriptRuntimeException("script: блок метаданных — один и в самом начале файла, до остального кода");
+            headerSeen = true;
+            return DynValue.Nil;
         }
 
         private DynValue Elements()

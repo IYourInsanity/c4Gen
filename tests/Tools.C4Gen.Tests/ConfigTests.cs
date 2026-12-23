@@ -143,25 +143,21 @@ public class ConfigFormatTests
     }
 }
 
-/// <summary>Правки «Анализаторов» и «Правил» идут в модель конфига редактора (0.7.21) и переживают сохранение.</summary>
+/// <summary>Правки «Анализаторов» идут в модель конфига редактора (0.7.21) и переживают сохранение.</summary>
 public class ConfigChangesTests
 {
     [Fact]
-    public void Rule_and_analyzer_switches_change_the_model_and_survive_saving()
+    public void Analyzer_switches_change_the_model_and_survive_saving()
     {
         var config = C4GenConfig.Parse("""
-            { "rules": { "disabled": [ "old.lua" ] },
-              "analyzers": { "node": { "settings": { "roots": [ "frontend" ], "weak": true } } } }
+            { "analyzers": { "node": { "settings": { "roots": [ "frontend" ], "weak": true } } } }
             """, "/repo");
 
-        ConfigChanges.SetRuleEnabled(config, "grpc.lua", enable: false);
-        ConfigChanges.SetRuleEnabled(config, "OLD.lua", enable: true);
         ConfigChanges.SetAnalyzerEnabled(config, "factorio", enable: false);
         // форма знает только weak: roots (массив вне формы) остаётся как был
         ConfigChanges.SetAnalyzerSettings(config, "node", new System.Text.Json.Nodes.JsonObject { ["weak"] = false }, new[] { "weak" });
 
         var saved = C4GenConfig.Parse(config.SerializeMinimal(), "/repo");
-        Assert.Equal(new[] { "grpc.lua" }, saved.Rules.Disabled);
         Assert.False(saved.Analyzers["factorio"].Enabled);
         var node = saved.Analyzers["node"].Settings!;
         Assert.False(node["weak"]!.GetValue<bool>());

@@ -33,6 +33,7 @@ public static class RuleScaffold
 
         Короткие файлы на Lua: факты анализаторов → связи, контракты, поправки модели. Выполняются при каждой генерации.
 
+        - Скрипты можно раскладывать по папкам. В начале файла — блок `script { title = "…", type = "model", enabled = true, run = { "generate" }, tags = { "…" } }`; `enabled = false` выключает скрипт.
         - `c4gen rules facts` — какие факты есть; `c4gen rules facts grpc_client --where "file_not=**/obj/**"` — сами факты.
         - `c4gen rules new grpc --from grpc` — правило из заготовки (grpc, grpc-sdk, yarp, endpoints, events, manual).
         - `c4gen rules test --watch --only grpc` — сохранили файл — увидели, что правило добавило и какие ключи остались без пары.

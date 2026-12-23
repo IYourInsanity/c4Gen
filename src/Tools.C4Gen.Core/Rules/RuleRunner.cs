@@ -20,8 +20,17 @@ public static class RuleRunner
     public const string AnalyzerId = "rules";
     public const string ElementPrefix = AnalyzerId + ":";
 
-    /// <summary>Файл правил на диске: имя для отчётов, полный путь, выключен ли (rules.disabled).</summary>
-    public sealed record RuleFileInfo(string Name, string FullPath, bool Disabled);
+    /// <summary>Файл правил на диске: имя для отчётов, полный путь и метаданные из блока script.</summary>
+    public sealed record RuleFileInfo(string Name, string FullPath, ScriptHeader Header, IReadOnlyList<ScriptProblem> Problems)
+    {
+        public bool Disabled => !Header.Enabled;
+
+        /// <summary>
+        /// Участвует в генерации модели. Скрипт с ошибкой в метаданных тоже попадает в прогон: он не выполнится,
+        /// но ошибка со строкой будет видна в отчёте, а не потеряется молча.
+        /// </summary>
+        public bool Generates => Header.Enabled && (Problems.Count > 0 || Header.Type == ScriptType.Model);
+    }
 
     /// <summary>Все файлы правил по rules.files, в том числе выключенные, — для списка в Desktop.</summary>
     public static List<RuleFileInfo> ListFiles(RulesConfig config, string baseDir, string rootDir) =>
@@ -31,34 +40,43 @@ public static class RuleRunner
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(f => !f.EndsWith(".d.lua", StringComparison.OrdinalIgnoreCase)) // аннотации LuaLS (c4gen.d.lua) — не правило
             .Order(StringComparer.OrdinalIgnoreCase)
-            .Select(f => new RuleFileInfo(NameOf(f, rootDir), f, IsDisabled(config, f, baseDir)))
+            .Select(f => Info(NameOf(f, rootDir), f))
             .ToList();
 
-    /// <summary>rules.disabled: имя файла, путь от папки c4gen.json или маска.</summary>
-    public static bool IsDisabled(RulesConfig config, string fullPath, string baseDir)
+    private static RuleFileInfo Info(string name, string fullPath)
     {
-        if (config.Disabled.Count == 0) return false;
-        var name = Path.GetFileName(fullPath);
-        var relative = NameOf(fullPath, baseDir);
-        return config.Disabled.Where(d => !string.IsNullOrWhiteSpace(d)).Any(d =>
+        string code;
+        try
         {
-            var mask = d.Trim().Replace('\\', '/');
-            return string.Equals(mask, name, StringComparison.OrdinalIgnoreCase)
-                   || string.Equals(mask, relative, StringComparison.OrdinalIgnoreCase)
-                   || RuleGlob.IsMatch(relative, mask) || RuleGlob.IsMatch(name, mask);
-        });
+            code = File.ReadAllText(fullPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new RuleFileInfo(name, fullPath, ScriptHeaderReader.Read(name, "").Header, new[] { new ScriptProblem(1, "файл не прочитан: " + ex.Message) });
+        }
+        var read = ScriptHeaderReader.Read(name, code);
+        return new RuleFileInfo(name, fullPath, read.Header, read.Problems);
     }
 
     /// <param name="baseDir">Папка c4gen.json: от неё считаются маски rules.files.</param>
     /// <param name="rootDir">Папка профиля: от неё — имена файлов в отчётах и доказательствах.</param>
-    /// <param name="only">rules test --only: имя файла без .lua или маска (выключенные тоже — чтобы проверить перед включением).</param>
+    /// <param name="only">
+    /// rules test --only: имя файла без .lua (можно с папкой: messaging/events) или маска. Выключенные тоже — чтобы проверить перед включением.
+    /// </param>
     public static List<RuleFile> FindFiles(RulesConfig config, string baseDir, string rootDir, string? only = null) =>
         ListFiles(config, baseDir, rootDir)
-            .Where(f => only is null ? !f.Disabled
-                : Path.GetFileNameWithoutExtension(f.FullPath).Equals(only, StringComparison.OrdinalIgnoreCase)
-                  || RuleGlob.IsMatch(Path.GetFileName(f.FullPath), only))
+            .Where(f => only is null ? f.Generates : IsAsked(f, only) && (f.Problems.Count > 0 || f.Header.Type == ScriptType.Model))
             .Select(f => new RuleFile(f.Name, File.ReadAllText(f.FullPath)))
             .ToList();
+
+    private static bool IsAsked(RuleFileInfo file, string only)
+    {
+        var asked = only.Replace('\\', '/');
+        var path = "/" + file.Name[..^Path.GetExtension(file.Name).Length];
+        return path.EndsWith("/" + asked, StringComparison.OrdinalIgnoreCase)
+               || RuleGlob.IsMatch(Path.GetFileName(file.FullPath), only)
+               || RuleGlob.IsMatch(file.Name, only);
+    }
 
     public static string NameOf(string file, string rootDir)
     {
@@ -81,7 +99,7 @@ public static class RuleRunner
     /// <summary>Папка правил по первой маске rules.files (.c4gen/rules) от папки c4gen.json.</summary>
     public static string RulesDir(RulesConfig config, string baseDir)
     {
-        var mask = config.Files.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)) ?? ".c4gen/rules/*.lua";
+        var mask = config.Files.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)) ?? RulesConfig.DefaultFiles;
         return RuleGlob.Root(baseDir, mask);
     }
 
@@ -437,7 +455,7 @@ public sealed class RulesRun(RuleSnapshot snapshot)
         var before = Snapshot.Relations.Select(r => (r.From, r.To, Kind: r.Kind ?? "")).ToHashSet();
 
         var sb = new StringBuilder();
-        if (Files.Count == 0) sb.AppendLine("Файлов правил нет (rules.files, по умолчанию .c4gen/rules/*.lua). Начать: c4gen rules init.");
+        if (Files.Count == 0) sb.AppendLine("Файлов правил нет (rules.files, по умолчанию .c4gen/rules/**/*.lua). Начать: c4gen rules init.");
         foreach (var file in Files)
         {
             var status = file.EmptyOverride ? "ОШИБКА: override без результата"

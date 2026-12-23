@@ -15,7 +15,7 @@ public class ConfigPlacesTests
     [InlineData("quality", "quality")]
     [InlineData("quality.rules.ARCH001", "quality")]
     [InlineData("Quality.Ignore[0]", "quality")]
-    [InlineData("rules.disabled[2]", "rules")]
+    [InlineData("rules.files[0]", "rules")]
     [InlineData("detectAnalyzers", "analyzers")]
     [InlineData("analyzers", "analyzers")]
     [InlineData("analyzers.dotnet.settings.openApi", "analyzers/dotnet")]
