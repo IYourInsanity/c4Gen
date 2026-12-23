@@ -324,7 +324,15 @@ internal static class Program
             table.Filter = "";
             vm.Editor.Load(Path.Combine(root, "c4gen.json"), () => root);
         }
-        await CheckRules(window, vm, root, gallery);
+        try
+        {
+            await CheckRules(window, vm, root, gallery);
+        }
+        finally
+        {
+            // упавшая проверка не должна оставить черновик: окно спросит о нём при закрытии и прогон зависнет
+            ((IUnsavedSource)vm.Rules).Revert();
+        }
     }
 
     /// <summary>v79, макет 31: дерево скриптов, поиск, фильтры и свойства на временной копии Acme.</summary>
@@ -365,10 +373,13 @@ internal static class Program
         rules.SelectedRow = Row("messaging/event-version.lua");
         await gallery.Capture(window, "rules");
         var before = rules.Text;
+        // набираемое поле не нормализуется под руками
         rules.ScriptTags = "контракты, события, ";
+        if (rules.ScriptTags != "контракты, события, ") Fail("поле «Метки» изменилось при наборе");
         rules.ScriptTitle = "Событие без версии ";
+        if (rules.ScriptTitle != "Событие без версии ") Fail("поле «Название» изменилось при наборе");
         rules.ToggleRunCommand.Execute(Tools.C4Gen.Rules.ScriptRun.Generate);
-        if (rules.ScriptTitle != "Событие без версии " || rules.ScriptTags != "контракты, события, " || !rules.IsDirty || !rules.RunsGenerate
+        if (!rules.IsDirty || !rules.RunsGenerate
             || !rules.Text.Contains("title = \"Событие без версии\"", StringComparison.Ordinal)
             || !rules.Text.Contains("tags = { \"контракты\", \"события\" }", StringComparison.Ordinal)
             || !rules.Text.Contains("run = { \"generate\", \"analyze\" }", StringComparison.Ordinal))
