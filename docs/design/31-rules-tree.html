@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>31 · Правила: дерево и метаданные</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+body{padding:14px 20px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:transparent;border:0;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+[hidden]{display:none!important}
+.toggle{display:none}
+#demo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px auto;max-width:1440px}
+#demo button,#demo select{background:var(--card);border-radius:8px;padding:8px 13px;color:var(--primary);border:0}
+#demo button[aria-pressed=true]{background:var(--selected);color:#fff}
+#demo strong{color:#8eddd1;font-weight:500}
+.push{margin-left:auto}
+.layout{overflow:hidden}
+.window{grid-template-rows:56px minmax(0,1fr);transform-origin:top left}
+.body{grid-template-columns:112px 1fr}
+.main{padding:14px 20px 0;gap:10px;position:relative}
+.bar{display:flex;align-items:center;gap:8px;min-width:0}
+h2{margin:0 6px 0 0;font-weight:500;font-size:22px}
+.chip2{border:1px solid var(--outline);border-radius:8px;padding:3px 9px;font-size:12px;color:var(--text-soft);white-space:nowrap}
+.chip2[aria-pressed=true]{background:var(--selected);border-color:var(--selected);color:#fff}
+.chip2:disabled{opacity:.45;cursor:default}
+.ed{border-radius:4px;padding:6px 14px;font-weight:600;white-space:nowrap}
+.ed.o{border:1px solid var(--outline-hi);color:var(--primary)}
+.ed.a{background:var(--accent);color:var(--on-accent)}
+.ed.p{background:var(--primary);color:var(--on-primary)}
+.lnk{color:var(--primary);font-size:12px;white-space:nowrap}
+.work{display:grid;grid-template-columns:340px minmax(0,1fr);gap:12px;flex:1;min-height:0}
+.w1280x .work{grid-template-columns:330px minmax(0,1fr)}
+.ed.s{padding:6px 10px}select.mini{max-width:138px}
+.left{background:var(--rail);border:1px solid var(--outline);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.tools{padding:10px 10px 8px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--outline)}
+.find{display:flex;align-items:center;flex:1;min-width:0;background:var(--bg);border:1px solid #736d7c;border-radius:4px;padding:0 8px;height:32px;gap:6px}
+.find input{background:transparent;border:0;outline:0;flex:1;min-width:0}
+.find:focus-within{border-color:var(--primary)}
+.types{display:flex;gap:4px;flex-wrap:wrap}
+select.mini{background:transparent;border:0;color:var(--primary);font-size:12px;max-width:150px}
+select option{background:var(--card);color:var(--text)}
+#tree{flex:1;min-height:0;overflow:auto;padding:4px;scrollbar-color:#786f84 transparent}
+.fold{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:6px 8px;border-radius:4px;color:var(--text-soft);font-weight:600}
+.fold:hover,.it2:hover{background:var(--hover)}
+.fold .n{margin-left:auto;font-weight:400;font-size:11px;color:var(--text-muted)}
+.it2{display:grid;grid-template-columns:20px 20px minmax(0,1fr) auto;gap:2px 6px;align-items:center;padding:5px 8px;border-radius:4px;cursor:pointer;position:relative}
+.it2.sel{background:var(--selected)}
+.it2 .nm{font-family:"Cascadia Mono",Consolas,monospace;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it2 .ds{grid-column:3;font-size:11.5px;color:var(--text-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it2 .rs{grid-column:4;font-size:11px;white-space:nowrap;text-align:right}
+.it2.off .nm{color:var(--text-muted)}
+.ty{width:20px;text-align:center;color:var(--primary);font-size:13px}
+.ok{color:var(--ok)}.wa{color:var(--sev-warning)}.er{color:#FF8A80}.mu{color:var(--text-muted)}
+mark{background:#6b5a16;color:#fff;border-radius:2px}
+.it2 .sw{justify-self:end}.sw{cursor:pointer;display:inline-block;padding:0}
+.lfoot{border-top:1px solid var(--outline);padding:7px 10px;display:flex;gap:10px;align-items:center;font-size:12px;color:var(--text-soft);min-height:34px}
+.lfoot.bulk{background:#2A2340;color:var(--text);flex-wrap:wrap}
+.right{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+.crumb{font-size:14px;font-family:"Cascadia Mono",Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.props{background:var(--card);border-radius:8px;padding:9px 12px;display:grid;grid-template-columns:96px minmax(0,1fr) 84px minmax(0,1fr);gap:7px 10px;align-items:center}
+.props label,.props .l{font-size:12px;color:var(--text-soft)}
+.props input,.props select{background:var(--bg);border:1px solid #736d7c;border-radius:4px;padding:4px 8px;width:100%;min-width:0;height:28px;font-size:12.5px}
+.props .invalid{border-color:var(--sev-error)}
+.props .full{grid-column:2/5}
+.code{background:var(--code);border-radius:8px;border:1px solid var(--outline);padding:6px 0;font-family:"Cascadia Mono",Consolas,monospace;font-size:12px;line-height:1.55;overflow:auto;flex:1;min-height:110px;scrollbar-color:#786f84 transparent}
+.code div{white-space:pre;padding:0 10px}.code .ln{display:inline-block;width:24px;text-align:right;margin-right:12px;color:#77717f}
+.code .meta{background:rgba(207,188,255,.07)}.code .bad{background:rgba(239,83,80,.18)}
+.k{color:#C792EA}.s{color:#C3E88D}.c{color:#8a93a0}.hole{color:var(--sev-warning);background:rgba(255,183,77,.12);border-radius:3px}
+.res{border:1px solid var(--outline);border-radius:8px;background:var(--rail);padding:8px 12px;font-size:12px;display:flex;flex-direction:column;gap:5px;max-height:120px;overflow:auto}
+.res .r{display:grid;grid-template-columns:16px 1fr auto;gap:8px}
+footer{min-height:36px;background:var(--rail);border-top:1px solid var(--outline);padding:6px 20px;margin:0 -20px;display:flex;gap:14px;align-items:center}
+.menu{position:absolute;background:#2F2C36;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.55);padding:4px 0;width:268px;z-index:30;font-size:12.5px}
+.menu button{display:flex;width:100%;padding:6px 12px;text-align:left;gap:10px}.menu button:hover{background:var(--hover)}
+.menu button span{margin-left:auto;color:var(--text-muted)}.menu hr{border:0;border-top:1px solid var(--outline);margin:4px 0}
+.empty{padding:26px 18px;text-align:center;color:var(--text-soft);display:flex;flex-direction:column;gap:10px;align-items:center}
+.old .it2{grid-template-columns:38px 12px minmax(0,1fr) auto}
+</style></head>
+<body data-title="31 · Правила: дерево, поиск и метаданные" data-tab="rules" data-rail="grouped" data-badge="2" data-ver="предложение">
+<div id="demo">
+<button id="old">Сейчас (v71)</button><button id="neu">Предложение</button>
+<select id="scene" aria-label="Сценарий">
+<option>Обычный проект</option><option>Большой проект · 44 скрипта</option><option>Поиск по тексту</option><option>Ничего не найдено</option>
+<option>Выбрано несколько</option><option>Меню скрипта</option><option>Шаблон кода</option><option>Ошибка в метаданных</option><option>Скриптов нет</option></select>
+<strong id="mode"></strong>
+<select class="push" id="size" aria-label="Размер окна"><option>1440×900</option><option>1280×720</option></select>
+</div>
+<template id="main">
+<div class="bar" id="top"></div>
+<div class="work"><div class="left"></div><div class="right"></div></div>
+<footer></footer><div class="menu" hidden></div>
+</template>
+<section class="notes">
+<div class="note"><h3>Сейчас (v71), по XAML</h3><p>Плоский список без поиска. По умолчанию читается только верхний уровень <code>.c4gen/rules</code>. Скрипты различаются только именем и первым комментарием, выключение хранится отдельно — в <code>rules.disabled</code>.</p></div>
+<div class="note idea"><h3>Иерархия</h3><p>Дерево повторяет папки на диске. Те же скрипты можно сгруппировать по типу, запуску или меткам: файлы при этом не двигаются. Перетаскивание на папку переносит файл.</p></div>
+<div class="note idea"><h3>Поиск и фильтры</h3><p>Ctrl+F ищет по имени, названию, меткам и тексту скрипта. Найденная строка кода видна сразу. Фильтр типа и состояния действует вместе с поиском, папки с совпадениями раскрываются сами.</p></div>
+<div class="note idea"><h3>Метаданные</h3><p>Блок <code>script { … }</code> стоит первым в файле. Полоса свойств и текст — одно и то же: правка поля меняет строку в коде, и наоборот. Блок читается без выполнения скрипта, поэтому в нём только значения, без вычислений.</p></div>
+<div class="note idea"><h3>Шаблон из двух файлов</h3><p>Рядом лежат <code>имя.lua</code> с правилами и <code>имя.cs.tpl</code> со структурой кода. В дереве это одна строка, в редакторе — две вкладки, у структуры подсветка своего языка. Переименование, перенос и удаление действуют на оба файла.</p></div>
+<div class="note idea"><h3>Операции</h3><p>Переключатель в строке включает и выключает скрипт. Ctrl и Shift выделяют несколько: включить, выключить, проверить, перенести, удалить. F2 — переименовать, Ctrl+D — дублировать, Del — удалить с отменой, Ctrl+Enter — проверить.</p></div>
+<div class="note idea"><h3>Данные макета</h3><p>В фикстуре Acme скриптов нет: имена взяты из заготовок <code>docs/rules/examples</code>, числа и находки условные.</p></div>
+</section>
+<script src="assets/shell.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')
+const T={model:['⇄','Модель'],check:['✓','Проверка'],template:['▤','Шаблон'],library:['ƒ','Библиотека']}
+const RUN={generate:'Генерация C4',analyze:'Проверка качества'}
+const ALLOW={model:['generate'],check:['generate','analyze'],template:['analyze'],library:[]}
+const S=(path,type,title,tags,res,tone,body,o={})=>({path,type,title,tags,res,tone,body,on:true,run:type==='model'?['generate']:type==='library'?[]:['analyze'],applies:'',...o})
+const YARP=`for _, gw in ipairs(els { kind = "gateway" }) do
+  for _, file in ipairs(gw:files "appsettings*.json") do
+    local proxy = json(file).ReverseProxyConfiguration
+    if proxy then
+      for name, cluster in pairs(proxy.Clusters or {}) do
+        for _, dest in pairs(cluster.Destinations or {}) do
+          relate(gw, host(dest.Address), { kind = "proxy", title = name })
+        end
+      end
+    end
+  end
+end`
+const HANDLER=`template {
+  path = "{{project_dir}}/{{event}}Handler.cs",
+  text = file "integration-handler.cs.tpl",
+  rules = {
+    { id = "no-save", forbid = "SaveChangesAsync(", in_part = "body",
+      message = "Транзакцией управляет Wolverine" },
+  },
+}`
+const TPL=`{{...usings}}
+
+namespace {{...namespace}};
+
+public sealed class {{event}}Handler
+{
+    public async Task Handle({{event}} message{{...deps}})
+    {
+        {{...body}}
+    }
+}`
+const base=()=>[
+S('gateways/yarp.lua','model','Маршруты YARP из своей секции',['yarp','шлюзы'],'+2','ok',YARP),
+S('gateways/endpoints.lua','model','Каталоги endpoints.ts фронтов',['фронты'],'+5','ok','for _, m in ipairs(grep("**/api-routes.ts", PATH)) do\n  need_http(m, "* " .. ensure_slash(m[1]), { weak = true })\nend'),
+S('messaging/events.lua','model','Доменные события — не связи',['события'],'','mu','classify_messages { domain = { "*DomainEvent" } }',{on:false}),
+S('messaging/event-version.lua','check','Событие без версии в имени',['события','контракты'],'1','wa','for _, m in ipairs(facts.message_publish) do\n  if not m.value:match("V%d+$") then\n    report(m, "Событие " .. m.value .. " без версии")\n  end\nend',{applies:'src/Shared/**/*.cs'}),
+S('messaging/integration-handler.lua','template','Обработчик интеграционного события',['wolverine','события'],'1','wa',HANDLER,{applies:'src/Services/**/*Handler.cs',tpl:'integration-handler.cs.tpl',tplBody:TPL}),
+S('lib/wolverine.lua','library','Общие функции для Wolverine',['wolverine'],'','mu','function is_handler(name)\n  return name:match("Handler$") ~= nil\nend'),
+S('grpc.lua','model','Клиенты и серверы gRPC по имени сервиса',['grpc'],'∅','wa','link {\n  from = facts.grpc_client, to = facts.grpc_server,\n  on = "value", kind = "grpc",\n}')]
+const many=()=>{const a=base(),d=['billing','contracts','frontend','identity','quality','search'],ty=['check','model','template','check','model','check']
+ for(let i=0;i<37;i++){const t=ty[i%6],f=d[i%6];a.push(S(f+'/'+f+'-'+['naming','links','handler','layers','routes','limits','clients'][i%7]+(i>=6?'-'+(1+Math.floor(i/6)):'')+'.lua',t,['Имена сервисов и контрактов','Связи по конфигу','Структура обработчика','Запрет ссылок между слоями','Маршруты внешнего контура','Ограничения на вызовы','Клиенты общих библиотек с очень длинным названием для проверки обрезки'][i%7],[f],i%9===4?'✗':String(i%5||'✓'),i%9===4?'er':i%5?'wa':'ok','-- '+f+'\nshow(facts.all:group("kind"))',{on:i%8!==7}))}
+ return a}
+let data,cur,old=false,scene=0,q='',ftype='',state='',group='folder',closed={},picked=new Set(),dirty=new Set(),bad=false,part=0
+const layout=$('.layout'),win=$('.window')
+function fit(){const [w,h]=$('#size').value.split('×').map(Number);layout.style.maxWidth=w+'px';const k=layout.clientWidth/w;win.style.cssText=`width:${w}px;height:${h}px;transform:scale(${k})`;win.classList.toggle('w1280x',w===1280);layout.style.height=h*k+'px'}
+function go(i){scene=i;$('#scene').selectedIndex=i;data=i===1?many():i===8?[]:base();q=i===2?'event':i===3?'saga':'';ftype='';state='';group='folder';closed={};picked=new Set();dirty=new Set();bad=i===7;if(bad){const e=data.find(r=>r.path.endsWith('event-version.lua'));e.tone='er';e.res=''};part=i===6?1:0
+ cur=data.find(r=>r.path.endsWith(i===6?'integration-handler.lua':i===7||i===2?'event-version.lua':'yarp.lua'))||data[0]
+ if(i===4){picked=new Set(data.filter(r=>r.path.startsWith('messaging')).map(r=>r.path))}
+ draw();if(i===5&&!old)menu()}
+const name=p=>p.split('/').pop(),dir=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')):''
+function hl(t){t=String(t);const i=q?t.toLowerCase().indexOf(q.toLowerCase()):-1;return i<0?esc(t):esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>'+esc(t.slice(i+q.length))}
+function hit(r){const s=q.toLowerCase();if(!s)return {};if([r.path,r.title,...r.tags].join('\n').toLowerCase().includes(s))return {};const ls=(r.body+(r.tplBody?'\n'+r.tplBody:'')).split('\n'),n=ls.findIndex(l=>l.toLowerCase().includes(s));return n<0?null:{line:ls[n].trim()}}
+const STATES={'':'Любое состояние',off:'Выключенные',bad:'С замечаниями'}
+const okState=r=>!state||(state==='off'?!r.on:r.on&&['wa','er'].includes(r.tone))
+function keys(r){return group==='folder'?[dir(r.path)]:group==='type'?[T[r.type][1]]:group==='run'?(r.type==='library'?['Подключаются через use']:!r.on?['Выключены']:r.run.length?r.run.map(x=>RUN[x]):['Не запускаются']):r.tags.length?r.tags:['Без меток']}
+function item(r,h){const s=old?'':h.line?`<span class="mono">${hl(h.line)}</span>`:hl(r.title)
+ return `<div class="it2 ${cur===r?'sel':''} ${r.on?'':'off'}" data-p="${esc(r.path)}" title="${esc(r.path)}">
+ ${picked.size?`<span class="cb ${picked.has(r.path)?'on':''}"></span>`:`<span class="dot" style="margin:auto;background:${!r.on||r.tone==='mu'?'transparent;border:1px solid var(--text-muted)':r.tone==='ok'?'var(--ok)':r.tone==='er'?'var(--sev-error)':'var(--sev-warning)'}"></span>`}
+ <span class="ty" title="${T[r.type][1]}">${T[r.type][0]}</span><span class="nm">${hl(name(r.path))}${r.tpl?' <span class="mu">+ .cs.tpl</span>':''}${dirty.has(r.path)?' <span style="color:var(--accent)">●</span>':''}</span>
+ ${r.type==='library'?'<span></span>':`<button class="sw ${r.on?'on':''}" data-sw role="switch" aria-checked="${r.on}" aria-label="Включить ${esc(name(r.path))}"></button>`}
+ <span class="ds">${s}</span><span class="rs ${r.on?r.tone:'mu'}">${r.on?({ok:r.type==='model'?'связи ':'',wa:r.res==='∅'?'':'замечаний ',er:'ошибка ',mu:''}[r.tone]+(r.res==='∅'?'пусто':r.res==='✓'||r.res==='✗'?(r.tone==='ok'?'чисто':''):r.res)):'выкл.'}</span></div>`}
+function tree(){
+ const vis=data.map(r=>[r,hit(r)]).filter(([r,h])=>h&&(!ftype||r.type===ftype)&&okState(r)),g={}
+ vis.forEach(([r,h])=>keys(r).forEach(k=>(g[k]??=[]).push([r,h])))
+ const ks=Object.keys(g).sort((a,b)=>(a==='')-(b==='')||a.localeCompare(b,'ru'))
+ const html=ks.map(k=>k===''?g[k].map(x=>item(...x)).join(''):`<button class="fold" data-f="${esc(k)}" aria-expanded="${!closed[k]||!!q}"><span>${closed[k]&&!q?'▸':'▾'}</span>${group==='folder'?'🗀 ':''}${esc(k)}${g[k].some(([r])=>r.on&&r.tone==='er')?' <span class="dot" style="background:var(--sev-error)"></span>':''}<span class="n">${g[k].length}</span></button>`+(closed[k]&&!q?'':`<div style="padding-left:12px">${g[k].map(x=>item(...x)).join('')}</div>`)).join('')
+ $('#tree').innerHTML=html||(data.length?`<div class="empty"><b>Ничего не найдено</b><span>Искали «${esc(q)}» в именах, названиях, метках и тексте.</span><button class="lnk" id="clr">Сбросить поиск и фильтры</button></div>`:'')
+ const c=$('#clr');if(c)c.onclick=()=>{q='';ftype='';state='';left();foot()}
+ $('#tree').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{closed[b.dataset.f]=!closed[b.dataset.f];tree()})
+ $('#tree').querySelectorAll('.it2').forEach(b=>{const r=data.find(x=>x.path===b.dataset.p)
+  b.onclick=e=>{if(e.target.closest('[data-sw]')){r.on=!r.on;dirty.add(r.path);cur=r;draw();return}
+   if(e.ctrlKey||e.metaKey||picked.size){if(!picked.size)picked.add(cur.path);picked.has(r.path)?picked.delete(r.path):picked.add(r.path);left();return}
+   cur=r;bad=scene===7&&r.path.endsWith('event-version.lua');draw()}
+  b.oncontextmenu=e=>{e.preventDefault();cur=r;draw();menu()}})
+ const f=$('.lfoot');f.classList.toggle('bulk',picked.size>0)
+ f.innerHTML=picked.size?`<b>Выбрано ${picked.size}</b><button class="lnk" data-b="on">Включить</button><button class="lnk" data-b="off">Выключить</button><button class="lnk">Проверить</button><button class="lnk">В папку…</button><button class="lnk push" data-b="x" aria-label="Снять выделение">✕</button>`
+  :`<span>${vis.length===data.length?'Скриптов '+data.length:'Показано '+vis.length+' из '+data.length}</span><span class="push">выключено ${data.filter(r=>!r.on).length}</span>`
+ f.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const v=b.dataset.b;if(v!=='x')data.filter(r=>picked.has(r.path)&&r.type!=='library').forEach(r=>{if(r.on!==(v==='on')){r.on=v==='on';dirty.add(r.path)}});else picked.clear();draw()})}
+function left(){
+ $('.left').innerHTML=`<div class="tools"><div class="bar"><div class="find"><span class="mu">⌕</span><input id="q" value="${esc(q)}" placeholder="Имя, метка или текст" aria-label="Поиск скриптов"><button id="qx" class="mu" aria-label="Очистить" ${q?'':'hidden'}>✕</button><span class="mu" style="font-size:11px" ${q?'hidden':''}>Ctrl+F</span></div><button class="ed p s" title="Новый скрипт: тип, папка, заготовка">＋ Создать</button></div>
+ <div class="types">${['',...Object.keys(T)].map(k=>`<button class="chip2" data-t="${k}" aria-pressed="${ftype===k}" ${data.length?'':'disabled'}>${k?T[k][1]:'Все'} ${k?data.filter(r=>r.type===k).length:data.length}</button>`).join('')}</div>
+ <div class="bar"><select class="mini" id="grp" aria-label="Группировка">${[['folder','По папкам'],['type','По типу'],['run','По запуску'],['tag','По меткам']].map(([v,t])=>`<option value="${v}" ${group===v?'selected':''}>${t}</option>`).join('')}</select><select class="mini" id="st" aria-label="Состояние">${Object.entries(STATES).map(([v,t])=>`<option value="${v}" ${state===v?'selected':''}>${t}</option>`).join('')}</select><button class="lnk push" id="col">Свернуть все</button></div></div><div id="tree"></div><div class="lfoot"></div>`
+ const i=$('#q');i.oninput=()=>{q=i.value;$('#qx').hidden=!q;tree()}
+ $('#qx').onclick=()=>{q='';left()}
+ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ftype=b.dataset.t;left()})
+ $('#grp').onchange=e=>{group=e.target.value;closed={};tree()};$('#st').onchange=e=>{state=e.target.value;tree()}
+ $('#col').onclick=()=>{data.forEach(r=>keys(r).forEach(k=>closed[k]=true));tree()}
+ tree()}
+const lua=l=>l.map(x=>'"'+x+'"').join(', ')
+function header(r){const a=['script {',`  title = "${r.title}",`,`  type = "${bad?'chek':r.type}",`]
+ if(r.type!=='library')a.push(`  enabled = ${r.on},`,`  run = { ${lua(r.run)} },`)
+ if(r.applies)a.push(`  applies = { files = "${r.applies}" },`)
+ if(r.tags.length)a.push(`  tags = { ${lua(r.tags)} },`)
+ return [...a,'}','']}
+function paint(l){return esc(l).replace(/(--.*$)|(&quot;.*?&quot;)|\b(script|template|for|in|do|end|if|then|local|function|return|not|or|true|false)\b/g,(m,c,s,k)=>c?`<span class="c">${c}</span>`:s?`<span class="s">${s}</span>`:`<span class="k">${k}</span>`)}
+function code(){const r=cur;if(r.tpl&&part&&!old){$('.code').innerHTML=r.tplBody.split('\n').map((l,i)=>`<div><span class="ln">${i+1}</span>${esc(l).replace(/(\{\{.*?\}\})|\b(public|sealed|class|async|namespace)\b/g,(m,h,k)=>h?`<span class="hole">${h}</span>`:`<span class="k">${k}</span>`)}</div>`).join('');return}
+ const h=old?['-- '+r.title]:header(r);$('.code').innerHTML=[...h,...r.body.split('\n')].map((l,i)=>`<div class="${bad&&!old&&i===2?'bad':!old&&i<h.length-1?'meta':''}"><span class="ln">${i+1}</span>${paint(l)}</div>`).join('')}
+function touch(){dirty.add(cur.path);code();tree();foot();const d=$('#dirty');if(d)d.hidden=false}
+function right(){const R=$('.right'),r=cur
+ if(!r){R.innerHTML='<div class="code empty" style="justify-content:center"><b>Скриптов пока нет</b><span>Скрипт на Lua добавляет связи в модель, проверяет код или задаёт шаблон файла.</span><button class="ed p">＋ Создать первый скрипт</button></div>';return}
+ const lib=r.type==='library'
+ R.innerHTML=`<div class="bar" style="flex:none"><span class="crumb"><span class="mu">${dir(r.path)&&!old?esc(dir(r.path))+' / ':''}</span>${esc(name(r.path))}</span><span class="wa" id="dirty" ${dirty.has(r.path)?'':'hidden'}>не сохранено</span><span class="push"></span><button class="ed o">Сохранить</button><button class="ed a">▶ Проверить</button>${old?'':'<button id="dots" class="lnk" style="font-size:18px;padding:0 6px" aria-label="Действия">⋯</button>'}</div>
+ ${old?'':`<div class="props"><label for="pt">Название</label><input id="pt" value="${esc(r.title)}"><label for="py">Тип</label><select id="py" class="${bad?'invalid':''}">${bad?'<option selected>chek — нет такого</option>':''}${Object.entries(T).map(([k,v])=>`<option value="${k}" ${!bad&&k===r.type?'selected':''}>${v[1]}</option>`).join('')}</select>
+ <span class="l">Запускать</span><div class="bar">${lib?'<span class="hint">сам не запускается, подключается через use</span>':ALLOW[r.type].map(k=>`<button class="chip2" data-run="${k}" aria-pressed="${r.on&&r.run.includes(k)}">${r.on&&r.run.includes(k)?'✓ ':''}${RUN[k]}</button>`).join('')+(r.on?'':'<span class="hint">выключен, только вручную</span>')}</div>
+ <label for="pg">Метки</label><input id="pg" value="${esc(r.tags.join(', '))}">
+ ${['check','template'].includes(r.type)?`<label for="pa">Применять к</label><input id="pa" class="full mono" value="${esc(r.applies)}" placeholder="все файлы проекта">`:''}
+ ${bad?'<span></span><span class="full er">Строка 3: тип «chek» неизвестен. Есть model, check, template, library. Скрипт не выполняется, пока ошибка не исправлена.</span>':''}</div>`}
+ ${r.tpl&&!old?`<div class="bar" style="flex:none"><button class="chip2" data-part="0" aria-pressed="${part===0}">Правила · ${esc(name(r.path))}</button><button class="chip2" data-part="1" aria-pressed="${part===1}">Структура · ${esc(r.tpl)}</button><span class="hint">один шаблон, два файла</span></div>`:''}<div class="code"></div><div class="bar" style="flex:none"><button class="chip2" aria-pressed="true">Результат</button><button class="chip2">${old||r.type==='model'?'Разница модели':'Находки'}</button><button class="chip2">Вывод show()</button></div>
+ <div class="res" style="flex:none">${bad?'<div class="r"><span class="er">✗</span><span>Метаданные не прочитаны: тип «chek» неизвестен</span><span class="lnk">:3</span></div>':res(r)}</div>`
+ code()
+ if(old)return
+ document.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{part=+b.dataset.part;right()})
+ const on=(id,f)=>{const e=$(id);if(e)e.oninput=()=>{f(e.value);touch()}}
+ on('#pt',v=>r.title=v);on('#pg',v=>r.tags=v.split(',').map(x=>x.trim()).filter(Boolean));on('#pa',v=>r.applies=v)
+ $('#py').onchange=e=>{r.type=e.target.value;r.run=ALLOW[r.type].slice(-1);if(!['check','template'].includes(r.type))r.applies='';bad=false;dirty.add(r.path);draw()}
+ document.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>{const k=b.dataset.run;if(!r.on){r.on=true;r.run=[k]}else if(r.run.includes(k)){if(r.run.length>1)r.run=r.run.filter(x=>x!==k);else r.on=false}else r.run=ALLOW[r.type].filter(x=>x===k||r.run.includes(x));dirty.add(r.path);draw()})
+ $('#dots').onclick=e=>{e.stopPropagation();menu()}}
+function res(r){const row=(g,c,t,a='')=>`<div class="r"><span class="${c}">${g}</span><span>${t}</span><span class="lnk">${a}</span></div>`
+ if(r.path.endsWith('yarp.lua'))return row('+','ok','InternalGateway → Payments · proxy','yarp.lua')+row('+','ok','InternalGateway → History · proxy','yarp.lua')
+ if(r.type==='template')return row('!','wa','PaymentCreatedHandler.cs: ожидалось «sealed», стоит «static»','History.Api:5')
+ if(r.path.endsWith('event-version.lua'))return row('!','wa','Событие PaymentCreated без версии','CreatePaymentHandler.cs:13')
+ return row('›','mu',r.type==='library'?'Библиотека проверяется вместе со скриптами, которые её подключают':'Скрипт ещё не проверялся')}
+function menu(){const m=$('.menu');m.hidden=false;m.innerHTML='<button>Проверить <span>Ctrl+Enter</span></button><button data-m="sw">'+(cur.on?'Выключить':'Включить')+'</button><hr><button>Переименовать… <span>F2</span></button><button>Дублировать <span>Ctrl+D</span></button><button>Переместить в папку…</button><button>Скопировать путь</button><hr><button>Открыть во внешнем редакторе</button><button>Показать в папке</button><hr><button class="er">Удалить <span>Del</span></button>'
+ const it=$('.it2.sel'),b=win.getBoundingClientRect(),k=b.width/win.offsetWidth,M=$('.main').getBoundingClientRect(),i=it?it.getBoundingClientRect():M;m.style.left=(i.left-M.left)/k+130+'px';m.style.top=(i.top-M.top)/k+30+'px'
+ m.querySelector('[data-m]').onclick=()=>{cur.on=!cur.on;dirty.add(cur.path);draw()}}
+function foot(){const n=dirty.size;$('footer').innerHTML=(bad&&!old?'<span class="er">● 1 ошибка в скриптах</span><button class="lnk">Показать</button>':n?`<span>● Изменено скриптов: ${n}</span>`:'<span class="mu">Изменений нет</span>')+`<span class="push"></span>${n?'<button class="lnk">Что изменится</button><button class="ed o">Сохранить</button><button class="ed p">Сохранить и сгенерировать</button>':''}`}
+function draw(){const m=$('.menu');m.hidden=true;win.classList.toggle('old',old);$('#old').setAttribute('aria-pressed',old);$('#neu').setAttribute('aria-pressed',!old);$('#mode').textContent=old?'Реконструкция по XAML':'Условные данные'
+ $('#top').innerHTML=`<h2>Правила</h2><button class="chip2" aria-pressed="true">Файлы</button><button class="chip2">Настройки</button>${old?'<button class="ed p" style="margin-left:10px">Проверить все</button><span class="lnk">⋯</span><span class="lnk">Папка правил</span><span class="lnk">Подсказки для VS Code</span><span class="lnk">Справка (F1)</span>':'<span class="push"></span><button class="ed o">Проверить все</button><button class="lnk" title="Папка правил, подсказки для VS Code, проверять при сохранении, справка" style="font-size:18px;padding:0 6px" aria-label="Меню раздела">⋯</button>'}`
+ if(old){picked.clear();$('.left').innerHTML=`<div style="padding:10px"><button class="ed o" style="width:100%">＋ Новое правило</button></div><div id="tree">${data.filter(r=>r.type==='model').sort((a,b)=>name(a.path).localeCompare(name(b.path))).map(r=>`<div class="it2 ${r===cur?'sel':''} ${r.on?'':'off'}"><span class="sw ${r.on?'on':''}"></span><span class="dot" style="background:${r.on?(r.tone==='ok'?'var(--ok)':'var(--sev-warning)'):'transparent'}"></span><span class="nm">${esc(name(r.path))}</span><span class="lnk">⋯</span><span class="ds">${esc(r.title)}<br>${r.on?(r.tone==='ok'?'связей '+r.res.replace('+',''):'ничего не дало'):'выключено (rules.disabled)'}</span></div>`).join('')||'<div class="empty">Правил пока нет. Создайте первое: имя и заготовка.</div>'}</div><div class="lfoot">Выполняются по имени файла</div>`;if(cur&&cur.type!=='model')cur=data[0]}else left()
+ right();foot();fit()}
+$('.page-head').after($('#demo'))
+$('#old').onclick=()=>{old=true;go(scene)};$('#neu').onclick=()=>{old=false;go(scene)};$('#scene').onchange=e=>go(e.target.selectedIndex);$('#size').onchange=()=>{fit()}
+document.addEventListener('click',e=>{if(!e.target.closest('.menu,#dots,select'))$('.menu').hidden=true})
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='KeyF'&&$('#q')){e.preventDefault();$('#q').focus()}if(e.key==='Escape'){$('.menu').hidden=true;if(q&&document.activeElement===$('#q')){q='';left()}}})
+addEventListener('resize',fit)
+go(0)
+</script></body></html>
