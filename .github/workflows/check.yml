@@ -13,17 +13,8 @@ jobs:
           dotnet build src/Tools.C4Gen.Cli -v q 2>&1 | tail -3
           C="dotnet run --no-build --project $PWD/src/Tools.C4Gen.Cli --"
           A=$PWD/tests/fixtures/Acme; H=$A/src/Services/History/Acme.History.Api; E=$PWD/ex
-          mkdir -p $A/.c4gen/rules/messaging; cp $E/*.lua $E/*.tpl $A/.c4gen/rules/messaging/
+          mkdir -p $A/.c4gen/rules; cp $E/attr.* $A/.c4gen/rules/; rm $H/*Handler.cs; cp $E/src/*.cs $H/
           cd $A
-          echo "=== RULES"; $C analyze --rules . | grep -E "TPL|CHK" || true
-          echo "=== OLD"; $C template check integration-handler . || true
-          cp $E/ok/*.cs $H/
-          echo "=== OK"; $C template check integration-handler . || true
-          cp $E/bad/*.cs $H/
-          echo "=== BAD"; $C template check integration-handler . || true
-          rm $H/PaymentCancelledHandler.cs $H/PaymentRejectedHandler.cs $H/PaymentArchivedHandler.cs
-          echo "=== DRY"; $C template new integration-handler . --project Acme.History.Api --event PaymentRefunded --service history --dry-run || true
-          echo "=== NEW"; $C template new integration-handler . --project Acme.History.Api --event PaymentRefunded --service history --services "IHistoryStore store, " || true
-          cat $H/PaymentRefundedHandler.cs
-          echo "=== AFTER"; $C template check integration-handler . || true
+          echo "=== RULES"; $C template check attr . || true
+          $C template new attr . --project Acme.History.Api --event Fresh --dry-run || true
           echo "=== END"
