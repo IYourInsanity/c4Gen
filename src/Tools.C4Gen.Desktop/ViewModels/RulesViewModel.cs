@@ -21,9 +21,22 @@ public sealed partial class RuleFileRow : ObservableObject
     public string FileName => Path.GetFileName(FullPath);
     /// <summary>Путь от папки правил: одинаковые имена в разных папках различимы.</summary>
     public required string Label { get; init; }
+    /// <summary>Метаданные по тексту файла или черновика.</summary>
+    public ScriptHeaderResult Read { get; private set; } = ScriptHeaderReader.Read("", "");
+    public ScriptHeader Header => Read.Header;
     /// <summary>Ошибка в блоке script или null.</summary>
-    public ScriptProblem? Problem { get; private set; }
-    public ScriptType Type { get; private set; }
+    public ScriptProblem? Problem => Read.Problems.Count > 0 ? Read.Problems[0] : null;
+    public ScriptType Type => Header.Type;
+    public string TypeTitle => ScriptTree.TypeTitle(Type);
+    public string TypeGlyph => Type switch
+    {
+        ScriptType.Model => "⇄",
+        ScriptType.Check => "✓",
+        ScriptType.Template => "▤",
+        _ => "ƒ",
+    };
+    /// <summary>Библиотека сама не запускается, поэтому переключателя у неё нет.</summary>
+    public bool CanSwitch => Type != ScriptType.Library;
     /// <summary>Текст, по которому прочитаны метаданные.</summary>
     public string Code { get; private set; } = "";
     private bool Runs => Enabled && Problem is null && Type == ScriptType.Model;
@@ -33,10 +46,22 @@ public sealed partial class RuleFileRow : ObservableObject
 
     /// <summary>idle — не проверялось, on — дало результат, empty — ничего не дало, error — ошибка, off — выключено.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Badge))]
     private string tone = "idle";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Badge))]
     private string summary = "не проверялось";
+
+    /// <summary>Итог проверки в одно-два слова для дерева; целиком — в подсказке.</summary>
+    public string Badge => Tone switch
+    {
+        "off" => "выкл.",
+        "error" => "ошибка",
+        "empty" => "пусто",
+        "on" => Summary.Split(" · ")[0].Split(" (")[0],
+        _ => "",
+    };
 
     /// <summary>Метка «override yarp»: правило выключает встроенную связку (по тексту файла, без запуска).</summary>
     [ObservableProperty]
@@ -56,11 +81,16 @@ public sealed partial class RuleFileRow : ObservableObject
     public void ReadCode(string code)
     {
         Code = code;
-        var read = ScriptHeaderReader.Read(Name, code);
-        Description = read.Header.Title;
-        Enabled = read.Header.Enabled;
-        Type = read.Header.Type;
-        Problem = read.Problems.Count > 0 ? read.Problems[0] : null;
+        var type = Type;
+        Read = ScriptHeaderReader.Read(Name, code);
+        Description = Header.Title;
+        Enabled = Header.Enabled;
+        if (type != Type)
+        {
+            OnPropertyChanged(nameof(TypeTitle));
+            OnPropertyChanged(nameof(TypeGlyph));
+            OnPropertyChanged(nameof(CanSwitch));
+        }
         var names = RuleRunner.OverridesIn(code);
         Overrides = names.Count == 0 ? "" : "override " + string.Join(", ", names);
         if (!Runs) ShowIdle();
@@ -133,22 +163,18 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         this.editorConfig = editorConfig;
     }
 
-    /// <summary>Перейти к строке в редакторе (строки с 1).</summary>
-    public event Action<int>? GoToLineRequested;
+    /// <summary>Показать строку в редакторе (строки с 1); второй аргумент — перевести ли туда фокус.</summary>
+    public event Action<int, bool>? GoToLineRequested;
+
+    /// <summary>Text меняется целиком на текст файла, а не правкой: редактору не за чем хранить историю отмены.</summary>
+    public bool IsLoadingText => loading;
 
     public ObservableCollection<RuleFileRow> Files { get; } = [];
     public ObservableCollection<RuleResultLine> Results { get; } = [];
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFile), nameof(Selection))]
+    [NotifyPropertyChangedFor(nameof(HasFile))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(TestFileCommand), nameof(ToggleEnabledCommand), nameof(OpenExternalCommand), nameof(DeleteCommand))]
     private RuleFileRow? selectedFile;
-
-    // При обновлении ItemsSource WPF сбрасывает выделение. Черновик того же файла остаётся в памяти.
-    public RuleFileRow? Selection
-    {
-        get => SelectedFile;
-        set { if (value is not null) SelectedFile = value; }
-    }
 
     public bool HasFile => SelectedFile is not null;
 
@@ -187,6 +213,8 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         LoadText(SelectedFile);
         SelectedFile?.ReadCode(Text);
         InvalidateResult();
+        ShowHeader();
+        UpdateTree(keep: true);
     }
 
     [ObservableProperty]
@@ -241,6 +269,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         {
             RulesDir = "";
             OnPropertyChanged(nameof(HasFiles));
+            UpdateTree(keep: false);
             return;
         }
         RulesDir = RuleRunner.RulesDir(ctx.Config.Rules, ctx.BaseDir);
@@ -269,7 +298,9 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
 
         var again = Files.FirstOrDefault(f => string.Equals(f.FullPath, selected, StringComparison.OrdinalIgnoreCase));
         if (again is not null) SetSelectedQuietly(again);
-        else if (SelectedFile is not null || Files.Count > 0) SelectedFile = Files.FirstOrDefault();
+        else if (SelectedFile is not null || Files.Count > 0) SelectedFile = FirstFile();
+        ShowHeader();
+        UpdateTree(keep: true);
     }
 
     /// <summary>Профиль сменился: всё сначала.</summary>
@@ -281,6 +312,8 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         Results.Clear();
         Status = "";
         SelectedFile = null;
+        ClearFilters();
+        collapsed.Clear();
         Refresh();
     }
 
@@ -291,7 +324,6 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         selectedFile = row;
 #pragma warning restore MVVMTK0034
         OnPropertyChanged(nameof(SelectedFile));
-        OnPropertyChanged(nameof(Selection));
         OnPropertyChanged(nameof(HasFile));
         if (!IsDirty) LoadText(row);
         else
@@ -308,14 +340,18 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         {
             var answer = MessageBox.Show($"Сохранить изменения в {current.FileName}?", "c4gen", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer == MessageBoxResult.Yes) _ = SaveRule(current);
+            else current.ReadCode(loadedText); // черновик отброшен: в дереве снова метаданные файла
         }
     }
 
     partial void OnSelectedFileChanged(RuleFileRow? value)
     {
         // Смена выделения после сохранения не отменяет результат для предыдущего файла.
+        if (!selecting) selectedRow = null; // файл открыли не из дерева: выделить его строку
         LoadText(value);
         ShowResults();
+        ShowHeader();
+        UpdateTree(keep: true);
     }
 
     private void LoadText(RuleFileRow? row)
@@ -343,6 +379,8 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         IsDirty = value != loadedText;
         SelectedFile?.ReadCode(value);
         InvalidateResult();
+        ShowHeader();
+        UpdateTree(keep: true);
     }
 
     private bool CanSave() => SelectedFile is not null && IsDirty;
@@ -400,7 +438,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
             return;
         }
         Refresh();
-        SelectedFile = Files.FirstOrDefault(f => string.Equals(f.FullPath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
+        Reveal(Files.FirstOrDefault(f => string.Equals(f.FullPath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)));
         Status = $"Создано: {name}.lua. Ctrl+Enter — проверить.";
     }
 
@@ -509,7 +547,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
             if (copy) File.Copy(row.FullPath, path);
             else File.Move(row.FullPath, path);
             Refresh();
-            SelectedFile = Files.FirstOrDefault(f => string.Equals(f.FullPath, path, StringComparison.OrdinalIgnoreCase));
+            Reveal(Files.FirstOrDefault(f => string.Equals(f.FullPath, path, StringComparison.OrdinalIgnoreCase)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -612,6 +650,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
                     other.ReadCode(disk);
                     lastTest?.Files.RemoveAll(f => Same(f.Name, other));
                     other.ShowIdle();
+                    UpdateTree(keep: true);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -634,6 +673,8 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
                 LoadText(row);
                 row.ReadCode(Text);
                 InvalidateResult();
+                ShowHeader();
+                UpdateTree(keep: true);
                 Status = $"{row.Name} изменён снаружи — перечитан.";
             }
         });
@@ -697,6 +738,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
             IsRunning = false;
             runCts?.Dispose();
             runCts = null;
+            UpdateTree(keep: true);
         }
     }
 
@@ -762,7 +804,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
             lastTest?.Files.RemoveAll(f => Same(f.Name, row));
             row.ShowIdle();
         }
-        ErrorLine = 0;
+        ErrorLine = SelectedFile?.Problem?.Line ?? 0;
         Results.Clear();
     }
 
@@ -770,7 +812,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     private void ShowResults()
     {
         Results.Clear();
-        ErrorLine = 0;
+        ErrorLine = SelectedFile?.Problem?.Line ?? 0;
         if (SelectedFile is not { } row || lastTest?.Files.FirstOrDefault(f => Same(f.Name, row)) is not { } file) return;
         var at = file.Error is null ? "" : AtOf(file.Error);
         if (int.TryParse(at.Split(':').Last(), out var line)) ErrorLine = line;
@@ -854,10 +896,10 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         var colon = at.LastIndexOf(':');
         var file = colon > 0 ? at[..colon] : at;
         var line = colon > 0 && int.TryParse(at[(colon + 1)..], out var n) ? n : 1;
-        var row = Files.FirstOrDefault(f => Same(file, f)) ;
+        var row = Files.FirstOrDefault(f => Same(file, f));
         if (row is null) return;
-        if (row != SelectedFile) SelectedFile = row;
-        if (row == SelectedFile) GoToLineRequested?.Invoke(line);
+        if (row != SelectedFile) Reveal(row);
+        if (row == SelectedFile) GoToLineRequested?.Invoke(line, true);
     }
 
     public void Dispose()
