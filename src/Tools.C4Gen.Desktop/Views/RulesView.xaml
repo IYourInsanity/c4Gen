@@ -13,16 +13,18 @@
   <UserControl.Resources>
     <!-- действия со скриптом: правый клик в дереве и «⋯» над кодом. DataContext — RulesViewModel -->
     <ContextMenu x:Key="ScriptMenu" x:Shared="False">
-      <MenuItem Header="Проверить" InputGestureText="Ctrl+Enter" Command="{Binding TestFileCommand}" />
-      <MenuItem Header="Включить или выключить" Command="{Binding ToggleEnabledCommand}" />
+      <MenuItem Header="Проверить" InputGestureText="Ctrl+Enter" Command="{Binding TestFileCommand}" IsEnabled="{Binding IsSingle}" />
+      <MenuItem Header="Включить или выключить" Command="{Binding ToggleEnabledCommand}" IsEnabled="{Binding IsSingle}" />
       <Separator />
-      <MenuItem Header="Переименовать…" InputGestureText="F2" Command="{Binding RenameCommand}" />
-      <MenuItem Header="Дублировать…" Command="{Binding DuplicateCommand}" ToolTip="Копия сохранённого файла" />
+      <MenuItem Header="Переименовать…" InputGestureText="F2" Command="{Binding RenameCommand}" IsEnabled="{Binding IsSingle}" />
+      <MenuItem Header="Дублировать…" InputGestureText="Ctrl+D" Command="{Binding DuplicateCommand}" IsEnabled="{Binding IsSingle}" ToolTip="Копия сохранённого файла" />
+      <MenuItem Header="Переместить в папку…" Command="{Binding MoveCommand}" />
+      <MenuItem Header="Скопировать путь" Command="{Binding CopyPathCommand}" />
       <Separator />
-      <MenuItem Header="Открыть во внешнем редакторе" Command="{Binding OpenExternalCommand}" />
-      <MenuItem Header="Показать в папке" Command="{Binding RevealFileCommand}" />
+      <MenuItem Header="Открыть во внешнем редакторе" Command="{Binding OpenExternalCommand}" IsEnabled="{Binding IsSingle}" />
+      <MenuItem Header="Показать в папке" Command="{Binding RevealFileCommand}" IsEnabled="{Binding IsSingle}" />
       <Separator />
-      <MenuItem Header="Удалить…" Command="{Binding DeleteCommand}" />
+      <MenuItem Header="Удалить…" InputGestureText="Del" Command="{Binding DeleteCommand}" />
     </ContextMenu>
 
     <Style x:Key="SmallChip" TargetType="ListBoxItem" BasedOn="{StaticResource ChipItem}">
@@ -181,8 +183,8 @@
       </ListBox>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" DataContext="{Binding Rules}"
                   Visibility="{Binding ShowSettings, Converter={StaticResource InverseBoolToVis}}">
-        <Button Style="{StaticResource TextButton}" Command="{Binding UndoDeleteCommand}" Content="Отменить удаление"
-                Visibility="{Binding CanUndoDelete, Converter={StaticResource BoolToVis}}" />
+        <Button Style="{StaticResource TextButton}" Command="{Binding UndoCommand}" Content="{Binding UndoText}" ToolTip="Последняя операция с файлами (Ctrl+Z в дереве)"
+                Visibility="{Binding CanUndo, Converter={StaticResource BoolToVis}}" />
         <Button Style="{StaticResource OutlinedPill}" Command="{Binding CancelCommand}" Content="Отменить" Margin="0,0,8,0"
                 Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
         <Button Style="{StaticResource OutlinedPill}" Command="{Binding TestAllCommand}"
@@ -235,7 +237,7 @@
               <StackPanel DockPanel.Dock="Top" Margin="4,4,4,6">
                 <DockPanel>
                   <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryPill}" Content="＋ Создать" Padding="12,7" Margin="8,0,0,0"
-                          Command="{Binding NewRuleCommand}" ToolTip="Новый скрипт: имя и заготовка" />
+                          Command="{Binding NewRuleCommand}" ToolTip="Новый скрипт: имя, папка и заготовка" />
                   <Grid IsEnabled="{Binding HasFiles}">
                     <TextBox x:Name="search" Style="{StaticResource Field}" FontSize="13" Padding="10,6,30,6"
                              Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=200}" PreviewKeyDown="SearchKeyDown"
@@ -268,13 +270,32 @@
                             SelectedIndex="{Binding StateIndex}" ToolTip="«С замечаниями»: ошибка или пустой результат последней проверки" AutomationProperties.Name="Состояние" />
                 </DockPanel>
               </StackPanel>
-              <DockPanel DockPanel.Dock="Bottom" Margin="8,4,8,2">
+              <Border DockPanel.Dock="Bottom" Background="{StaticResource C.CardHi}" CornerRadius="4" Padding="8,4" Margin="2,4,2,0"
+                      Visibility="{Binding HasPicked, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="✕" Padding="6,3" VerticalAlignment="Top" Command="{Binding ClearPickedCommand}"
+                          ToolTip="Снять выделение (Esc)" AutomationProperties.Name="Снять выделение" />
+                  <WrapPanel x:Name="picked">
+                    <TextBlock Text="{Binding PickedText}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <Button Style="{StaticResource TextButton}" FontSize="12" Padding="6,3" Content="Включить" Command="{Binding SwitchPickedCommand}" CommandParameter="on"
+                            ToolTip="Файлы записываются сразу, действие можно отменить" />
+                    <Button Style="{StaticResource TextButton}" FontSize="12" Padding="6,3" Content="Выключить" Command="{Binding SwitchPickedCommand}" CommandParameter="off"
+                            ToolTip="Файлы записываются сразу, действие можно отменить" />
+                    <Button Style="{StaticResource TextButton}" FontSize="12" Padding="6,3" Content="В папку…" Command="{Binding MoveCommand}" ToolTip="Можно и перетащить на папку в дереве" />
+                    <Button Style="{StaticResource TextButton}" FontSize="12" Padding="6,3" Content="Удалить…" Command="{Binding DeleteCommand}" />
+                  </WrapPanel>
+                </DockPanel>
+              </Border>
+              <DockPanel DockPanel.Dock="Bottom" Margin="8,4,8,2" Visibility="{Binding HasPicked, Converter={StaticResource InverseBoolToVis}}">
                 <TextBlock DockPanel.Dock="Right" Text="{Binding OffText}" Style="{StaticResource Hint}" />
                 <TextBlock Text="{Binding ShownText}" Style="{StaticResource Hint}" />
               </DockPanel>
               <Grid>
                 <ListBox x:Name="tree" Style="{StaticResource NavList}" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
                          ItemTemplate="{StaticResource TreeRow}" ContextMenu="{StaticResource ScriptMenu}" ContextMenuOpening="TreeMenu"
+                         SelectionMode="Extended" AllowDrop="True"
+                         PreviewMouseLeftButtonDown="TreeMouseDown" PreviewMouseMove="TreeMouseMove" PreviewMouseLeftButtonUp="TreeMouseUp"
+                         DragOver="TreeDragOver" DragLeave="TreeDragLeave" Drop="TreeDrop"
                          SelectionChanged="TreeSelected" PreviewKeyDown="TreeKeyDown" AutomationProperties.Name="Скрипты">
                   <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavItem}">
@@ -282,6 +303,20 @@
                       <!-- своё значение: стандартный стиль ищет его у списка, а строки заменяются целиком -->
                       <Setter Property="VerticalContentAlignment" Value="Center" />
                       <Setter Property="Margin" Value="0,0,0,1" />
+                      <Style.Triggers>
+                        <!-- сюда попадёт перетаскиваемый скрипт -->
+                        <Trigger Property="Tag" Value="drop">
+                          <Setter Property="Template">
+                            <Setter.Value>
+                              <ControlTemplate TargetType="ListBoxItem">
+                                <Border CornerRadius="{StaticResource ControlCornerRadius}" Padding="{TemplateBinding Padding}" Background="{StaticResource C.CardHi}">
+                                  <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                                </Border>
+                              </ControlTemplate>
+                            </Setter.Value>
+                          </Setter>
+                        </Trigger>
+                      </Style.Triggers>
                     </Style>
                   </ListBox.ItemContainerStyle>
                 </ListBox>
@@ -368,7 +403,7 @@
                            ToolTip="Через запятую" AutomationProperties.Name="Метки" />
                   <TextBlock Grid.Row="2" Style="{StaticResource PropLabel}" Text="Применять к" Visibility="{Binding ShowFiles, Converter={StaticResource BoolToVis}}" />
                   <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource PropField}" FontFamily="{StaticResource F.Mono}"
-                           Text="{Binding ScriptFiles, UpdateSourceTrigger=PropertyChanged}" ToolTip="Маски файлов через запятую, например src/**/*Handler.cs. Пусто — все файлы проекта."
+                           Text="{Binding ScriptMasks, UpdateSourceTrigger=PropertyChanged}" ToolTip="Маски файлов через запятую, например src/**/*Handler.cs. Пусто — все файлы проекта."
                            AutomationProperties.Name="Применять к" Visibility="{Binding ShowFiles, Converter={StaticResource BoolToVis}}" />
                 </Grid>
                 <DockPanel Margin="0,4" Visibility="{Binding HasHeaderProblem, Converter={StaticResource BoolToVis}}">
