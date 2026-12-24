@@ -19,7 +19,8 @@ internal static partial class Commands
         var root = C4GenEngine.RootOf(engine);
         var (config, _) = C4GenEngine.LoadConfig(options.ConfigPath, root);
         var outputDir = C4GenEngine.ResolveOutputDir(engine);
-        var report = QualityAnalyzer.CheckTemplates(config, root, outputDir, options.Name, ct);
+        var report = QualityAnalyzer.CheckTemplates(config, root, outputDir, options.Name, ct,
+            () => C4GenEngine.Run(engine, ConsoleProgress(options.Verbose), ct));
         return WriteQualityReport(options, outputDir, report, code: false);
     }
 

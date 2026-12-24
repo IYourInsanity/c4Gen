@@ -15,8 +15,12 @@ public static class TemplateMatcher
     internal static TemplateMatch Match(List<Token> pattern, string source, LanguageProfile profile, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var input = new TemplateLexer(source, profile, false, ct).Read();
-        return new Search(pattern, input, ct).Run();
+        return Match(pattern, new TemplateLexer(source, profile, false, ct).Read(), ct);
+    }
+
+    internal static TemplateMatch Match(List<Token> pattern, List<Token> tokens, CancellationToken ct)
+    {
+        return new Search(pattern, tokens, ct).Run();
     }
 
     // Части нужны только для выдачи. На продолжение поиска влияют только позиции и значения имён.

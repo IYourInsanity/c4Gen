@@ -55,6 +55,7 @@ public sealed record EngineProgress(EngineStage Stage, string Message, int Curre
 
 public sealed class EngineResult
 {
+    internal global::Tools.C4Gen.Rules.RuleSnapshot? QualitySnapshot { get; set; }
     public required string RootDir { get; init; }
     public required string OutputDir { get; init; }
     public string? ConfigPath { get; init; }
@@ -196,9 +197,17 @@ public static class C4GenEngine
         EngineResult result;
         if (options.Analyzers == AnalyzerMode.Legacy)
         {
-            var analysis = Analyze(options, progress, cancellationToken);
+            var scan = Scan(options, progress, cancellationToken);
+            var facts = Templates.TemplateQuality.NeedsFacts(config, rootDir)
+                ? Orchestration.FragmentBridge.Capture(scan) : null;
+            var analysis = BuildModel(scan, progress);
             Orchestration.SourceRuns.Collect(analysis, analyzers, [], null);
             result = Emit(analysis, options, progress);
+            if (facts != null)
+            {
+                var fragment = Orchestration.FragmentBridge.Export(facts, analysis, typeof(C4GenEngine).Assembly.GetName().Version!.ToString(3));
+                result.QualitySnapshot = Rules.RuleSnapshot.Build(analysis.Model, [fragment], rootDir);
+            }
         }
         else result = Orchestration.Orchestrator.Run(options, progress, cancellationToken);
         result.Analyzers = analyzers;

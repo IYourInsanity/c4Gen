@@ -132,6 +132,11 @@ public static partial class RulesApi
 
     public static readonly ApiFunction[] Functions =
     [
+        new("file", "Проверки", "Прочитать соседний файл структуры.", [new("name", "string", "имя файла .tpl")], "string"),
+        new("template", "Проверки", "Задать структуру и правила файла.", [new("spec", "{ text: string, rules: table[]? }", "структура и проверки")], null),
+        new("language", "Проверки", "Добавить язык для текущего шаблона.", [new("spec", "{ id: string, comment: string, strings: string[], indent: boolean?, extensions: string[]? }", "лексика")], null),
+        new("use", "Проверки", "Подключить библиотеку один раз.", [new("name", "string", "имя без .lua")], null),
+        new("report", "Проверки", "Сообщить о нарушении из скрипта check.", [new("at", "c4gen.Fact|{file: string, line: integer}", "факт или место"), new("message", "string", "сообщение")], null),
         // ---- данные
         new("els", "Данные", "Элементы модели. Строка — маска по заголовку, id, fqn, ref или имени проекта; таблица — kind (вид или тег), tag, system, title, project, analyzer.",
             [new("filter", Filter + "?", "условие")], Sel),

@@ -48,16 +48,18 @@ public static class QualityAnalyzer
         options.Progress?.Invoke("внешние отчёты SARIF");
         raw.AddRange(ExternalReports.Run(result, notes, unavailable, ct));
 
-        raw.AddRange(TemplateQuality.Run(result.Config, result.RootDir, null, notes, unavailable, out templateRules, ct));
+        raw.AddRange(TemplateQuality.Run(result.Config, result.RootDir, null, notes, unavailable, out templateRules, ct,
+            () => result.QualitySnapshot ?? result.Rules?.Snapshot ?? new Rules.RuleSnapshot(), analyze: true));
         return BuildReport(config, result.OutputDir, raw, notes, audit, unavailable, Quality.CodeAnalysis.LoadRun(result.OutputDir));
     }
 
     public static QualityReport CheckTemplates(C4GenConfig config, string root, string outputDir,
-        string? only = null, CancellationToken ct = default)
+        string? only = null, CancellationToken ct = default, Func<EngineResult>? analyze = null)
     {
         var notes = new List<string>();
         var unavailable = new List<string>();
-        var raw = TemplateQuality.Run(config, root, only, notes, unavailable, out var rules, ct);
+        var raw = TemplateQuality.Run(config, root, only, notes, unavailable, out var rules, ct,
+            analyze == null ? null : () => analyze().QualitySnapshot ?? new Rules.RuleSnapshot());
         var checkedRules = rules.Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return BuildReport(config.Quality, outputDir, raw, notes, false, unavailable, null, checkedRules);
     }
@@ -134,7 +136,10 @@ public sealed record BaselineEntry(string Fingerprint, string RuleId, string Sub
     // У шаблона роль источника играет его ID. Формат сохранённой базы не меняется.
     internal bool Unavailable(IReadOnlyCollection<string> unavailable)
     {
-        var key = Source ?? (RuleId.StartsWith("TPL.", StringComparison.Ordinal) ? RuleId : null);
+        if (Source == null && RuleId.StartsWith("TPL.", StringComparison.Ordinal))
+            return unavailable.Any(id => RuleId.Equals(id, StringComparison.OrdinalIgnoreCase)
+                || RuleId.StartsWith(id + ".", StringComparison.OrdinalIgnoreCase));
+        var key = Source ?? (RuleId.StartsWith("CHK.", StringComparison.Ordinal) ? RuleId : null);
         return key is not null && unavailable.Contains(key, StringComparer.OrdinalIgnoreCase);
     }
 }
