@@ -180,6 +180,21 @@ public static partial class RulesApi
             local billing = element { id = "billing-v1", kind = "container", title = "Billing v1", system = "internal", tags = { "legacy" } }
             relate(billing, "Payments", "сверка")
             """,
+        ["file"] = """
+            local structure = file "handler.cs.tpl"
+            """,
+        ["template"] = """
+            template { text = file "handler.cs.tpl", rules = { { id = "no-save", forbid = "SaveChangesAsync(", in_part = "body" } } }
+            """,
+        ["language"] = """
+            language { id = "python", extensions = { "py" }, comment = "#", strings = { '"', "'" }, indent = true }
+            """,
+        ["use"] = """
+            use "common"
+            """,
+        ["report"] = """
+            report({ file = "src/Order.cs", line = 5 }, "Проверьте обработчик")
+            """,
         ["script"] = """
             script {
               title = "События платежей",

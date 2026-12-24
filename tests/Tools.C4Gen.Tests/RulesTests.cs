@@ -667,7 +667,8 @@ public class RulesApiTests
         var globals = System.Text.RegularExpressions.Regex.Matches(prelude, @"(?m)^function (\w+)\(").Select(m => m.Groups[1].Value);
         var selection = System.Text.RegularExpressions.Regex.Matches(prelude, @"(?m)^function Sel:(\w+)\(").Select(m => "Selection:" + m.Groups[1].Value);
         var inPrelude = globals.Concat(selection).Append("Element:files").Append("Element:facts").Append("Fact:users").Append("Project:users").ToHashSet();
-        var described = RulesApi.Names.ToHashSet();
+        // Функции проверок регистрирует отдельная песочница. Их примеры выполняются ниже.
+        var described = RulesApi.Functions.Where(f => f.Group != "Проверки").Select(RulesApi.KeyOf).ToHashSet();
 
         Assert.Empty(inPrelude.Except(described));
         Assert.Empty(described.Except(inPrelude));
@@ -923,6 +924,24 @@ public class RulesFunctionExamplesTests : IDisposable
     [MemberData(nameof(Names))]
     public void Example_runs_without_errors(string name)
     {
+        if (RulesApi.Functions.Any(f => f.Name == name && f.Group == "Проверки"))
+        {
+            const string folder = ".c4gen/rules/";
+            dir.Write(folder + "handler.cs.tpl", "class Handler { {{...body}} }");
+            dir.Write(folder + "common.lua", "script{type='library'}");
+            var example = RulesApi.Examples[name];
+            var code = name == "report" ? "script{type='check'}\n" + example :
+                "script{type='template',applies={files='src/*.cs'}}\n" + example +
+                (name == "template" ? "" : "\n" + (name == "file"
+                    ? RulesApi.Examples["template"].Replace("file \"handler.cs.tpl\"", "structure", StringComparison.Ordinal)
+                    : RulesApi.Examples["template"]));
+            dir.Write(folder + "example.lua", code);
+            dir.Write("src/Order.cs", "class Handler { SaveChangesAsync(); }");
+            var issues = Templates.TemplateQuality.Run(Config.C4GenConfig.Default(dir.Path), dir.Path, null,
+                [], [], out _, default, Snapshot, analyze: true);
+            Assert.Single(issues);
+            return;
+        }
         var result = RuleHost.Run(Snapshot(), new RuleFile($"{name.Replace(':', '-')}.lua", RulesApi.Examples[name]), TimeSpan.FromSeconds(10));
         Assert.True(result.Error is null, $"{name}: {result.Error}");
         if (name is "override" or "classify_messages")

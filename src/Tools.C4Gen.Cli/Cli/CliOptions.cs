@@ -254,8 +254,8 @@ internal sealed record CliOptions(
                                              сопоставить контракты фрагментов: какие связи построит оркестратор
           c4gen template check [имя] [папка] [-o отчёт.md|отчёт.sarif]
                            [--fail-on new|any|none] [--min-severity info|warning|error]
-                                             только шаблоны, без сборки модели и записи базы
-          c4gen analyze    [папка] --rules   встроенные правила и активные шаблоны без запуска анализа
+                                             только шаблоны, без записи базы. Для Lua check собираются факты
+          c4gen analyze    [папка] --rules   встроенные правила, шаблоны и проверки Lua без запуска анализа
           c4gen analyze    [папка] [-o отчёт.md|отчёт.sarif] [--no-packages] [--accept]
                            [--fail-on new|any|none] [--min-severity info|warning|error]
                                              качество архитектуры: циклы, слои, чужие внутренности, общий DbContext,

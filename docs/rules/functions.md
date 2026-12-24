@@ -2,7 +2,7 @@
 
 Каждая функция и метод API правил — с примером. Имена элементов — из демо-проекта Acme (Payments, History, InternalGateway, acme-portal): подставьте свои. Примеры — рабочие: тест прогоняет каждый из них, поэтому справка не расходится с c4gen.
 
-Как пробовать: вкладка «Правила» → «Новое правило» (пустое) → вставить пример → Ctrl+S. Результат и вывод `print`/`show` — под редактором; без Desktop — `c4gen rules test --only <имя>`.
+Как пробовать: вкладка «Правила» → «Создать» (пустое) → вставить пример → Ctrl+S. Результат и вывод `print`/`show` — под редактором; без Desktop — `c4gen rules test --only <имя>`.
 
 Обозначения: `el` — элемент, «выборка» — результат `facts.*`, `els`, `projects`, `grep`… — массив с методами (`:where`, `:count`…).
 
@@ -521,3 +521,36 @@ local r = link { from = facts.grpc_client, to = facts.grpc_server, kind = "grpc"
 expect(r.linked > 0, "gRPC ничего не связал")
 ```
 
+## Функции проверок кода
+
+Фрагменты для скриптов проверок. Используйте `report` в отдельном скрипте `check`, а `file`, `template` и `language` в шаблоне. Для `use` создайте библиотеку common.lua.
+
+### `file`
+
+```lua
+local structure = file "handler.cs.tpl"
+```
+
+### `template`
+
+```lua
+template { text = file "handler.cs.tpl", rules = { { id = "no-save", forbid = "SaveChangesAsync(", in_part = "body" } } }
+```
+
+### `language`
+
+```lua
+language { id = "python", extensions = { "py" }, comment = "#", strings = { '"', "'" }, indent = true }
+```
+
+### `use`
+
+```lua
+use "common"
+```
+
+### `report`
+
+```lua
+report({ file = "src/Order.cs", line = 5 }, "Проверьте обработчик")
+```

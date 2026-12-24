@@ -9,7 +9,7 @@ internal static class TemplateCheck
 {
     internal static List<TemplateViolation> Run(string root, IEnumerable<RuleRunner.RuleFileInfo> scripts,
         RuleLimits limits, List<string> notes, CancellationToken ct,
-        Action<RuleRunner.RuleFileInfo>? unavailable = null)
+        Action<RuleRunner.RuleFileInfo>? unavailable = null, TemplateQuality? quality = null)
     {
         var violations = new List<TemplateViolation>();
         var ready = new List<(RuleRunner.RuleFileInfo Script, TemplateDefinition Template, ScriptApplies Scope)>();
@@ -30,7 +30,7 @@ internal static class TemplateCheck
             }
             try
             {
-                var definition = TemplateDefinition.Load(script, limits, ct);
+                var definition = quality?.Load(script, ct) ?? TemplateDefinition.Load(script, limits, ct);
                 // Ошибка шаблона или маски должна появиться один раз, даже если исходников нет.
                 foreach (var mask in scope.Files.Concat(scope.Except)) _ = RuleGlob.IsMatch("", mask);
                 ready.Add((script, definition, scope));
@@ -60,8 +60,14 @@ internal static class TemplateCheck
                     {
                         if (!TemplateFiles.Matches(scope, relative)) continue;
                         source ??= File.ReadAllText(Path.Combine(root, relative));
-                        if (template.Check(source, ct) is { } mismatch)
+                        var tokens = new TemplateLexer(source, template.Language, false, ct).Read();
+                        var match = TemplateMatcher.Match(template.Pattern, tokens, ct);
+                        if (match.Mismatch is { } mismatch)
+                        {
                             violations.Add(new(script, relative, mismatch));
+                            if (template.Rules.Count > 0) unavailable?.Invoke(script);
+                        }
+                        else quality?.Evaluate(script, template, match, relative, source, tokens, ct);
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException
                         or InvalidOperationException or RegexMatchTimeoutException)

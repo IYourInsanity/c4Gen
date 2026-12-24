@@ -123,7 +123,7 @@ public static class QualityRules
     ];
 
     public static IReadOnlyList<QualityRule> ForProfile(C4GenConfig config, string root) =>
-        All.Concat(TemplateDefinition.Active(config, root).Select(TemplateQuality.Describe)).ToList();
+        All.Concat(TemplateQuality.Catalog(config, root)).ToList();
 
     public static QualityRule? Find(string id) => All.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
 }

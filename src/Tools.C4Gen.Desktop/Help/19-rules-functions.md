@@ -521,3 +521,36 @@ local r = link { from = facts.grpc_client, to = facts.grpc_server, kind = "grpc"
 expect(r.linked > 0, "gRPC ничего не связал")
 ```
 
+## Функции проверок кода
+
+Фрагменты для скриптов проверок. Используйте `report` в отдельном скрипте `check`, а `file`, `template` и `language` в шаблоне. Для `use` создайте библиотеку common.lua.
+
+### `file`
+
+```lua
+local structure = file "handler.cs.tpl"
+```
+
+### `template`
+
+```lua
+template { text = file "handler.cs.tpl", rules = { { id = "no-save", forbid = "SaveChangesAsync(", in_part = "body" } } }
+```
+
+### `language`
+
+```lua
+language { id = "python", extensions = { "py" }, comment = "#", strings = { '"', "'" }, indent = true }
+```
+
+### `use`
+
+```lua
+use "common"
+```
+
+### `report`
+
+```lua
+report({ file = "src/Order.cs", line = 5 }, "Проверьте обработчик")
+```

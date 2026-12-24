@@ -131,8 +131,9 @@ public static partial class RuleHost
     public static RuleFileResult Run(RuleSnapshot snapshot, RuleFile file, RuleLimits limits, bool declare, CancellationToken ct = default) =>
         Execute(snapshot, file, limits, declare, ct, null);
 
-    internal static RuleFileResult RunTemplate(RuleFile file, RuleLimits limits, CancellationToken ct, Action<Script> register) =>
-        Execute(new RuleSnapshot(), file, limits, false, ct, register);
+    internal static RuleFileResult RunTemplate(RuleFile file, RuleLimits limits, CancellationToken ct, Action<Script> register,
+        RuleSnapshot? facts = null) =>
+        Execute(facts ?? new RuleSnapshot(), file, limits, false, ct, register);
 
     private static RuleFileResult Execute(RuleSnapshot snapshot, RuleFile file, RuleLimits limits, bool declare,
         CancellationToken ct, Action<Script>? registerTemplate)
@@ -161,25 +162,20 @@ public static partial class RuleHost
             else
             {
                 // У шаблона нет доступа к чтению произвольных файлов профиля или изменению модели.
+                session.Register();
+                foreach (var name in new[] { "__files", "__read", "__json", "__grep", "__element_files", "__emit" })
+                    script.Globals.Set(name, DynValue.Nil);
+                script.DoString(Prelude.Value, null, PreludeName);
+                foreach (var name in new[] { "read", "files", "json", "grep", "link", "relate", "element",
+                    "tag", "describe", "unrelate", "override", "classify_messages", "provide", "need" })
+                    script.Globals.Set(name, DynValue.Nil);
                 session.RegisterHeader();
                 registerTemplate(script);
             }
 
             var function = script.LoadString(file.Code, null, file.Name);
             MoonSharpFix.RestoreCallLocations(script); // строки у вызовов-операторов (ошибка MoonSharp 2.0.0)
-            var coroutine = script.CreateCoroutine(function).Coroutine;
-            coroutine.AutoYieldCounter = 1000;
-            var state = coroutine.Resume();
-            while (state.Type == DataType.YieldRequest)
-            {
-                ct.ThrowIfCancellationRequested();
-                if (watch.Elapsed > limits.Timeout)
-                {
-                    var at = session.Locate(SafeStack(coroutine));
-                    throw new RuleTimeoutException($"{at}: превышен лимит времени {limits.Timeout.TotalSeconds:0.#} с — бесконечный цикл? (rules.timeoutSeconds)");
-                }
-                state = coroutine.Resume();
-            }
+            Resume(script, function, session, limits, watch, ct);
         }
         catch (RuleTimeoutException ex)
         {
@@ -211,6 +207,34 @@ public static partial class RuleHost
         }
         result.Elapsed = watch.Elapsed;
         return result;
+    }
+
+    internal static DynValue Check(Script script, RuleSnapshot snapshot, RuleFile file, RuleLimits limits,
+        DynValue function, DynValue argument, CancellationToken ct)
+    {
+        var session = new Session(script, snapshot, file, new RuleFileResult { Name = file.Name }, limits, false, true);
+        try { return Resume(script, function, session, limits, Stopwatch.StartNew(), ct, argument); }
+        catch (InterpreterException ex) { throw new FormatException(session.Describe(ex), ex); }
+        catch (RuleTimeoutException ex) { throw new FormatException(ex.Message, ex); }
+    }
+
+    private static DynValue Resume(Script script, DynValue function, Session session, RuleLimits limits,
+        Stopwatch watch, CancellationToken ct, params DynValue[] argument)
+    {
+        var coroutine = script.CreateCoroutine(function).Coroutine;
+        coroutine.AutoYieldCounter = 1000;
+        var state = coroutine.Resume(argument);
+        while (state.Type == DataType.YieldRequest)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (watch.Elapsed > limits.Timeout)
+            {
+                var at = session.Locate(SafeStack(coroutine));
+                throw new RuleTimeoutException($"{at}: превышен лимит времени {limits.Timeout.TotalSeconds:0.#} с — бесконечный цикл? (rules.timeoutSeconds)");
+            }
+            state = coroutine.Resume();
+        }
+        return state;
     }
 
     private static bool IsStop(InterpreterException ex) =>

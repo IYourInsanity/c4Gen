@@ -101,11 +101,12 @@ public static class Orchestrator
 
         // правила проекта, проход 2: ещё один фрагмент, последним — его связи ссылаются на элементы всех анализаторов
         RulesRun? rulesRun = null;
+        var snapshot = ruleFiles.Count > 0 || Templates.TemplateQuality.NeedsFacts(config, rootDir)
+            ? RuleSnapshot.Build(analysis.Model, inputs.Select(i => i.Fragment).ToList(), rootDir) : null;
         if (ruleFiles.Count > 0)
         {
             progress?.Report(new EngineProgress(EngineStage.Resolve, $"Правила проекта: {ruleFiles.Count}"));
-            var snapshot = RuleSnapshot.Build(analysis.Model, inputs.Select(i => i.Fragment).ToList(), rootDir);
-            rulesRun = RuleRunner.Run(snapshot, ruleFiles, limits, declared, ct);
+            rulesRun = RuleRunner.Run(snapshot!, ruleFiles, limits, declared, ct);
             var version = typeof(Orchestrator).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
             var fragment = rulesRun.ToFragment(version);
             if (!options.Check) ProtocolJson.WriteFile(FragmentPath(outDir, RuleRunner.AnalyzerId), fragment);
@@ -150,7 +151,9 @@ public static class Orchestrator
 
         analysis.Diagnostics.Warnings.AddRange(warnings);
         SourceRuns.Collect(analysis, participants, natives, byRef);
-        return C4GenEngine.Emit(analysis, options, progress);
+        var result = C4GenEngine.Emit(analysis, options, progress);
+        result.QualitySnapshot = snapshot;
+        return result;
     }
 
     /// <summary>Файлы правил: rules test --only, rules facts (одно правило из командной строки) или rules.files.</summary>
