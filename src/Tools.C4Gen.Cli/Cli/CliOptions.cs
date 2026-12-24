@@ -1,6 +1,6 @@
 namespace Tools.C4Gen.Cli;
 
-internal enum Command { Generate, Check, Init, Scaffold, Diff, Analyze, Schema, Explain, Worker, ValidateFragment, Link, Analyzers, Trust, Untrust, CodeAnalysis, Diagnose, Decode, Rules, Elements, CheckConfig, Help }
+internal enum Command { Generate, Check, Init, Scaffold, Diff, Analyze, Schema, Explain, Worker, ValidateFragment, Link, Analyzers, Trust, Untrust, CodeAnalysis, Diagnose, Decode, Rules, Template, Elements, CheckConfig, Help }
 
 internal sealed record CliOptions(
     Command Command,
@@ -28,7 +28,8 @@ internal sealed record CliOptions(
     bool NewOnly = false,
     bool Apply = false,
     bool All = false,
-    string? EnvironmentOverride = null)
+    string? EnvironmentOverride = null,
+    bool ListRules = false)
 {
     private static readonly Dictionary<string, Command> Commands = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -42,6 +43,7 @@ internal sealed record CliOptions(
         ["diagnose"] = Command.Diagnose, ["diagnostics"] = Command.Diagnose,
         ["decode"] = Command.Decode,
         ["rules"] = Command.Rules,
+        ["template"] = Command.Template,
         ["elements"] = Command.Elements,
         ["check-config"] = Command.CheckConfig,
         ["validate-fragment"] = Command.ValidateFragment,
@@ -63,7 +65,7 @@ internal sealed record CliOptions(
         var inputs = new List<string>();
         bool snapshot = false, noCache = false, verbose = false, write = false;
         string? from = null, to = null;
-        bool noPackages = false, accept = false, code = false;
+        bool noPackages = false, accept = false, code = false, listRules = false;
         string failOn = "new", minSeverity = "warning";
         string? only = null, name = null, where = null;
         var limit = 50;
@@ -113,6 +115,9 @@ internal sealed record CliOptions(
                     break;
                 case "--no-packages":
                     noPackages = true;
+                    break;
+                case "--rules" when command == Command.Analyze:
+                    listRules = true;
                     break;
                 case "--accept":
                     accept = true;
@@ -187,9 +192,11 @@ internal sealed record CliOptions(
                     }
                     // explain <ref> [путь], trust/untrust <id|манифест>
                     // rules <test> — подкоманда
-                    if (command is Command.Explain or Command.Trust or Command.Untrust or Command.Decode or Command.Rules && argument is null) argument = arg;
+                    if (command is Command.Explain or Command.Trust or Command.Untrust or Command.Decode or Command.Rules or Command.Template && argument is null) argument = arg;
                     // rules new <имя>, rules facts <вид>: второе слово — имя, если это не существующая папка
                     else if (command == Command.Rules && name is null && argument is "new" or "facts" or "api" && !Directory.Exists(arg)) name = arg;
+                    else if (command == Command.Template && argument == "check" && name is null &&
+                             inputs.Count == 0 && !Directory.Exists(arg)) name = arg;
                     else inputs.Add(arg);
                     break;
             }
@@ -214,7 +221,7 @@ internal sealed record CliOptions(
             if (!string.IsNullOrWhiteSpace(variable)) environment = variable.Trim();
         }
         return new CliOptions(command, inputs.Select(p => Path.GetFullPath(p)).ToList(), output, config, argument, snapshot, noCache, verbose, write, from, to,
-            noPackages, accept, failOn, minSeverity, analyzers, code, only, name, where, limit, watch, newOnly, apply, all, environment);
+            noPackages, accept, failOn, minSeverity, analyzers, code, only, name, where, limit, watch, newOnly, apply, all, environment, listRules);
     }
 
     public static void PrintUsage() => Console.WriteLine("""
@@ -245,6 +252,10 @@ internal sealed record CliOptions(
                                              проверка фрагмента анализатора (протокол v1)
           c4gen link       <фрагмент.json…> [манифест…] [-o связи.md]
                                              сопоставить контракты фрагментов: какие связи построит оркестратор
+          c4gen template check [имя] [папка] [-o отчёт.md|отчёт.sarif]
+                           [--fail-on new|any|none] [--min-severity info|warning|error]
+                                             только шаблоны, без сборки модели и записи базы
+          c4gen analyze    [папка] --rules   встроенные правила и активные шаблоны без запуска анализа
           c4gen analyze    [папка] [-o отчёт.md|отчёт.sarif] [--no-packages] [--accept]
                            [--fail-on new|any|none] [--min-severity info|warning|error]
                                              качество архитектуры: циклы, слои, чужие внутренности, общий DbContext,

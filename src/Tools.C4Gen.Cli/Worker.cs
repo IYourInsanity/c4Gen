@@ -166,9 +166,9 @@ internal static class Worker
                     AuditPackages = request["packages"]?.GetValue<bool>(),
                     CodeAnalysis = request["code"]?.GetValue<bool>() == true,
                     Progress = m => Send(new JsonObject { ["id"] = id, ["type"] = "progress", ["stage"] = "Quality", ["message"] = m }),
-                }, cts.Token);
+                }, cts.Token, out var templateRules);
                 if (!options.Check) QualityHeatmap.Save(result.OutputDir, result.Model, result.Model.Title, report);
-                Send(QualityPayload(id, "quality", result, report));
+                Send(QualityPayload(id, "quality", result, report, templateRules));
                 return;
             }
             if (cmd == "scaffold")
@@ -249,7 +249,8 @@ internal static class Worker
         }
     }
 
-    private static JsonObject QualityPayload(string id, string type, EngineResult r, QualityReport report) =>
+    private static JsonObject QualityPayload(string id, string type, EngineResult r, QualityReport report,
+        IReadOnlyList<QualityRule> templateRules) =>
         JsonSerializer.SerializeToNode(new
         {
             id,
@@ -263,7 +264,7 @@ internal static class Worker
             report.PackagesAudited,
             report.UnavailableSources,
             report.CodeAnalysis,
-            Rules = QualityRules.All,
+            Rules = QualityRules.All.Concat(templateRules),
             Markdown = QualityOutput.ToMarkdown(report),
             Sarif = QualityOutput.ToSarif(report),
         }, Json)!.AsObject();
@@ -307,9 +308,10 @@ internal static class Worker
         var d = r.Diagnostics;
         // быстрые архитектурные правила — при каждой генерации; пакеты — только по команде analyze
         QualityReport? quality;
+        IReadOnlyList<QualityRule> templateRules = [];
         try
         {
-            quality = QualityAnalyzer.Run(r, new QualityOptions { AuditPackages = false });
+            quality = QualityAnalyzer.Run(r, new QualityOptions { AuditPackages = false }, default, out templateRules);
             if (save) QualityHeatmap.Save(r.OutputDir, r.Model, r.Model.Title, quality);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -360,7 +362,7 @@ internal static class Worker
                 LibraryHomes = d.LibraryHomes,
                 Warnings = d.Warnings.Distinct().ToList(),
             },
-            Quality = quality is null ? null : QualityPayload(id, "quality", r, quality),
+            Quality = quality is null ? null : QualityPayload(id, "quality", r, quality, templateRules),
             // реестр «Элементы» против модели: Desktop показывает «найдено N новых» и окно предпросмотра
             r.Registry,
         };

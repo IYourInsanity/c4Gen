@@ -12,7 +12,7 @@ using Tools.C4Gen.Util;
 
 namespace Tools.C4Gen.Cli;
 
-internal static class Commands
+internal static partial class Commands
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static async Task<int> RunAsync(CliOptions options)
@@ -35,6 +35,8 @@ internal static class Commands
                 Command.Init => Init(options, cts.Token),
                 Command.Scaffold => Scaffold(options, cts.Token),
                 Command.Diff => Diff(options),
+                Command.Template => TemplateCheck(options, cts.Token),
+                Command.Analyze when options.ListRules => ListQualityRules(options),
                 Command.Analyze or Command.CodeAnalysis => Analyze(options, cts.Token),
                 Command.ValidateFragment => ValidateFragments(options),
                 Command.Link => Link(options),
@@ -191,6 +193,11 @@ internal static class Commands
         // тепловая карта на схеме: счётчики — в .c4gen папки модели, view — _quality/heatmap.c4 (если модель уже сгенерирована)
         if (Directory.Exists(result.OutputDir)) QualityHeatmap.Save(result.OutputDir, result.Model, result.Model.Title, report);
 
+        return WriteQualityReport(options, result.OutputDir, report, code);
+    }
+
+    private static int WriteQualityReport(CliOptions options, string outputDir, QualityReport report, bool code)
+    {
         Console.WriteLine();
         foreach (var f in report.Findings)
         {
@@ -223,8 +230,8 @@ internal static class Commands
 
         if (options.Accept)
         {
-            var baseline = QualityBaseline.Save(result.OutputDir, report);
-            Console.WriteLine($"Базовая линия: {baseline.Entries.Count} находок → {QualityBaseline.PathOf(result.OutputDir)} (стоит закоммитить).");
+            var baseline = QualityBaseline.Save(outputDir, report);
+            Console.WriteLine($"Базовая линия: {baseline.Entries.Count} находок → {QualityBaseline.PathOf(outputDir)} (стоит закоммитить).");
             return 0;
         }
 

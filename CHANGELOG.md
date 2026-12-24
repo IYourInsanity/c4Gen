@@ -12,6 +12,15 @@
 - Core: `ScriptFiles` готовит и записывает операцию целиком или не пишет ничего; `RuleNames.FolderProblem`. Desktop: `RulesViewModel.Files.cs`. Справка. Кэш анализа не менялся.
 - Тесты: `ScriptFilesTests`; два сценария в автоматической галерее, всего 105 снимков.
 
+## v80 — проверка кода по шаблону
+
+23.12.2026. Ветка `astra/v80-template-check` от `feature/i10-lua-scripts` @622274d. Linux, .NET 10.0.100 — 825 из 825 тестов, включая 26 новых. Windows и WPF не проверялись.
+
+- Скрипт `type = "template"` с запуском `analyze` задаёт структуру через `template { text = file "handler.cs.tpl" }`. Файл читается рядом со скриптом. Маски `applies.files` и `except` считаются от корня профиля. Без `applies` выводится предупреждение.
+- `c4gen template check [имя] [папка]` проверяет только шаблоны. Пороги, Markdown и SARIF общие с `analyze`. Базу принимает только полный `analyze --accept` или «Качество» в Desktop.
+- `analyze --rules` выводит встроенные правила и активные шаблоны без запуска анализа. Worker передаёт их в Desktop вместе с находками. Имена уникальны независимо от папки, ID вида `TPL.integration-handler`, уровень по умолчанию Warning.
+- Номер строки не участвует в отпечатке. Действуют `quality.rules`, `quality.ignore` и базовая линия. Формат конфига и генерация модели не менялись.
+
 ## v79 — дерево, поиск и свойства на вкладке «Правила»
 
 23.12.2026. Ветка `v79-rules-tree`. [Windows / .NET 10](https://github.com/IYourInsanity/c4Gen/actions/runs/51370616223) — сборка, 830 из 830 тестов, 99 снимков Acme. Макет 31. Формат c4gen.json и скриптов не менялся.

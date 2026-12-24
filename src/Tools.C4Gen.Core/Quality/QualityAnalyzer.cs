@@ -2,6 +2,7 @@ using System.Text.Json;
 using Tools.C4Gen.Config;
 using Tools.C4Gen.Engine;
 using Tools.C4Gen.Util;
+using Tools.C4Gen.Templates;
 
 namespace Tools.C4Gen.Quality;
 
@@ -20,7 +21,11 @@ public sealed record QualityOptions
 /// </summary>
 public static class QualityAnalyzer
 {
-    public static QualityReport Run(EngineResult result, QualityOptions? options = null, CancellationToken ct = default)
+    public static QualityReport Run(EngineResult result, QualityOptions? options = null, CancellationToken ct = default) =>
+        Run(result, options, ct, out _);
+
+    internal static QualityReport Run(EngineResult result, QualityOptions? options, CancellationToken ct,
+        out IReadOnlyList<QualityRule> templateRules)
     {
         options ??= new QualityOptions();
         var config = result.Config.Quality;
@@ -43,6 +48,24 @@ public static class QualityAnalyzer
         options.Progress?.Invoke("внешние отчёты SARIF");
         raw.AddRange(ExternalReports.Run(result, notes, unavailable, ct));
 
+        raw.AddRange(TemplateQuality.Run(result.Config, result.RootDir, null, notes, unavailable, out templateRules, ct));
+        return BuildReport(config, result.OutputDir, raw, notes, audit, unavailable, Quality.CodeAnalysis.LoadRun(result.OutputDir));
+    }
+
+    public static QualityReport CheckTemplates(C4GenConfig config, string root, string outputDir,
+        string? only = null, CancellationToken ct = default)
+    {
+        var notes = new List<string>();
+        var unavailable = new List<string>();
+        var raw = TemplateQuality.Run(config, root, only, notes, unavailable, out var rules, ct);
+        var checkedRules = rules.Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return BuildReport(config.Quality, outputDir, raw, notes, false, unavailable, null, checkedRules);
+    }
+
+    private static QualityReport BuildReport(QualityConfig config, string outputDir, IEnumerable<Finding> raw,
+        List<string> notes, bool audit, List<string> unavailable, CodeAnalysisRun? codeAnalysis,
+        IReadOnlySet<string>? checkedRules = null)
+    {
         var findings = new List<Finding>();
         foreach (var finding in raw)
         {
@@ -56,7 +79,7 @@ public static class QualityAnalyzer
             findings.Add(finding with { Severity = severity });
         }
 
-        var baseline = QualityBaseline.Load(result.OutputDir);
+        var baseline = QualityBaseline.Load(outputDir);
         if (baseline is not null)
         {
             var known = baseline.Entries.Select(e => e.Fingerprint).ToHashSet(StringComparer.Ordinal);
@@ -64,8 +87,9 @@ public static class QualityAnalyzer
         }
         var current = findings.Select(f => f.Fingerprint).ToHashSet(StringComparer.Ordinal);
         // не проверенное в этот раз (пакеты, источники без отчётов) исправленным не считается
-        var fixedCount = baseline?.Entries.Count(e => !current.Contains(e.Fingerprint) && (audit || !IsPackageRule(e.RuleId))
-            && (e.Source is null || !unavailable.Contains(e.Source, StringComparer.OrdinalIgnoreCase))) ?? 0;
+        var fixedCount = baseline?.Entries.Count(e => (checkedRules is null || checkedRules.Contains(e.RuleId))
+            && !current.Contains(e.Fingerprint) && (audit || !IsPackageRule(e.RuleId))
+            && !e.Unavailable(unavailable)) ?? 0;
 
         return new QualityReport
         {
@@ -79,8 +103,8 @@ public static class QualityAnalyzer
             HasBaseline = baseline is not null,
             Fixed = fixedCount,
             PackagesAudited = audit,
-            UnavailableSources = unavailable,
-            CodeAnalysis = Quality.CodeAnalysis.LoadRun(result.OutputDir),
+            UnavailableSources = unavailable.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            CodeAnalysis = codeAnalysis,
         };
     }
 
@@ -105,7 +129,15 @@ public static class QualityAnalyzer
 }
 
 /// <param name="Source">Внешний источник (quality.external[].name) — только у находок из чужих отчётов SARIF.</param>
-public sealed record BaselineEntry(string Fingerprint, string RuleId, string Subject, string? Source = null);
+public sealed record BaselineEntry(string Fingerprint, string RuleId, string Subject, string? Source = null)
+{
+    // У шаблона роль источника играет его ID. Формат сохранённой базы не меняется.
+    internal bool Unavailable(IReadOnlyCollection<string> unavailable)
+    {
+        var key = Source ?? (RuleId.StartsWith("TPL.", StringComparison.Ordinal) ? RuleId : null);
+        return key is not null && unavailable.Contains(key, StringComparer.OrdinalIgnoreCase);
+    }
+}
 
 /// <summary>
 /// Базовая линия: «эти находки уже известны». В CI падаем только на новых — иначе на живом коде
@@ -148,7 +180,7 @@ public sealed class QualityBaseline
         var keep = new HashSet<string>(unavailableSources ?? Array.Empty<string>(),StringComparer.OrdinalIgnoreCase);
         if ((!packagesAudited || keep.Count > 0) && Load(outDir) is { } previous)
             entries.AddRange(previous.Entries.Where(e => !packagesAudited && QualityAnalyzer.IsPackageRule(e.RuleId)
-                                                         || e.Source is not null && keep.Contains(e.Source)));
+                                                         || e.Unavailable(keep)));
         var baseline = new QualityBaseline
         {
             CreatedAt = DateTimeOffset.Now,
