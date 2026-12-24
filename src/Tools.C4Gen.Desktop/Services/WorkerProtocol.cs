@@ -371,3 +371,31 @@ public sealed class RuleOutputDto
     public string At { get; set; } = "";
     public string Text { get; set; } = "";
 }
+
+/// <summary>Ответ worker на template: у list — шаблоны, у plan и write — путь, текст и что мешает записи.</summary>
+public sealed class TemplateReply
+{
+    public List<TemplateDto> Templates { get; set; } = [];
+    /// <summary>Путь от папки профиля.</summary>
+    public string Path { get; set; } = "";
+    public string Text { get; set; } = "";
+    public List<string> Problems { get; set; } = [];
+    public bool Written { get; set; }
+}
+
+public sealed class TemplateDto
+{
+    public string Name { get; set; } = "";
+    public string Title { get; set; } = "";
+    public List<TemplateParameterDto> Parameters { get; set; } = [];
+    /// <summary>Ошибка загрузки: шаблон в списке есть, создать файл по нему нельзя.</summary>
+    public List<string> Problems { get; set; } = [];
+    public string Label => Title.Length == 0 || Title == Name ? Name : $"{Name} · {Title}";
+}
+
+public sealed class TemplateParameterDto
+{
+    public string Name { get; set; } = "";
+    /// <summary>null — значение обязательно; строка — текст свободного места по умолчанию.</summary>
+    public string? Default { get; set; }
+}

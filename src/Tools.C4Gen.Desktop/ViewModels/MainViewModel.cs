@@ -1017,6 +1017,12 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             case NavPage.Rules when change.Key is { } file && file.EndsWith(".lua", StringComparison.OrdinalIgnoreCase):
                 Rules.ShowSettings = false;
                 Nav.Open(NavPage.Rules);
+                Rules.EditorTab = 0;
+                break;
+            case NavPage.Rules when change.Key is { } structure && structure.EndsWith(".tpl", StringComparison.OrdinalIgnoreCase):
+                Rules.ShowSettings = false;
+                Nav.Open(NavPage.Rules);
+                Rules.EditorTab = 1;
                 break;
             case NavPage.Rules:
                 RevealConfig("Правила");

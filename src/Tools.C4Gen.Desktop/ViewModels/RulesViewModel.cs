@@ -35,6 +35,22 @@ public sealed partial class RuleFileRow : ObservableObject
         ScriptType.Template => "▤",
         _ => "ƒ",
     };
+    /// <summary>Текст файла структуры у шаблона: по нему идёт поиск.</summary>
+    public string Structure { get; private set; } = "";
+    /// <summary>«+ .cs.tpl» рядом с именем шаблона; пусто — структуры нет.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStructure))]
+    private string structureMark = "";
+    public bool HasStructure => StructureMark.Length > 0;
+
+    public void ReadStructure(string? path, string text)
+    {
+        Structure = text;
+        var file = path is null ? "" : Path.GetFileName(path);
+        var stem = Path.GetFileNameWithoutExtension(FullPath);
+        StructureMark = file.Length == 0 ? "" : "+ " + (file.StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase) ? file[stem.Length..] : file);
+    }
+
     /// <summary>Библиотека сама не запускается, поэтому переключателя у неё нет.</summary>
     public bool CanSwitch => Type != ScriptType.Library;
     /// <summary>Текст, по которому прочитаны метаданные.</summary>
@@ -189,9 +205,17 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
 
     public string FileName => SelectedFile?.FileName ?? "правило";
 
-    public IReadOnlyList<UnsavedChange> Changes => IsDirty && SelectedFile is { } row
-        ? new[] { new UnsavedChange(row.FileName, NavPage.Rules, "Правила › " + row.FileName, "текст правила изменён", Key: row.FileName) }
-        : Array.Empty<UnsavedChange>();
+    public IReadOnlyList<UnsavedChange> Changes
+    {
+        get
+        {
+            var changes = new List<UnsavedChange>();
+            if (SelectedFile is not { } row) return changes;
+            if (CodeDirty) changes.Add(new UnsavedChange(row.FileName, NavPage.Rules, "Правила › " + row.FileName, "текст правила изменён", Key: row.FileName));
+            if (StructureDirty) changes.Add(new UnsavedChange(StructureFile, NavPage.Rules, "Правила › " + StructureFile, "структура шаблона изменена", Key: StructureFile));
+            return changes;
+        }
+    }
 
     public IReadOnlyList<UnsavedProblem> Problems => Array.Empty<UnsavedProblem>();
 
@@ -289,6 +313,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
             {
                 // метка — подсказка: нечитаемый файл покажет ошибку при открытии
             }
+            if (row.Type == ScriptType.Template) ReadStructure(row);
             if (tones.TryGetValue(f.FullPath, out var t) && t.Code == row.Code) row.Restore(t.Tone, t.Summary);
             Files.Add(row);
         }
@@ -331,6 +356,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         {
             row.HasChanges = true;
             row.ReadCode(Text);
+            row.ReadStructure(StructurePath, StructureText);
         }
         ShowResults();
     }
@@ -339,9 +365,14 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     {
         if (IsDirty && SelectedFile is { } current && value != current && !loading)
         {
-            var answer = MessageBox.Show($"Сохранить изменения в {current.FileName}?", "c4gen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            var answer = MessageBox.Show($"Сохранить изменения в {(CodeDirty ? current.FileName : StructureFile)}?", "c4gen", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer == MessageBoxResult.Yes) _ = SaveRule(current);
-            else current.ReadCode(loadedText); // черновик отброшен: в дереве снова метаданные файла
+            else
+            {
+                // черновик отброшен: в дереве снова метаданные файла
+                current.ReadCode(loadedText);
+                ReadStructure(current);
+            }
         }
     }
 
@@ -349,6 +380,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     {
         // Смена выделения после сохранения не отменяет результат для предыдущего файла.
         if (!selecting) selectedRow = null; // файл открыли не из дерева: выделить его строку
+        EditorTab = 0;
         LoadText(value);
         ShowResults();
         ShowHeader();
@@ -362,9 +394,10 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         {
             loadedText = row is not null && File.Exists(row.FullPath) ? File.ReadAllText(row.FullPath) : "";
             Text = loadedText;
-            IsDirty = false;
+            LoadStructure(reload: true);
+            UpdateDirty();
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Status = "Не удалось прочитать файл: " + ex.Message;
         }
@@ -377,8 +410,9 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     partial void OnTextChanged(string value)
     {
         if (loading) return;
-        IsDirty = value != loadedText;
         SelectedFile?.ReadCode(value);
+        LoadStructure(reload: false);
+        UpdateDirty();
         InvalidateResult();
         ShowHeader();
         UpdateTree(keep: true);
@@ -391,19 +425,21 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
 
     // Общая полоса ожидает синхронный итог записи. Редактор дополнительно ждёт проверку.
     private Task? SaveRule(RuleFileRow row) =>
-        RuleSave.Run(() => Write(row, Text), TestOnSave, () => TestAsync(row));
+        RuleSave.Run(() => Write(row), TestOnSave && CanPreview(row), () => TestAsync(row));
 
-    private bool Write(RuleFileRow row, string content)
+    /// <summary>Записать изменённые файлы открытого скрипта: сам скрипт и структуру шаблона.</summary>
+    private bool Write(RuleFileRow row)
     {
         try
         {
-            File.WriteAllText(row.FullPath, content, new UTF8Encoding(false));
-            row.ReadCode(content);
-            if (row == SelectedFile)
+            if (CodeDirty)
             {
+                var content = Text;
+                File.WriteAllText(row.FullPath, content, new UTF8Encoding(false));
                 loadedText = content;
-                IsDirty = false;
+                row.ReadCode(content);
             }
+            if (StructureDirty) WriteStructure(row);
             Status = $"Сохранено: {row.Name}";
             return true;
         }
@@ -411,6 +447,10 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         {
             notify("Не удалось сохранить: " + ex.Message);
             return false;
+        }
+        finally
+        {
+            UpdateDirty();
         }
     }
 
@@ -491,7 +531,9 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         watcher?.Dispose();
         watcher = null;
         if (!Directory.Exists(dir)) return;
-        watcher = new FileSystemWatcher(dir, "*.lua") { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite };
+        watcher = new FileSystemWatcher(dir) { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite };
+        watcher.Filters.Add("*.lua");
+        watcher.Filters.Add("*.tpl");
         watcher.Changed += (_, e) => OnDisk(e.FullPath, changed: true);
         watcher.Created += (_, e) => OnDisk(e.FullPath, changed: false);
         watcher.Deleted += (_, e) => OnDisk(e.FullPath, changed: false);
@@ -507,6 +549,11 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
             if (!changed)
             {
                 Refresh();
+                return;
+            }
+            if (path.EndsWith(".tpl", StringComparison.OrdinalIgnoreCase))
+            {
+                StructureOnDisk(path);
                 return;
             }
             if (Files.FirstOrDefault(f => string.Equals(f.FullPath, path, StringComparison.OrdinalIgnoreCase)) is { } other && other != SelectedFile)
@@ -563,11 +610,24 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     [RelayCommand]
     private void Cancel() => runCts?.Cancel();
 
+    /// <summary>Разница модели есть только у скриптов типа «Модель». Скрипт с ошибкой в заголовке проверяется, чтобы её показать.</summary>
+    private static bool CanPreview(RuleFileRow row) => row.Type == ScriptType.Model || row.Problem is not null;
+
     /// <summary>Как c4gen rules test: анализ из кэша фактов, ничего не пишет. row = null — все включённые правила.</summary>
     private async Task TestAsync(RuleFileRow? row)
     {
         if (profile() is not { } p || IsRunning) return;
         InvalidateResult();
+        if (row is not null && !CanPreview(row))
+        {
+            Status = row.Type switch
+            {
+                ScriptType.Template => "Шаблон на модель не влияет. Его находки — в «Качестве» или по команде c4gen template check.",
+                ScriptType.Check => "Проверка на модель не влияет. Её находки — в «Качестве».",
+                _ => "Библиотека сама не запускается, её подключают через use.",
+            };
+            return;
+        }
         IsRunning = true;
         runCts = new CancellationTokenSource();
         Status = row is null ? "Проверка всех правил…" : $"Проверка {row.FileName}…";
@@ -767,7 +827,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         var row = Files.FirstOrDefault(f => Same(file, f));
         if (row is null) return;
         if (row != SelectedFile) Reveal(row);
-        if (row == SelectedFile) GoToLineRequested?.Invoke(line, true);
+        if (row == SelectedFile) ShowLine(line, true);
     }
 
     public void Dispose()

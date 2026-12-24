@@ -130,4 +130,15 @@ public class ScriptTreeTests
 
     [Fact]
     public void Empty_list_gives_an_empty_tree() => Assert.Empty(ScriptTree.Build([], new ScriptQuery("a"), Open).Rows);
+
+    [Fact]
+    public void Search_reads_the_structure_after_the_script()
+    {
+        var header = ScriptHeaderReader.Read("handler.lua", "script { type = \"template\" }").Header;
+        var item = new ScriptItem("handler.lua", header, "template {}\n-- sealed в скрипте", Structure: "namespace A;\n  public sealed class {{event}}Handler;");
+        ScriptTreeRow Hit(string text) => Assert.Single(ScriptTree.Build(new[] { item }, new ScriptQuery(text), new HashSet<string>()).Rows);
+
+        Assert.Equal((2, "public sealed class {{event}}Handler;", true), (Hit("public").Line, Hit("public").LineText, Hit("public").InStructure));
+        Assert.Equal((2, false), (Hit("sealed").Line, Hit("sealed").InStructure));
+    }
 }

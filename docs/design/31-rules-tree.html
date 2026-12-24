@@ -72,6 +72,13 @@ footer{min-height:36px;background:var(--rail);border-top:1px solid var(--outline
 .menu button{display:flex;width:100%;padding:6px 12px;text-align:left;gap:10px}.menu button:hover{background:var(--hover)}
 .menu button span{margin-left:auto;color:var(--text-muted)}.menu hr{border:0;border-top:1px solid var(--outline);margin:4px 0}
 .empty{padding:26px 18px;text-align:center;color:var(--text-soft);display:flex;flex-direction:column;gap:10px;align-items:center}
+.veil{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:40;display:grid;place-items:center}
+.dlg{width:1000px;max-width:94%;height:580px;max-height:94%;background:var(--bg);border:1px solid var(--outline-hi);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.6);display:flex;flex-direction:column;padding:16px 20px;gap:12px}
+.dlg .cols{display:grid;grid-template-columns:360px minmax(0,1fr);gap:18px;flex:1;min-height:0}
+.dlg .f{display:flex;flex-direction:column;gap:9px;overflow:auto;min-height:0;padding-right:6px;scrollbar-color:#786f84 transparent}
+.dlg label{font-size:12px;color:var(--text-soft);display:flex;flex-direction:column;gap:3px}
+.dlg input,.dlg textarea,.dlg .f select{background:var(--card);border:1px solid #736d7c;border-radius:4px;padding:5px 8px;color:var(--text);font:13px "Cascadia Mono",Consolas,monospace;width:100%;resize:none}
+.dlg .f select{font-family:inherit}.dlg .pv{display:flex;flex-direction:column;gap:7px;min-height:0;min-width:0}
 .old .it2{grid-template-columns:38px 12px minmax(0,1fr) auto}
 </style></head>
 <body data-title="31 · Правила: дерево, поиск и метаданные" data-tab="rules" data-rail="grouped" data-badge="2" data-ver="предложение">
@@ -79,14 +86,14 @@ footer{min-height:36px;background:var(--rail);border-top:1px solid var(--outline
 <button id="old">Сейчас (v71)</button><button id="neu">Предложение</button>
 <select id="scene" aria-label="Сценарий">
 <option>Обычный проект</option><option>Большой проект · 44 скрипта</option><option>Поиск по тексту</option><option>Ничего не найдено</option>
-<option>Выбрано несколько</option><option>Меню скрипта</option><option>Шаблон кода</option><option>Ошибка в метаданных</option><option>Скриптов нет</option></select>
+<option>Выбрано несколько</option><option>Меню скрипта</option><option>Шаблон кода</option><option>Ошибка в метаданных</option><option>Скриптов нет</option><option>Файл из шаблона · форма (v84)</option></select>
 <strong id="mode"></strong>
 <select class="push" id="size" aria-label="Размер окна"><option>1440×900</option><option>1280×720</option></select>
 </div>
 <template id="main">
 <div class="bar" id="top"></div>
 <div class="work"><div class="left"></div><div class="right"></div></div>
-<footer></footer><div class="menu" hidden></div>
+<footer></footer><div class="menu" hidden></div><div class="veil" hidden></div>
 </template>
 <section class="notes">
 <div class="note"><h3>Сейчас (v71), по XAML</h3><p>Плоский список без поиска. По умолчанию читается только верхний уровень <code>.c4gen/rules</code>. Скрипты различаются только именем и первым комментарием, выключение хранится отдельно — в <code>rules.disabled</code>.</p></div>
@@ -94,6 +101,7 @@ footer{min-height:36px;background:var(--rail);border-top:1px solid var(--outline
 <div class="note idea"><h3>Поиск и фильтры</h3><p>Ctrl+F ищет по имени, названию, меткам и тексту скрипта. Найденная строка кода видна сразу. Фильтр типа и состояния действует вместе с поиском, папки с совпадениями раскрываются сами.</p></div>
 <div class="note idea"><h3>Метаданные</h3><p>Блок <code>script { … }</code> стоит первым в файле. Полоса свойств и текст — одно и то же: правка поля меняет строку в коде, и наоборот. Блок читается без выполнения скрипта, поэтому в нём только значения, без вычислений.</p></div>
 <div class="note idea"><h3>Шаблон из двух файлов</h3><p>Рядом лежат <code>имя.lua</code> с правилами и <code>имя.cs.tpl</code> со структурой кода. В дереве это одна строка, в редакторе — две вкладки, у структуры подсветка своего языка. Переименование, перенос и удаление действуют на оба файла.</p></div>
+<div class="note idea"><h3>Файл из шаблона (v84)</h3><p>Кнопка вверху или меню шаблона. Поля берутся из <code>{{имён}}</code> и <code>{{...мест}}</code>, справа сразу видны путь и текст. До кнопки «Создать и открыть» на диск ничего не пишется, существующий файл не перезаписывается.</p></div>
 <div class="note idea"><h3>Операции</h3><p>Переключатель в строке включает и выключает скрипт. Ctrl и Shift выделяют несколько: включить, выключить, проверить, перенести, удалить. F2 — переименовать, Ctrl+D — дублировать, Del — удалить с отменой, Ctrl+Enter — проверить.</p></div>
 <div class="note idea"><h3>Данные макета</h3><p>В фикстуре Acme скриптов нет: имена взяты из заготовок <code>docs/rules/examples</code>, числа и находки условные.</p></div>
 </section>
@@ -229,11 +237,27 @@ function res(r){const row=(g,c,t,a='')=>`<div class="r"><span class="${c}">${g}<
 function menu(){const m=$('.menu');m.hidden=false;m.innerHTML='<button>Проверить <span>Ctrl+Enter</span></button><button data-m="sw">'+(cur.on?'Выключить':'Включить')+'</button><hr><button>Переименовать… <span>F2</span></button><button>Дублировать <span>Ctrl+D</span></button><button>Переместить в папку…</button><button>Скопировать путь</button><hr><button>Открыть во внешнем редакторе</button><button>Показать в папке</button><hr><button class="er">Удалить <span>Del</span></button>'
  const it=$('.it2.sel'),b=win.getBoundingClientRect(),k=b.width/win.offsetWidth,M=$('.main').getBoundingClientRect(),i=it?it.getBoundingClientRect():M;m.style.left=(i.left-M.left)/k+130+'px';m.style.top=(i.top-M.top)/k+30+'px'
  m.querySelector('[data-m]').onclick=()=>{cur.on=!cur.on;dirty.add(cur.path);draw()}}
+let F={project:'Acme.History.Api',event:'PaymentRefunded'}
+function form(){const v=$('.veil');v.hidden=false
+ v.innerHTML=`<div class="dlg" role="dialog" aria-label="Файл из шаблона"><div class="bar"><h2 style="font-size:18px">Файл из шаблона</h2></div>
+<div class="cols"><div class="f"><label>Шаблон<select><option>integration-handler · Обработчик интеграционного события</option></select></label>
+<label>project · папка проекта: имя или путь от профиля<span class="bar"><input id="fp" value="${esc(F.project)}"><button class="lnk">Выбрать…</button></span></label>
+<label>event<input id="fe" value="${esc(F.event)}"></label>
+<div class="mu" style="font-size:12px;border-top:1px solid var(--outline);padding-top:9px">Свободные места, можно оставить как есть</div>
+<label>usings<textarea rows="2">using System.Threading.Tasks;</textarea></label><label>namespace<textarea rows="1">Acme.History.Api</textarea></label><label>deps<textarea rows="1"></textarea></label><label>body<textarea rows="2">// TODO</textarea></label></div>
+<div class="pv"><span class="crumb" id="fpath" style="font-size:12px;white-space:normal"></span><div class="code" id="ftext"></div><div id="fmsg" style="font-size:12.5px;min-height:18px"></div></div></div>
+<div class="bar"><span class="hint">Правила шаблона проверяются отдельно, в «Качестве»</span><span class="push"></span><button class="lnk" id="fx" style="font-size:13px;padding:0 10px">Отмена</button><button class="ed p" id="fok">Создать и открыть</button></div></div>`
+ const upd=()=>{F.project=$('#fp').value;F.event=$('#fe').value;const miss=['project','event'].filter(k=>!F[k].trim()),taken=F.event==='PaymentCreated',ok=!miss.length&&!taken
+  $('#fpath').textContent=miss.length?'':`src/Services/History/${F.project}/${F.event}Handler.cs`
+  $('#ftext').innerHTML=miss.length?'':`using System.Threading.Tasks;\n\nnamespace Acme.History.Api;\n\npublic sealed class ${F.event}Handler\n{\n    public async Task Handle(${F.event} message)\n    {\n        // TODO\n    }\n}`.split('\n').map((l,i)=>`<div><span class="ln">${i+1}</span>${esc(l).replace(/\b(using|public|sealed|class|async|namespace)\b/g,'<span class="k">$1</span>')}</div>`).join('')
+  $('#fmsg').innerHTML=miss.length?`<span class="wa">Заполните: ${miss.join(', ')}.</span>`:taken?'<span class="er">Файл уже существует, он не будет перезаписан.</span>':'<span class="ok">Файл соответствует структуре, путь свободен.</span>'
+  $('#fok').disabled=!ok;$('#fok').style.opacity=ok?1:.45}
+ $('#fp').oninput=$('#fe').oninput=upd;$('#fx').onclick=()=>{v.hidden=true};upd()}
 function foot(){const n=dirty.size;$('footer').innerHTML=(bad&&!old?'<span class="er">● 1 ошибка в скриптах</span><button class="lnk">Показать</button>':n?`<span>● Изменено скриптов: ${n}</span>`:'<span class="mu">Изменений нет</span>')+`<span class="push"></span>${n?'<button class="lnk">Что изменится</button><button class="ed o">Сохранить</button><button class="ed p">Сохранить и сгенерировать</button>':''}`}
-function draw(){const m=$('.menu');m.hidden=true;win.classList.toggle('old',old);$('#old').setAttribute('aria-pressed',old);$('#neu').setAttribute('aria-pressed',!old);$('#mode').textContent=old?'Реконструкция по XAML':'Условные данные'
- $('#top').innerHTML=`<h2>Правила</h2><button class="chip2" aria-pressed="true">Файлы</button><button class="chip2">Настройки</button>${old?'<button class="ed p" style="margin-left:10px">Проверить все</button><span class="lnk">⋯</span><span class="lnk">Папка правил</span><span class="lnk">Подсказки для VS Code</span><span class="lnk">Справка (F1)</span>':'<span class="push"></span><button class="ed o">Проверить все</button><button class="lnk" title="Папка правил, подсказки для VS Code, проверять при сохранении, справка" style="font-size:18px;padding:0 6px" aria-label="Меню раздела">⋯</button>'}`
+function draw(){const m=$('.menu');m.hidden=true;$('.veil').hidden=true;win.classList.toggle('old',old);$('#old').setAttribute('aria-pressed',old);$('#neu').setAttribute('aria-pressed',!old);$('#mode').textContent=old?'Реконструкция по XAML':'Условные данные'
+ $('#top').innerHTML=`<h2>Правила</h2><button class="chip2" aria-pressed="true">Файлы</button><button class="chip2">Настройки</button>${old?'<button class="ed p" style="margin-left:10px">Проверить все</button><span class="lnk">⋯</span><span class="lnk">Папка правил</span><span class="lnk">Подсказки для VS Code</span><span class="lnk">Справка (F1)</span>':'<span class="push"></span><button class="ed o" id="mk">Файл из шаблона…</button><button class="ed o">Проверить все</button><button class="lnk" title="Папка правил, подсказки для VS Code, проверять при сохранении, справка" style="font-size:18px;padding:0 6px" aria-label="Меню раздела">⋯</button>'}`
  if(old){picked.clear();$('.left').innerHTML=`<div style="padding:10px"><button class="ed o" style="width:100%">＋ Новое правило</button></div><div id="tree">${data.filter(r=>r.type==='model').sort((a,b)=>name(a.path).localeCompare(name(b.path))).map(r=>`<div class="it2 ${r===cur?'sel':''} ${r.on?'':'off'}"><span class="sw ${r.on?'on':''}"></span><span class="dot" style="background:${r.on?(r.tone==='ok'?'var(--ok)':'var(--sev-warning)'):'transparent'}"></span><span class="nm">${esc(name(r.path))}</span><span class="lnk">⋯</span><span class="ds">${esc(r.title)}<br>${r.on?(r.tone==='ok'?'связей '+r.res.replace('+',''):'ничего не дало'):'выключено (rules.disabled)'}</span></div>`).join('')||'<div class="empty">Правил пока нет. Создайте первое: имя и заготовка.</div>'}</div><div class="lfoot">Выполняются по имени файла</div>`;if(cur&&cur.type!=='model')cur=data[0]}else left()
- right();foot();fit()}
+ right();foot();fit();if($('#mk'))$('#mk').onclick=form;if(scene===9&&!old)form()}
 $('.page-head').after($('#demo'))
 $('#old').onclick=()=>{old=true;go(scene)};$('#neu').onclick=()=>{old=false;go(scene)};$('#scene').onchange=e=>go(e.target.selectedIndex);$('#size').onchange=()=>{fit()}
 document.addEventListener('click',e=>{if(!e.target.closest('.menu,#dots,select'))$('.menu').hidden=true})

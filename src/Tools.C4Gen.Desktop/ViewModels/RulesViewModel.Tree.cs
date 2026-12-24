@@ -6,14 +6,14 @@ using Tools.C4Gen.Rules;
 namespace Tools.C4Gen.Desktop.ViewModels;
 
 /// <summary>Строка дерева скриптов: папка, группа или файл. Сравнение по значению — дерево не перерисовывается без нужды.</summary>
-public sealed record RuleTreeRow(string Key, string Title, int Depth, bool IsExpanded, int Count, bool HasError, RuleFileRow? File, int Line, string LineText, string Query)
+public sealed record RuleTreeRow(string Key, string Title, int Depth, bool IsExpanded, int Count, bool HasError, RuleFileRow? File, int Line, string LineText, string Query, bool InStructure = false)
 {
     public bool IsFolder => File is null;
     public bool HasLine => Line > 0;
     /// <summary>Папка строки от папки правил: сама папка или та, где лежит файл. Для групп по типу и меткам — пусто.</summary>
     public string Folder => File?.Label is { } label ? (label.Contains('/') ? label[..label.LastIndexOf('/')] : "")
         : Key.StartsWith("Folder:", StringComparison.Ordinal) ? Key["Folder:".Length..] : "";
-    public string LineHint => $"Строка {Line}";
+    public string LineHint => InStructure ? $"Строка {Line} структуры" : $"Строка {Line}";
     public Thickness Indent => new(Depth * 14, 0, 0, 0);
     public string Arrow => IsExpanded ? "▾" : "▸";
 }
@@ -66,7 +66,7 @@ public sealed partial class RulesViewModel
     {
         UpdateTree(keep: false);
         // совпадение в открытом скрипте видно и в редакторе
-        if (selectedRow is { File: not null, HasLine: true }) GoToLineRequested?.Invoke(selectedRow.Line, false);
+        if (selectedRow is { File: not null, HasLine: true }) ShowLine(selectedRow.Line, false, selectedRow.InStructure);
     }
 
     partial void OnTypeIndexChanged(int value) => UpdateTree(keep: false);
@@ -95,7 +95,7 @@ public sealed partial class RulesViewModel
                 selecting = false;
             }
             OnPropertyChanged();
-            if (value is { File: not null, HasLine: true }) GoToLineRequested?.Invoke(value.Line, false);
+            if (value is { File: not null, HasLine: true }) ShowLine(value.Line, false, value.InStructure);
         }
     }
 
@@ -114,14 +114,14 @@ public sealed partial class RulesViewModel
             "error" => ScriptIssue.Error,
             "empty" => ScriptIssue.Warning,
             _ => ScriptIssue.None,
-        })).ToList();
+        }, f.Structure)).ToList();
         var query = new ScriptQuery(Search, TypeIndex > 0 ? (ScriptType)(TypeIndex - 1) : null, (ScriptState)Math.Max(0, StateIndex), (ScriptGroup)Math.Max(0, GroupIndex));
         var current = SelectedFile;
         var shown = keep && current is not null && Rows.Any(r => r.File is { } f && string.Equals(f.FullPath, current.FullPath, StringComparison.OrdinalIgnoreCase));
         var tree = ScriptTree.Build(items, query, collapsed, shown ? current!.Label : null);
         var files = items.Zip(Files).ToDictionary(p => p.First, p => p.Second, ReferenceEqualityComparer.Instance);
         var next = tree.Rows.Select(r => new RuleTreeRow(r.Key, r.Title, r.Depth, r.Expanded, r.Count, r.HasError,
-            r.Item is null ? null : files[r.Item], r.Line, r.LineText, Search.Trim())).ToList();
+            r.Item is null ? null : files[r.Item], r.Line, r.LineText, Search.Trim(), r.InStructure)).ToList();
         groupKeys = tree.Groups;
 
         var titles = TypeNames.Select((name, i) => $"{name} {Files.Count(f => (int)f.Type == i)}").Prepend($"Все {Files.Count}").ToArray();
@@ -256,7 +256,7 @@ public sealed partial class RulesViewModel
     [RelayCommand]
     private void GoToProblem()
     {
-        if (SelectedFile?.Problem is { } problem) GoToLineRequested?.Invoke(problem.Line, true);
+        if (SelectedFile?.Problem is { } problem) ShowLine(problem.Line, true);
     }
 
     private void EditField(ref string field, string value, string name, Func<string, string?> change)
@@ -291,7 +291,7 @@ public sealed partial class RulesViewModel
                  {
                      nameof(ScriptTitle), nameof(ScriptTags), nameof(ScriptMasks), nameof(ScriptTypeIndex), nameof(CanEditHeader), nameof(TypeKnown),
                      nameof(CanGenerate), nameof(CanAnalyze), nameof(RunsGenerate), nameof(RunsAnalyze), nameof(ShowFiles), nameof(RunHint),
-                     nameof(HasHeaderProblem), nameof(HeaderProblem),
+                     nameof(HasHeaderProblem), nameof(HeaderProblem), nameof(IsTemplate),
                  })
             if (name != editing) OnPropertyChanged(name);
     }

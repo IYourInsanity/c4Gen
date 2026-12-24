@@ -135,6 +135,18 @@ public sealed class WorkerClient : IAsyncDisposable
         return reply.Deserialize<RulesReply>(Json) ?? new RulesReply();
     }
 
+    /// <summary>Шаблоны кода: list — активные шаблоны, plan — путь и текст без записи, write — создать новый файл.</summary>
+    public async Task<TemplateReply> TemplateAsync(Profile profile, string mode, string? name, IReadOnlyDictionary<string, string>? values, CancellationToken ct)
+    {
+        var request = ProfileRequest("template", profile);
+        request["inputs"] = new JsonArray(JsonValue.Create(profile.RootDirectory));
+        request["mode"] = mode;
+        request["name"] = name;
+        if (values is not null) request["values"] = new JsonObject(values.Select(v => KeyValuePair.Create(v.Key, (JsonNode?)JsonValue.Create(v.Value))));
+        var reply = await SendAsync(request, null, ct);
+        return reply.Deserialize<TemplateReply>(Json) ?? new TemplateReply();
+    }
+
     /// <summary>Режим сборки для worker: null — движок v2, «process» — через анализатор c4gen-dotnet.</summary>
     public static string? Analyzers { get; set; }
 
