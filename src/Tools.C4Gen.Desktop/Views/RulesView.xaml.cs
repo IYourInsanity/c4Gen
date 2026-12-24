@@ -127,9 +127,8 @@ public partial class RulesView : UserControl
             }
             else if (tree.SelectedItems.Count > 1)
             {
-                var single = rules.SelectedRow;
-                tree.UnselectAll();
-                tree.SetCurrentValue(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, single);
+                // SelectedItem уже равен открытой строке, повторное присваивание группу не снимет: убираем остальные
+                foreach (var row in tree.SelectedItems.OfType<RuleTreeRow>().Where(r => r != rules.SelectedRow).ToList()) tree.SelectedItems.Remove(row);
             }
         }
         finally
@@ -230,10 +229,10 @@ public partial class RulesView : UserControl
 
     private void TreeMouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (keepsGroup && dragRow is { } row)
+        if (keepsGroup && rules is not null && dragRow is { } row)
         {
-            tree.UnselectAll();
-            tree.SetCurrentValue(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, row);
+            if (row == rules.SelectedRow) rules.ClearPickedCommand.Execute(null);
+            else rules.SelectedRow = row;
         }
         dragRow = null;
         keepsGroup = false;

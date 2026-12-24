@@ -487,7 +487,12 @@ internal static class Program
 
         rules.ClearPickedCommand.Execute(null);
         await Idle();
-        if (rules.HasPicked || tree.SelectedItems.Count != 1) Fail("выделение не снялось");
+        if (rules.HasPicked || tree.SelectedItems.Count != 1) Fail($"выделение не снялось: в списке {tree.SelectedItems.Count}, в модели {rules.Picked.Count}");
+        // щелчок по другой строке группы открывает её и снимает группу
+        tree.SelectedItems.Add(Row("grpc.lua"));
+        rules.SelectedRow = Row("grpc.lua");
+        await Idle();
+        if (rules.HasPicked || tree.SelectedItems.Count != 1 || rules.SelectedFile?.Label != "grpc.lua") Fail("выбор одной строки не снял группу");
         rules.SelectedRow = Row("messaging/handler.lua");
         await Idle();
         if (!rules.RenameFile(rules.SelectedFile!, "event-handler", copy: false) || rules.SelectedFile?.Label != "messaging/event-handler.lua"
