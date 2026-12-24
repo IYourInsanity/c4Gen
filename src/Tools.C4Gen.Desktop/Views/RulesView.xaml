@@ -403,7 +403,7 @@
                            ToolTip="Через запятую" AutomationProperties.Name="Метки" />
                   <TextBlock Grid.Row="2" Style="{StaticResource PropLabel}" Text="Применять к" Visibility="{Binding ShowFiles, Converter={StaticResource BoolToVis}}" />
                   <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource PropField}" FontFamily="{StaticResource F.Mono}"
-                           Text="{Binding ScriptFiles, UpdateSourceTrigger=PropertyChanged}" ToolTip="Маски файлов через запятую, например src/**/*Handler.cs. Пусто — все файлы проекта."
+                           Text="{Binding ScriptMasks, UpdateSourceTrigger=PropertyChanged}" ToolTip="Маски файлов через запятую, например src/**/*Handler.cs. Пусто — все файлы проекта."
                            AutomationProperties.Name="Применять к" Visibility="{Binding ShowFiles, Converter={StaticResource BoolToVis}}" />
                 </Grid>
                 <DockPanel Margin="0,4" Visibility="{Binding HasHeaderProblem, Converter={StaticResource BoolToVis}}">

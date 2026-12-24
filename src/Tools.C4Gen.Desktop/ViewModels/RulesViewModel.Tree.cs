@@ -200,7 +200,7 @@ public sealed partial class RulesViewModel
     private string? editing;
     private string scriptTitle = "";
     private string scriptTags = "";
-    private string scriptFiles = "";
+    private string scriptMasks = "";
 
     /// <summary>Блок script разобран или его нет: поля можно править.</summary>
     public bool CanEditHeader => SelectedFile is { Read.Broken: false };
@@ -218,10 +218,10 @@ public sealed partial class RulesViewModel
         set => EditField(ref scriptTags, value, nameof(ScriptTags), code => ScriptHeaderWriter.SetTags(code, ScriptHeaderWriter.Split(value)));
     }
 
-    public string ScriptFiles
+    public string ScriptMasks
     {
-        get => scriptFiles;
-        set => EditField(ref scriptFiles, value, nameof(ScriptFiles), code => ScriptHeaderWriter.SetFiles(code, ScriptHeaderWriter.SplitMasks(value)));
+        get => scriptMasks;
+        set => EditField(ref scriptMasks, value, nameof(ScriptMasks), code => ScriptHeaderWriter.SetFiles(code, ScriptHeaderWriter.SplitMasks(value)));
     }
 
     /// <summary>−1 — тип в файле неизвестен.</summary>
@@ -286,10 +286,10 @@ public sealed partial class RulesViewModel
         var header = SelectedFile?.Header;
         if (editing != nameof(ScriptTitle)) scriptTitle = header?.Title ?? "";
         if (editing != nameof(ScriptTags)) scriptTags = header is null ? "" : string.Join(", ", header.Tags);
-        if (editing != nameof(ScriptFiles)) scriptFiles = header?.Applies is { } applies ? string.Join(", ", applies.Files) : "";
+        if (editing != nameof(ScriptMasks)) scriptMasks = header?.Applies is { } applies ? string.Join(", ", applies.Files) : "";
         foreach (var name in new[]
                  {
-                     nameof(ScriptTitle), nameof(ScriptTags), nameof(ScriptFiles), nameof(ScriptTypeIndex), nameof(CanEditHeader), nameof(TypeKnown),
+                     nameof(ScriptTitle), nameof(ScriptTags), nameof(ScriptMasks), nameof(ScriptTypeIndex), nameof(CanEditHeader), nameof(TypeKnown),
                      nameof(CanGenerate), nameof(CanAnalyze), nameof(RunsGenerate), nameof(RunsAnalyze), nameof(ShowFiles), nameof(RunHint),
                      nameof(HasHeaderProblem), nameof(HeaderProblem),
                  })
