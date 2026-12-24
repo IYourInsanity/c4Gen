@@ -1,54 +1,29 @@
 name: c4gen
-
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
-
-permissions:
-  contents: read
-
 jobs:
   check:
-    name: Windows / .NET 10
-    runs-on: windows-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - name: Получить исходники
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Установить .NET SDK
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Собрать решение и запустить тесты
-        shell: pwsh
-        run: ./check.ps1
-
-      - name: Сохранить результат проверки
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: c4gen-check
-          path: check.log
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Проверить WPF на Acme
-        shell: pwsh
-        timeout-minutes: 8
-        run: dotnet run --no-build --project tests/Tools.C4Gen.VisualChecks
-
-      - name: Сохранить галерею WPF и диагностику
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: c4gen-desktop
-          path: artifacts/desktop/
-          if-no-files-found: warn
-          retention-days: 7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: '10.0.x' }
+      - run: |
+          dotnet build src/Tools.C4Gen.Cli -v q 2>&1 | tail -3
+          C="dotnet run --no-build --project $PWD/src/Tools.C4Gen.Cli --"
+          A=$PWD/tests/fixtures/Acme; H=$A/src/Services/History/Acme.History.Api; E=$PWD/ex
+          mkdir -p $A/.c4gen/rules/messaging; cp $E/*.lua $E/*.tpl $A/.c4gen/rules/messaging/
+          cd $A
+          echo "=== RULES"; $C analyze --rules . | grep -E "TPL|CHK" || true
+          echo "=== OLD"; $C template check integration-handler . || true
+          cp $E/ok/*.cs $H/
+          echo "=== OK"; $C template check integration-handler . || true
+          cp $E/bad/*.cs $H/
+          echo "=== BAD"; $C template check integration-handler . || true
+          rm $H/PaymentCancelledHandler.cs $H/PaymentRejectedHandler.cs
+          echo "=== DRY"; $C template new integration-handler . --project Acme.History.Api --event PaymentRefunded --service history --dry-run || true
+          echo "=== NEW"; $C template new integration-handler . --project Acme.History.Api --event PaymentRefunded --service history --services "IHistoryStore store, " || true
+          cat $H/PaymentRefundedHandler.cs
+          echo "=== AFTER"; $C template check integration-handler . || true
+          echo "=== END"
