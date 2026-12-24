@@ -119,6 +119,101 @@ public class ScriptHeaderTests
     [Fact]
     public void Broken_block_is_not_edited_blindly() => Assert.Null(ScriptHeaderWriter.SetEnabled("script { title = ", false));
 
+    [Theory]
+    [InlineData("script {\n  title = \"a\", -- имя\n  tags = { \"b\" },\n}\nx()", "script {\n  title = \"a\", -- имя\n  type = \"check\",\n  tags = { \"b\" },\n}\nx()")]
+    [InlineData("script {\r\n  title = \"a\"\r\n}", "script {\r\n  title = \"a\",\r\n  type = \"check\",\r\n}")]
+    [InlineData("script { title = \"a\" }", "script { title = \"a\", type = \"check\" }")]
+    [InlineData("script { title = \"a\", tags = \"b\" }", "script { title = \"a\", type = \"check\", tags = \"b\" }")]
+    [InlineData("script { type = \"chek\" }", "script { type = \"check\" }")]
+    [InlineData("script {\n  type = \"model\",\n  run = { \"generate\" }, -- всегда\n  enabled = false,\n}", "script {\n  type = \"check\",\n  -- всегда\n  enabled = false,\n}")]
+    [InlineData("script { }", "script { type = \"check\", }")]
+    [InlineData("-- a\nx()", "-- a\nscript { type = \"check\" }\nx()")]
+    public void Type_is_written_in_its_place(string code, string expected)
+    {
+        var changed = ScriptHeaderWriter.SetType(code, ScriptType.Check);
+        Assert.Equal(expected, changed);
+        var read = Read(changed!);
+        Assert.Empty(read.Problems);
+        Assert.Equal((ScriptType.Check, ScriptRun.Analyze), (read.Header.Type, read.Header.Run));
+    }
+
+    [Fact]
+    public void Type_without_files_drops_applies()
+    {
+        const string code = "script {\n  type = \"check\",\n  run = { \"generate\", \"analyze\" },\n  applies = { files = \"*.cs\" },\n  tags = \"a\",\n}";
+        Assert.Equal("script {\n  type = \"model\",\n  tags = \"a\",\n}", ScriptHeaderWriter.SetType(code, ScriptType.Model));
+        Assert.Contains("applies", ScriptHeaderWriter.SetType(code, ScriptType.Template), StringComparison.Ordinal);
+        Assert.Equal(code, ScriptHeaderWriter.SetType(code, ScriptType.Check));
+        Assert.Equal("x()", ScriptHeaderWriter.SetType("x()", ScriptType.Model));
+    }
+
+    [Fact]
+    public void Title_is_quoted_and_removed_when_empty()
+    {
+        const string title = "C:\\правила \"YARP\"\tодин";
+        var changed = ScriptHeaderWriter.SetTitle("-- старое\nx()", title)!;
+        Assert.Equal(title, Read(changed).Header.Title);
+        Assert.Equal("-- старое\nscript { }\nx()", ScriptHeaderWriter.SetTitle(changed, "  "));
+        Assert.Equal("x()", ScriptHeaderWriter.SetTitle("x()", ""));
+    }
+
+    [Fact]
+    public void Tags_are_split_by_comma_and_removed_when_empty()
+    {
+        var tags = ScriptHeaderWriter.Split(" yarp, шлюзы,, YARP ,");
+        Assert.Equal(new[] { "yarp", "шлюзы" }, tags);
+        var changed = ScriptHeaderWriter.SetTags("script {\n  title = \"a\",\n}", tags)!;
+        Assert.Equal("script {\n  title = \"a\",\n  tags = { \"yarp\", \"шлюзы\" },\n}", changed);
+        Assert.Equal("script {\n  title = \"a\",\n}", ScriptHeaderWriter.SetTags(changed, []));
+        Assert.Equal("script { title = \"a\", }", ScriptHeaderWriter.SetTags("script { title = \"a\", tags = \"b\" }", []));
+    }
+
+    [Fact]
+    public void Masks_keep_the_exceptions()
+    {
+        const string code = "script { type = \"check\", applies = { files = \"*.cs\", --[[ кроме ]] except = \"**/obj/**\" } }";
+        var two = ScriptHeaderWriter.SetFiles(code, new[] { "src/**/*.cs", "lib/*.cs" })!;
+        Assert.Equal("script { type = \"check\", applies = { files = { \"src/**/*.cs\", \"lib/*.cs\" }, --[[ кроме ]] except = \"**/obj/**\" } }", two);
+        // все файлы, кроме исключений
+        Assert.Equal(new[] { "**/*" }, Read(ScriptHeaderWriter.SetFiles(code, [])!).Header.Applies!.Files);
+        Assert.Equal("script { type = \"check\", applies = { files = \"*.ts\", except = \"a\" } }",
+            ScriptHeaderWriter.SetFiles("script { type = \"check\", applies = { except = \"a\" } }", new[] { "*.ts" }));
+
+        var added = ScriptHeaderWriter.SetFiles("script { type = \"check\" }", new[] { "*.cs" })!;
+        Assert.Equal("script { type = \"check\", applies = { files = \"*.cs\" } }", added);
+        Assert.Equal("script { type = \"check\", }", ScriptHeaderWriter.SetFiles(added, []));
+        Assert.Equal(new[] { "~a{1,2}" }, ScriptHeaderWriter.SplitMasks("~a{1,2}"));
+        Assert.Equal(new[] { "*.cs", "*.ts" }, ScriptHeaderWriter.SplitMasks("*.cs, *.ts"));
+    }
+
+    [Theory]
+    [InlineData("script { type = \"check\" }", ScriptRun.Generate, true, ScriptRun.Generate | ScriptRun.Analyze)]
+    [InlineData("script { type = \"check\", run = { \"generate\", \"analyze\" } }", ScriptRun.Analyze, true, ScriptRun.Generate)]
+    [InlineData("script { type = \"check\" }", ScriptRun.Analyze, false, ScriptRun.Analyze)]
+    [InlineData("script { type = \"check\", enabled = false }", ScriptRun.Generate, true, ScriptRun.Generate)]
+    [InlineData("script { type = \"check\", enabled = false }", ScriptRun.Analyze, true, ScriptRun.Analyze)]
+    [InlineData("x()", ScriptRun.Generate, false, ScriptRun.Generate)]
+    public void Run_switches_one_moment(string code, ScriptRun click, bool enabled, ScriptRun run)
+    {
+        var read = Read(ScriptHeaderWriter.ToggleRun(code, click)!);
+        Assert.Empty(read.Problems);
+        Assert.Equal((enabled, run), (read.Header.Enabled, read.Header.Run));
+    }
+
+    [Fact]
+    public void Broken_block_is_marked_and_no_field_is_edited()
+    {
+        const string code = "script { title = ";
+        Assert.True(Read(code).Broken);
+        Assert.Null(ScriptHeaderWriter.SetTitle(code, "a"));
+        Assert.Null(ScriptHeaderWriter.SetType(code, ScriptType.Check));
+        Assert.Null(ScriptHeaderWriter.SetTags(code, new[] { "a" }));
+        Assert.Null(ScriptHeaderWriter.SetFiles(code, new[] { "a" }));
+        Assert.Null(ScriptHeaderWriter.ToggleRun(code, ScriptRun.Generate));
+        Assert.True(Read("script { type = \"chek\" }") is { UnknownType: true, Broken: false });
+        Assert.False(Read("script { type = \"check\" }").UnknownType);
+    }
+
     [Fact]
     public void Block_runs_as_a_no_op_and_must_be_first_and_single()
     {
