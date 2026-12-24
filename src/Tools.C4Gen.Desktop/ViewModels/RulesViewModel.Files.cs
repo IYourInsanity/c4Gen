@@ -28,7 +28,7 @@ public sealed partial class RulesViewModel
 
     /// <summary>Ключи выделенных строк дерева. Одна строка — обычный выбор.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPicked), nameof(IsSingle), nameof(PickedText))]
+    [NotifyPropertyChangedFor(nameof(HasPicked), nameof(IsSingle), nameof(PickedText), nameof(IsTemplate))]
     private IReadOnlySet<string> pickedKeys = new HashSet<string>();
 
     /// <summary>Выделенные скрипты; в нескольких группах один скрипт считается один раз.</summary>

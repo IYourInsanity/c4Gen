@@ -40,6 +40,18 @@ public static partial class ScriptFiles
             .Order(Paths).ToList();
     }
 
+    /// <summary>
+    /// Структура для редактора: файл, названный в тексте или черновике, даже если его ещё нет; без ссылки — файл с именем скрипта.
+    /// </summary>
+    public static string? StructureOf(string script, string code)
+    {
+        var folder = Path.GetDirectoryName(script)!;
+        var name = Reference().Matches(code).Select(m => m.Groups["name"].Value).FirstOrDefault();
+        if (name is not null) return name.Any(c => c < 32 || "<>:\"|?*".Contains(c)) ? null : Path.Combine(folder, name);
+        var stem = Path.GetFileNameWithoutExtension(script);
+        return Structures(script).FirstOrDefault(f => Path.GetFileName(f).StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>Перенести скрипты в папку вместе со структурой.</summary>
     public static ScriptOperation Move(IReadOnlyList<string> scripts, string folder)
     {

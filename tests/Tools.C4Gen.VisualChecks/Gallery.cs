@@ -17,6 +17,8 @@ internal sealed class Gallery(string output)
 
     private int layoutErrors;
 
+    public int Count => pages.Count;
+
     public void VerifyLayout()
     {
         if (layoutErrors > 0) throw new InvalidOperationException($"Ошибки компоновки: {layoutErrors}. См. index.html");
@@ -127,6 +129,13 @@ internal sealed class Gallery(string output)
                     var panel = controls.OfType<WrapPanel>().FirstOrDefault(p => p.Name == "picked");
                     Inside(panel, "панель выделенных", 200, 20);
                     if (panel is not null && Descendants(panel).OfType<Button>().Count(b => b.IsVisible && b.ActualWidth > 30) != 4) LayoutError($"{id} · на панели не все действия");
+                }
+                if (name == "rules-structure")
+                {
+                    var tabs = controls.OfType<ListBox>().FirstOrDefault(l => l.Name == "editorTabs");
+                    Inside(tabs, "вкладки шаблона", 300, 24);
+                    if (tabs is not null && Descendants(tabs).OfType<ListBoxItem>().Any(i => i.TranslatePoint(new Point(i.ActualWidth, 0), surface).X > width)) LayoutError($"{id} · вкладка шаблона за краем окна");
+                    Inside(controls.OfType<Button>().FirstOrDefault(b => b.Name == "newFile"), "кнопка «Файл из шаблона»", 120, 24);
                 }
                 if (name == "rules-error" && !controls.OfType<TextBlock>().Any(t => t.Text == rules.HeaderProblem && t.ActualHeight > 0))
                     LayoutError($"{id} · не видно ошибки метаданных");

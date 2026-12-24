@@ -57,7 +57,7 @@ internal static class Program
                         await Run(window, root, gallery);
                         await HelpChecks.Run(window, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 105 PNG");
+                        Console.WriteLine($"Acme: {gallery.Count} PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -417,6 +417,7 @@ internal static class Program
         await gallery.Capture(window, "rules-error");
 
         await CheckRuleOperations(window, rules, dir, gallery);
+        await CheckTemplates(window, vm, root, dir, gallery);
 
         for (var i = 0; i < 38; i++)
             Write($"{new[] { "billing", "contracts", "frontend", "identity", "quality", "search" }[i % 6]}/script-{i:00}.lua",
@@ -508,6 +509,119 @@ internal static class Program
         File.Delete(Path.Combine(dir, "messaging", "handler.cs.tpl"));
         rules.RefreshCommand.Execute(null);
         rules.SelectedRow = Row("messaging/broken.lua");
+        await Idle();
+    }
+
+    /// <summary>v84: структура шаблона на второй вкладке редактора и создание файла через форму.</summary>
+    private static async Task CheckTemplates(MainWindow window, MainViewModel vm, string root, string dir, Gallery gallery)
+    {
+        static void Fail(string message) => throw new InvalidOperationException("Шаблоны: " + message);
+        async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var rules = vm.Rules;
+        var script = Path.Combine(dir, "messaging", "integration-handler.lua");
+        var structure = Path.Combine(dir, "messaging", "integration-handler.cs.tpl");
+        File.WriteAllText(script, """
+            script {
+              title = "Обработчик интеграционного события",
+              type = "template",
+              applies = { files = "src/Services/**/*Handler.cs" },
+              tags = { "wolverine", "события" },
+            }
+            template {
+              path = "{{project_dir}}/{{event}}Handler.cs",
+              text = file "integration-handler.cs.tpl",
+              parts = { usings = "using System.Threading.Tasks;", namespace = "Acme.History.Api", body = "// TODO" },
+            }
+            """);
+        const string body = "{{...usings}}\n\nnamespace {{...namespace}};\n\npublic sealed class {{event}}Handler\n{\n    public async Task Handle({{event}} message{{...deps}})\n    {\n        {{...body}}\n    }\n}\n";
+        void Open()
+        {
+            rules.RefreshCommand.Execute(null);
+            rules.SelectedRow = rules.Rows.FirstOrDefault(r => r.File?.Label == "messaging/integration-handler.lua") ?? throw new InvalidOperationException("Шаблоны: скрипта нет в дереве");
+        }
+        ICSharpCode.AvalonEdit.TextEditor Editor() => Gallery.Descendants(window).OfType<ICSharpCode.AvalonEdit.TextEditor>().Single(t => t.IsVisible);
+
+        // файла структуры ещё нет: вкладка есть, файл создаёт сохранение
+        Open();
+        await Idle();
+        if (!rules.HasStructure || rules.EditorTab != 0 || !rules.IsTemplate || rules.IsDirty) Fail("нет вкладки структуры");
+        rules.EditorTab = 1;
+        await Idle();
+        Editor().Text = body;
+        if (rules.StructureText != body || !rules.IsDirty || File.Exists(structure) || rules.Changes.Single().Key != "integration-handler.cs.tpl") Fail("черновик структуры");
+        rules.SaveCommand.Execute(null);
+        await Idle();
+        if (rules.IsDirty || !File.Exists(structure) || File.ReadAllText(structure) != body || rules.EditorTab != 1) Fail("структура не сохранилась: " + rules.Status);
+        await gallery.Capture(window, "rules-structure");
+
+        // у файлов один черновик, но пишутся и отменяются они отдельно
+        rules.ScriptTitle = "Обработчик события";
+        Editor().Document.Insert(0, "// шапка\n");
+        if (rules.Changes.Count != 2) Fail($"изменено файлов {rules.Changes.Count}, а не 2");
+        ((IUnsavedSource)rules).Revert();
+        await Idle();
+        if (rules.IsDirty || rules.StructureText != body || Editor().Text != body) Fail("правки не отменились");
+
+        // поиск находит строку структуры и открывает её вкладку
+        rules.EditorTab = 0;
+        rules.Search = "sealed";
+        await Idle();
+        if (rules.Rows.SingleOrDefault(r => !r.IsFolder) is not { InStructure: true, Line: 5 } hit) throw new InvalidOperationException("Шаблоны: поиск не нашёл строку структуры");
+        rules.SelectedRow = hit;
+        await Idle();
+        if (rules.EditorTab != 1 || !Editor().SelectedText.Contains("sealed", StringComparison.Ordinal)) Fail("поиск не открыл строку структуры");
+        rules.ClearFiltersCommand.Execute(null);
+        await Idle();
+
+        using var form = rules.NewForm()!;
+        var dialog = new Tools.C4Gen.Desktop.Views.TemplateFileDialog(form, root, "integration-handler", exact: true);
+        // Canvas, как у остальных окон: размер не ограничен виртуальным монитором CI
+        var surface = (FrameworkElement)dialog.Content;
+        dialog.Content = null;
+        ((Panel)surface).Background ??= dialog.Background;
+        dialog.Content = new Canvas { Children = { surface } };
+        dialog.Show();
+        try
+        {
+            for (var i = 0; i < 200 && form.Templates.Count == 0 && form.Tone != "error"; i++) await Task.Delay(50);
+            TemplateField Field(string name) => form.Required.Concat(form.Optional).SingleOrDefault(f => f.Name == name) ?? throw new InvalidOperationException($"Шаблоны: в форме нет поля {name}. {form.Message}");
+            if (form.CanCreate || form.Tone != "warn" || form.Required.Count != 2 || form.Optional.Count != 4) Fail("пустая форма: " + form.Message);
+            Field("project").Value = "Acme.History.Api";
+            Field("event").Value = "PaymentCreated";
+            await form.Planning;
+            if (form.CanCreate || form.Tone != "error") Fail("существующий файл можно создать: " + form.Message);
+            Field("event").Value = "PaymentRefunded";
+            await form.Planning;
+            if (!form.CanCreate || form.FilePath != "src/Services/History/Acme.History.Api/PaymentRefundedHandler.cs") Fail($"{form.FilePath}: {form.Message}");
+            var target = Path.Combine(root, form.FilePath);
+            if (File.Exists(target)) Fail("файл записан до кнопки");
+            foreach (var (width, height) in new[] { (1000, 600), (820, 460) })
+            {
+                var margin = surface.Margin;
+                surface.Width = width - margin.Left - margin.Right;
+                surface.Height = height - margin.Top - margin.Bottom;
+                dialog.Width = width + 40;
+                dialog.Height = height + 60;
+                await Idle();
+                dialog.UpdateLayout();
+                foreach (var (what, element, min) in new (string, FrameworkElement, double)[] { ("кнопка", dialog.accept, 120), ("предпросмотр", dialog.preview, 300), ("поля", dialog.requiredFields, 250), ("путь", dialog.path, 300) })
+                    if (element.ActualWidth < min || element.ActualHeight < 18 || element.TranslatePoint(new Point(element.ActualWidth, 0), surface).X > surface.ActualWidth + 1)
+                        gallery.LayoutError($"template-form-{width}x{height} · {what}: {element.ActualWidth:F0} × {element.ActualHeight:F0}");
+                gallery.CaptureElement(surface, $"template-form-{width}x{height}");
+            }
+            if (dialog.preview.Text != form.Text || !form.Text.Contains("class PaymentRefundedHandler", StringComparison.Ordinal)) Fail("предпросмотр: " + form.Text);
+            if (!await form.CreateAsync() || File.ReadAllText(target) != form.Text) Fail("файл не создан: " + form.Message);
+            if (await rules.NewForm()!.CreateAsync()) Fail("незаполненная форма создала файл");
+            File.Delete(target);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+        File.Delete(script);
+        File.Delete(structure);
+        rules.RefreshCommand.Execute(null);
+        rules.SelectedRow = rules.Rows.First(r => r.File?.Label == "messaging/broken.lua");
         await Idle();
     }
 

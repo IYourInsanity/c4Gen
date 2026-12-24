@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using ICSharpCode.AvalonEdit;
 using Tools.C4Gen.Desktop.ViewModels;
 
 namespace Tools.C4Gen.Desktop.Views;
@@ -10,7 +11,6 @@ namespace Tools.C4Gen.Desktop.Views;
 public partial class RulesView : UserControl
 {
     private RulesViewModel? rules;
-    private bool syncing;
 
     public RulesView()
     {
@@ -35,57 +35,80 @@ public partial class RulesView : UserControl
     {
         rules = model;
         ruleEditor.SyntaxHighlighting = LuaHighlighting.Get();
-        ruleEditor.Options.ConvertTabsToSpaces = true;
-        ruleEditor.Options.IndentationSize = 2;
-        ruleEditor.Options.HighlightCurrentLine = true;
-        ruleEditor.Options.EnableHyperlinks = false;
-        ruleEditor.TextArea.SelectionBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x7E, 0x57, 0xC2));
-        ruleEditor.TextArea.Caret.CaretBrush = Brushes.White;
-        ruleEditor.Text = model.Text;
+        Connect(ruleEditor, model, nameof(RulesViewModel.Text), () => model.Text, text => model.Text = text);
         RuleCompletion.Attach(ruleEditor);
         ruleEditor.TextArea.TextView.LineTransformers.Add(new RuleErrorHighlight(() => model.ErrorLine));
+        Connect(structureEditor, model, nameof(RulesViewModel.StructureText), () => model.StructureText, text => model.StructureText = text);
+        structureEditor.TextArea.TextView.LineTransformers.Add(new TemplateMarks());
 
-        ruleEditor.TextChanged += (_, _) =>
+        void ShowTab()
         {
-            if (syncing) return;
-            syncing = true;
-            model.Text = ruleEditor.Text;
-            syncing = false;
-        };
+            // Hidden, а не Collapsed: у скрытого редактора остаётся размер, и переход к строке работает сразу
+            ruleEditor.Visibility = model.EditorTab == 0 ? Visibility.Visible : Visibility.Hidden;
+            structureEditor.Visibility = model.EditorTab == 1 ? Visibility.Visible : Visibility.Hidden;
+        }
+        void ShowLanguage() => structureEditor.SyntaxHighlighting = CodeHighlighting.For(model.StructureFile);
+        ShowTab();
+        ShowLanguage();
         model.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(RulesViewModel.ErrorLine)) ruleEditor.TextArea.TextView.Redraw();
-            if (e.PropertyName != nameof(RulesViewModel.Text) || syncing || ruleEditor.Text == model.Text) return;
-            syncing = true;
-            if (model.IsLoadingText)
-            {
-                ruleEditor.Text = model.Text;
-                ruleEditor.ScrollToHome();
-            }
-            else ReplaceChanged(model.Text);
-            syncing = false;
+            if (e.PropertyName == nameof(RulesViewModel.EditorTab)) ShowTab();
+            if (e.PropertyName == nameof(RulesViewModel.StructurePath)) ShowLanguage();
         };
         model.TreeUpdated += RestoreSelection;
         model.GoToLineRequested += (line, focus) =>
         {
-            var document = ruleEditor.Document;
+            var editor = model.EditorTab == 1 ? structureEditor : ruleEditor;
+            var document = editor.Document;
             var target = document.GetLineByNumber(Math.Clamp(line, 1, document.LineCount));
-            ruleEditor.ScrollToLine(target.LineNumber);
-            ruleEditor.Select(target.Offset, target.Length);
-            if (focus) ruleEditor.Focus();
+            editor.ScrollToLine(target.LineNumber);
+            editor.Select(target.Offset, target.Length);
+            if (focus) editor.Focus();
+        };
+    }
+
+    private static void Connect(TextEditor editor, RulesViewModel model, string property, Func<string> get, Action<string> set)
+    {
+        var syncing = false;
+        editor.Options.ConvertTabsToSpaces = true;
+        editor.Options.IndentationSize = 2;
+        editor.Options.HighlightCurrentLine = true;
+        editor.Options.EnableHyperlinks = false;
+        editor.TextArea.SelectionBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x7E, 0x57, 0xC2));
+        editor.TextArea.Caret.CaretBrush = Brushes.White;
+        editor.Text = get();
+        editor.TextChanged += (_, _) =>
+        {
+            if (syncing) return;
+            syncing = true;
+            set(editor.Text);
+            syncing = false;
+        };
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != property || syncing || editor.Text == get()) return;
+            syncing = true;
+            if (model.IsLoadingText)
+            {
+                editor.Text = get();
+                editor.ScrollToHome();
+            }
+            else ReplaceChanged(editor, get());
+            syncing = false;
         };
     }
 
     /// <summary>Правка из полей свойств: заменяется только изменённое место, поэтому Ctrl+Z и прокрутка сохраняются.</summary>
-    private void ReplaceChanged(string text)
+    private static void ReplaceChanged(TextEditor editor, string text)
     {
-        var old = ruleEditor.Text;
+        var old = editor.Text;
         var limit = Math.Min(old.Length, text.Length);
         var start = 0;
         while (start < limit && old[start] == text[start]) start++;
         var end = 0;
         while (end < limit - start && old[old.Length - 1 - end] == text[text.Length - 1 - end]) end++;
-        ruleEditor.Document.Replace(start, old.Length - start - end, text[start..^end]);
+        editor.Document.Replace(start, old.Length - start - end, text[start..^end]);
     }
 
     private void OpenHelp(object sender, RoutedEventArgs e) => (DataContext as MainViewModel)?.HelpCommand.Execute(null);

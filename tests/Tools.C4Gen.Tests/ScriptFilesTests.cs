@@ -162,4 +162,22 @@ public class ScriptFilesTests
         else Assert.Contains(problem, RuleNames.FolderProblem(folder), StringComparison.Ordinal);
         Assert.Equal("a/b", RuleNames.NormalizeFolder(" /a\\b/ "));
     }
+
+    [Fact]
+    public void Structure_for_the_editor_follows_the_draft()
+    {
+        using var dir = new TempDir();
+        var handler = dir.Write("handler.lua", Handler);
+        var own = dir.Write("handler.cs.tpl", "class {{name}}");
+        dir.Write("handler.v2.lua", "-- другой скрипт");
+        dir.Write("handler.v2.cs.tpl", "class");
+
+        Assert.Equal(own, ScriptFiles.StructureOf(handler, Handler));
+        // файла ещё нет: его создаст сохранение
+        Assert.Equal(Full(dir, "new.ts.tpl"), ScriptFiles.StructureOf(handler, "template { text = file \"new.ts.tpl\" }"));
+        // недописанная ссылка и её отсутствие — файл с именем скрипта, но не чужой
+        Assert.Equal(own, ScriptFiles.StructureOf(handler, "template { text = file \"new"));
+        Assert.Null(ScriptFiles.StructureOf(handler, "template { text = file \"a:b.tpl\" }"));
+        Assert.Null(ScriptFiles.StructureOf(dir.Write("grpc.lua", "show(1)"), "show(1)"));
+    }
 }

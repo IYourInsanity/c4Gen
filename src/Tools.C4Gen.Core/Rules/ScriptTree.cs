@@ -10,7 +10,8 @@ public enum ScriptState { Any, Off, Problems }
 public enum ScriptIssue { None, Warning, Error }
 
 /// <param name="Path">Путь от папки правил через «/».</param>
-public sealed record ScriptItem(string Path, ScriptHeader Header, string Code, ScriptIssue Issue = ScriptIssue.None);
+/// <param name="Structure">Текст файла структуры у шаблона: поиск идёт и по нему.</param>
+public sealed record ScriptItem(string Path, ScriptHeader Header, string Code, ScriptIssue Issue = ScriptIssue.None, string Structure = "");
 
 /// <param name="Text">Имя, папка, название, метка или строка скрипта. Без учёта регистра.</param>
 public sealed record ScriptQuery(string Text = "", ScriptType? Type = null, ScriptState State = ScriptState.Any, ScriptGroup Group = ScriptGroup.Folder);
@@ -21,8 +22,9 @@ public sealed record ScriptQuery(string Text = "", ScriptType? Type = null, Scri
 /// <param name="HasError">В группе есть включённый скрипт с ошибкой.</param>
 /// <param name="Line">Строка скрипта, где найден текст поиска (с 1); 0 — совпало имя, название или метка.</param>
 /// <param name="LineText">Найденная строка, обрезанная вокруг совпадения.</param>
+/// <param name="InStructure">Строка найдена в файле структуры, а не в скрипте.</param>
 public sealed record ScriptTreeRow(int Depth, string Key, string Title, ScriptItem? Item = null, bool Expanded = false, int Count = 0,
-    bool HasError = false, int Line = 0, string LineText = "");
+    bool HasError = false, int Line = 0, string LineText = "", bool InStructure = false);
 
 /// <param name="Shown">Сколько скриптов прошло поиск и фильтры, включая скрытые в свёрнутых папках.</param>
 /// <param name="Groups">Ключи всех групп: «Свернуть все».</param>
@@ -77,7 +79,7 @@ public static class ScriptTree
 
     private static string FolderKey(string folder) => $"{ScriptGroup.Folder}:{folder}";
 
-    private sealed record Hit(ScriptItem Item, int Line, string LineText);
+    private sealed record Hit(ScriptItem Item, int Line, string LineText, bool InStructure = false);
 
     private sealed record Output(IReadOnlySet<string> Collapsed, bool OpenAll)
     {
@@ -97,7 +99,7 @@ public static class ScriptTree
         }
 
         public void AddItem(Hit hit, int depth, string group, string title) =>
-            Rows.Add(new ScriptTreeRow(depth, group + "|" + hit.Item.Path, title, hit.Item, Line: hit.Line, LineText: hit.LineText));
+            Rows.Add(new ScriptTreeRow(depth, group + "|" + hit.Item.Path, title, hit.Item, Line: hit.Line, LineText: hit.LineText, InStructure: hit.InStructure));
     }
 
     /// <summary>Сначала вложенные папки, потом файлы самой папки.</summary>
@@ -152,8 +154,13 @@ public static class ScriptTree
     {
         bool Has(string value) => value.Contains(text, StringComparison.OrdinalIgnoreCase);
         if (text.Length == 0 || Has(item.Path) || Has(item.Header.Title) || item.Header.Tags.Any(Has)) return new Hit(item, 0, "");
+        return Find(item, item.Code, text, inStructure: false) ?? Find(item, item.Structure, text, inStructure: true);
+    }
+
+    private static Hit? Find(ScriptItem item, string source, string text, bool inStructure)
+    {
         var number = 0;
-        foreach (var raw in item.Code.Split('\n'))
+        foreach (var raw in source.Split('\n'))
         {
             number++;
             var line = raw.Trim();
@@ -161,7 +168,7 @@ public static class ScriptTree
             if (at < 0) continue;
             var from = at > LineLead * 2 ? at - LineLead : 0;
             var length = Math.Min(line.Length - from, Math.Max(LineLength, at - from + text.Length));
-            return new Hit(item, number, (from > 0 ? "…" : "") + line.Substring(from, length));
+            return new Hit(item, number, (from > 0 ? "…" : "") + line.Substring(from, length), inStructure);
         }
         return null;
     }

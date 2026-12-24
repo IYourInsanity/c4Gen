@@ -13,6 +13,8 @@
   <UserControl.Resources>
     <!-- действия со скриптом: правый клик в дереве и «⋯» над кодом. DataContext — RulesViewModel -->
     <ContextMenu x:Key="ScriptMenu" x:Shared="False">
+      <MenuItem Header="Создать файл по шаблону…" Command="{Binding NewFileCommand}" CommandParameter="current" IsEnabled="{Binding IsTemplate}" />
+      <Separator />
       <MenuItem Header="Проверить" InputGestureText="Ctrl+Enter" Command="{Binding TestFileCommand}" IsEnabled="{Binding IsSingle}" />
       <MenuItem Header="Включить или выключить" Command="{Binding ToggleEnabledCommand}" IsEnabled="{Binding IsSingle}" />
       <Separator />
@@ -121,6 +123,8 @@
             <DockPanel>
               <Ellipse DockPanel.Dock="Right" Width="7" Height="7" Margin="6,0,0,0" VerticalAlignment="Center" Fill="{StaticResource C.Accent}"
                        ToolTip="Текст изменён, не сохранён" Visibility="{Binding File.HasChanges, Converter={StaticResource BoolToVis}}" />
+              <TextBlock DockPanel.Dock="Right" Text="{Binding File.StructureMark}" ToolTip="Структура кода: файл рядом со скриптом" FontFamily="{StaticResource F.Mono}" FontSize="11"
+                         Foreground="{StaticResource C.TextMuted}" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="{Binding File.HasStructure, Converter={StaticResource BoolToVis}}" />
               <TextBlock v:Highlight.Text="{Binding Title}" v:Highlight.Query="{Binding Query}" ToolTip="{Binding File.Name}"
                          TextTrimming="CharacterEllipsis" FontFamily="{StaticResource F.Mono}" FontSize="13">
                 <TextBlock.Style>
@@ -187,6 +191,8 @@
                 Visibility="{Binding CanUndo, Converter={StaticResource BoolToVis}}" />
         <Button Style="{StaticResource OutlinedPill}" Command="{Binding CancelCommand}" Content="Отменить" Margin="0,0,8,0"
                 Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
+        <Button x:Name="newFile" Style="{StaticResource OutlinedPill}" Command="{Binding NewFileCommand}" Content="Файл из шаблона…" Margin="0,0,8,0" IsEnabled="{Binding CanEdit}"
+                ToolTip="Создать файл с кодом по шаблону: путь и текст видны до записи" />
         <Button Style="{StaticResource OutlinedPill}" Command="{Binding TestAllCommand}"
                 ToolTip="Как c4gen rules test: анализ из кэша фактов, ничего не пишет">
           <StackPanel Orientation="Horizontal">
@@ -346,6 +352,7 @@
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
               <RowDefinition Height="*" MinHeight="110" />
               <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
@@ -413,9 +420,26 @@
               </StackPanel>
             </Border>
 
-            <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="0" IsEnabled="{Binding HasFile}">
+            <!-- шаблон: два файла, у каждого своя история отмены -->
+            <DockPanel Grid.Row="2" Margin="0,0,0,6" Visibility="{Binding HasStructure, Converter={StaticResource BoolToVis}}">
+              <ListBox x:Name="editorTabs" DockPanel.Dock="Left" Style="{StaticResource ChipList}" ItemContainerStyle="{StaticResource SmallChip}" SelectedIndex="{Binding EditorTab}" AutomationProperties.Name="Файл шаблона">
+                <ListBoxItem Content="{Binding RulesTab}" />
+                <ListBoxItem Content="{Binding StructureTab}" />
+              </ListBox>
+              <TextBlock Text="{Binding StructureHint}" ToolTip="{Binding StructureHint}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="6,0,0,4" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+
+            <Border Grid.Row="3" Style="{StaticResource Panel}" Padding="0" IsEnabled="{Binding HasFile}">
               <Grid>
                 <ae:TextEditor x:Name="ruleEditor" ShowLineNumbers="True" FontFamily="{StaticResource F.Mono}" FontSize="13"
+                               Background="{StaticResource C.Code}" Foreground="{StaticResource C.Text}" LineNumbersForeground="{StaticResource C.TextMuted}"
+                               HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="6,4">
+                  <ae:TextEditor.InputBindings>
+                    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+                    <KeyBinding Gesture="Ctrl+Enter" Command="{Binding TestFileCommand}" />
+                  </ae:TextEditor.InputBindings>
+                </ae:TextEditor>
+                <ae:TextEditor x:Name="structureEditor" Visibility="Hidden" ShowLineNumbers="True" FontFamily="{StaticResource F.Mono}" FontSize="13"
                                Background="{StaticResource C.Code}" Foreground="{StaticResource C.Text}" LineNumbersForeground="{StaticResource C.TextMuted}"
                                HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="6,4">
                   <ae:TextEditor.InputBindings>
@@ -429,7 +453,7 @@
               </Grid>
             </Border>
 
-            <Expander Grid.Row="3" IsExpanded="{Binding Expanded}" Margin="0,6,0,0">
+            <Expander Grid.Row="4" IsExpanded="{Binding Expanded}" Margin="0,6,0,0">
               <Expander.Header>
                 <ListBox Style="{StaticResource ChipList}" SelectedIndex="{Binding ResultTab}">
                   <ListBoxItem Content="Результат" />

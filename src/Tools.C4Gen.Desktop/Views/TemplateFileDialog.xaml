@@ -1,0 +1,93 @@
+<!-- «Файл из шаблона» (v84, макет 31): слева значения, справа путь и текст до записи. DataContext — TemplateForm -->
+<Window x:ClassModifier="internal" x:Class="Tools.C4Gen.Desktop.Views.TemplateFileDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Tools.C4Gen.Desktop.ViewModels"
+        xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
+        Title="Файл из шаблона" Width="1040" Height="640" MinWidth="820" MinHeight="460" WindowStartupLocation="CenterOwner"
+        Background="{StaticResource C.Bg}" Foreground="{StaticResource C.Text}" TextElement.Foreground="{StaticResource C.Text}"
+        FontFamily="{StaticResource F.Ui}" ShowInTaskbar="False">
+  <DockPanel x:Name="root" Margin="20">
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button Content="Отмена" IsCancel="True" Style="{StaticResource TextButton}" Margin="0,0,10,0" />
+        <Button x:Name="accept" Content="Создать и открыть" Style="{StaticResource PrimaryPill}" IsEnabled="{Binding CanCreate}" Click="Create" />
+      </StackPanel>
+      <TextBlock Text="Правила шаблона проверяются отдельно, в «Качестве»." Style="{StaticResource Hint}" VerticalAlignment="Center" />
+    </DockPanel>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="360" />
+        <ColumnDefinition Width="18" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <DockPanel IsEnabled="{Binding CanEdit}">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <TextBlock Text="Шаблон" Style="{StaticResource Hint}" />
+          <ComboBox x:Name="templates" FontSize="13" Margin="0,4,0,0" ItemsSource="{Binding Templates}" SelectedItem="{Binding Selected}" DisplayMemberPath="Label"
+                    AutomationProperties.Name="Шаблон" />
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,0,8,0">
+            <ItemsControl x:Name="requiredFields" ItemsSource="{Binding Required}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:TemplateField}">
+                  <StackPanel Margin="0,0,0,8">
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource Hint}" />
+                    <DockPanel Margin="0,4,0,0">
+                      <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Выбрать…" Padding="8,4" Margin="6,0,0,0" Click="PickFolder"
+                              ToolTip="Папка внутри профиля" Visibility="{Binding IsFolder, Converter={StaticResource BoolToVis}}" />
+                      <TextBox Style="{StaticResource FieldMono}" Padding="8,6" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Name}" />
+                    </DockPanel>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Visibility="{Binding HasOptional, Converter={StaticResource BoolToVis}}">
+              <Border Height="1" Background="{StaticResource C.Outline}" Margin="0,2,0,8" />
+              <TextBlock Text="Свободные места, можно оставить как есть" Style="{StaticResource Hint}" Margin="0,0,0,8" />
+              <ItemsControl x:Name="optionalFields" ItemsSource="{Binding Optional}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:TemplateField}">
+                    <StackPanel Margin="0,0,0,8">
+                      <TextBlock Text="{Binding Label}" Style="{StaticResource Hint}" />
+                      <TextBox Style="{StaticResource FieldArea}" Padding="8,6" Margin="0,4,0,0" MaxHeight="120" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                               AutomationProperties.Name="{Binding Name}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+      <DockPanel Grid.Column="2">
+        <TextBox x:Name="path" DockPanel.Dock="Top" Text="{Binding FilePath, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent"
+                 Foreground="{StaticResource C.Text}" FontFamily="{StaticResource F.Mono}" FontSize="12" MinHeight="22" Margin="0,0,0,6" AutomationProperties.Name="Путь файла" />
+        <TextBlock x:Name="message" DockPanel.Dock="Bottom" Text="{Binding Message}" TextWrapping="Wrap" FontSize="13" MinHeight="18" Margin="0,8,0,0">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Foreground" Value="{StaticResource C.TextSoft}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Tone}" Value="ok">
+                  <Setter Property="Foreground" Value="{StaticResource C.StatusOk}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="warn">
+                  <Setter Property="Foreground" Value="{StaticResource C.SevWarning}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="error">
+                  <Setter Property="Foreground" Value="{StaticResource C.Error}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+        <Border Style="{StaticResource Panel}" Padding="0">
+          <ae:TextEditor x:Name="preview" IsReadOnly="True" ShowLineNumbers="True" FontFamily="{StaticResource F.Mono}" FontSize="13"
+                         Background="{StaticResource C.Code}" Foreground="{StaticResource C.Text}" LineNumbersForeground="{StaticResource C.TextMuted}"
+                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="6,4" AutomationProperties.Name="Текст файла" />
+        </Border>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</Window>
