@@ -83,7 +83,7 @@ internal static class Worker
                 case "acceptquality" or "clearquality":
                     Send(AcceptQuality(id, cmd, request));
                     break;
-                case "generate" or "check" or "explain" or "scaffold" or "analyze" or "rules":
+                case "generate" or "check" or "explain" or "scaffold" or "analyze" or "rules" or "template":
                     tasks.RemoveAll(t => t.IsCompleted);
                     tasks.Add(Task.Run(() => Execute(id, cmd, request)));
                     break;
@@ -121,6 +121,11 @@ internal static class Worker
                     _ => AnalyzerMode.InProcess,
                 },
             };
+            if (cmd == "template")
+            {
+                Send(Commands.TemplateRequest(id, options, request, cts.Token));
+                return;
+            }
             // правила: проверка без записи, отчёт по файлам; факты — снимок для панели «Факты»
             Tools.C4Gen.Rules.RulesRun? rulesRun = null;
             var rulesMode = request["mode"]?.GetValue<string>() ?? "test";

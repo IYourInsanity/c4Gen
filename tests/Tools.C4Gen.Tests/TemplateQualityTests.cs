@@ -167,6 +167,77 @@ public class TemplateQualityTests : IDisposable
         Assert.False(Assert.Single(second.Findings, f => f.RuleId == Id).IsNew);
     }
 
+    [Fact]
+    public async Task Template_new_dry_run_and_write_match_and_never_overwrite()
+    {
+        dir.Write(Folder + "integration-handler.lua", Script.Replace("text =", "path='src/{{event}}Handler.cs', text ="));
+        var args = new[] { "template", "new", "integration-handler", "--event", "Refunded", "--namespace", "Acme" };
+        var file = Path.Combine(dir.Path, "src", "RefundedHandler.cs");
+        var preview = await Cli(0, [.. args, "--dry-run"]);
+        Assert.False(File.Exists(file));
+        await Cli(1, [.. args, "--force"]);
+        await Cli(1, [.. args, "--typo", "x"]);
+        Assert.False(File.Exists(file));
+        await Cli(0, args);
+        var text = File.ReadAllText(file);
+        Assert.Contains("namespace Acme;", text);
+        Assert.Contains("RefundedHandler", text);
+        Assert.EndsWith(text, preview);
+        await Cli(1, args);
+        Assert.Equal(text, File.ReadAllText(file));
+        Assert.Single(Check().Findings, f => f.RuleId == Id);
+    }
+
+    [Fact]
+    public async Task Worker_lists_plans_and_writes_on_acme_without_trusting_client_paths()
+    {
+        using var acme = Fixture.Copy("Acme");
+        acme.Write(Folder + "integration-handler.lua", Script.Replace("text =",
+            "path='{{project_dir}}/{{event}}Handler.cs', rules={{id='todo',require='Publish('}}, text ="));
+        acme.Write(Folder + "handler.cs.tpl", Mask);
+        using var process = Process.Start(new ProcessStartInfo("dotnet")
+        {
+            ArgumentList = { CliPath, "worker" }, RedirectStandardInput = true, RedirectStandardOutput = true,
+            StandardInputEncoding = new System.Text.UTF8Encoding(false), StandardOutputEncoding = System.Text.Encoding.UTF8,
+            UseShellExecute = false
+        })!;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        async Task<JsonElement> Request(string mode)
+        {
+            await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new
+            {
+                id = "83", cmd = "template", mode, inputs = new[] { acme.Path }, name = "integration-handler",
+                values = new { @event = "Refunded", project = "Acme.History.Api", @namespace = "Acme" },
+                path = "other.cs", text = "other"
+            }));
+            var line = await process.StandardOutput.ReadLineAsync(timeout.Token);
+            var result = JsonSerializer.Deserialize<JsonElement>(line!);
+            Assert.True(result.GetProperty("type").GetString() == "template", line);
+            return result;
+        }
+        try
+        {
+            await process.StandardOutput.ReadLineAsync(timeout.Token);
+            var list = await Request("list");
+            Assert.Contains(list.GetProperty("templates").EnumerateArray(), t => t.GetProperty("name").GetString() == "integration-handler");
+            var plan = await Request("plan");
+            Assert.Empty(plan.GetProperty("problems").EnumerateArray());
+            const string relative = "src/Services/History/Acme.History.Api/RefundedHandler.cs";
+            Assert.Equal(relative, plan.GetProperty("path").GetString());
+            var target = Path.Combine(acme.Path, relative);
+            Assert.False(File.Exists(target));
+            Assert.True((await Request("write")).GetProperty("written").GetBoolean());
+            Assert.Equal(plan.GetProperty("text").GetString(), File.ReadAllText(target));
+            Assert.False(File.Exists(Path.Combine(acme.Path, "other.cs")));
+            Assert.False((await Request("write")).GetProperty("written").GetBoolean());
+        }
+        finally
+        {
+            process.StandardInput.Close();
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
+    }
+
     private static string CliPath => Fixture.RepoPath("src", "Tools.C4Gen.Cli", "bin",
         typeof(TemplateQualityTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration,
         "net10.0", "c4gen.dll");

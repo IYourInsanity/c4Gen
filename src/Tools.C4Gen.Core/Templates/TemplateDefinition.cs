@@ -5,11 +5,45 @@ using Tools.C4Gen.Rules;
 
 namespace Tools.C4Gen.Templates;
 
-internal sealed record TemplateDefinition(string FileName, string Text, LanguageProfile Language, List<Token> Pattern)
+public sealed class TemplateDefinition
 {
-    internal required RuleFile Script { get; init; }
-    internal required RuleLimits Limits { get; init; }
-    internal required RuleSnapshot Snapshot { get; init; }
+    internal string FileName { get; }
+    internal string Text { get; }
+    internal LanguageProfile Language { get; }
+    internal List<Token> Pattern { get; }
+    internal RuleFile Script { get; }
+    internal RuleLimits Limits { get; }
+    internal RuleSnapshot Snapshot { get; }
+    internal string? OutputPath { get; private set; }
+    internal Dictionary<string, string> Parts { get; } = [];
+
+    private TemplateDefinition(string name, string text, LanguageProfile language, RuleFile script,
+        RuleLimits limits, RuleSnapshot snapshot, CancellationToken ct)
+    {
+        FileName = name;
+        Text = text;
+        Language = language;
+        Pattern = new TemplateLexer(text, language, true, ct).Read();
+        Script = script;
+        Limits = limits;
+        Snapshot = snapshot;
+    }
+
+    private void ReadOutput(Table spec)
+    {
+        if (!spec.Get("path").IsNil()) OutputPath = QualityLua.Required(spec, "path");
+        var parts = spec.Get("parts");
+        if (parts.IsNil()) return;
+        if (parts.Type != DataType.Table) throw new ScriptRuntimeException("parts: нужна таблица");
+        foreach (var pair in parts.Table.Pairs)
+        {
+            if (pair.Key.Type != DataType.String || pair.Value.Type != DataType.String ||
+                !Pattern.Any(token => token.Gap == pair.Key.String))
+                throw new ScriptRuntimeException("parts: укажите имя свободного места и строку");
+            Parts.Add(pair.Key.String, pair.Value.String);
+        }
+    }
+
     internal List<TemplateRule> Rules { get; } = [];
 
     internal static string Name(RuleRunner.RuleFileInfo script) => Path.GetFileNameWithoutExtension(script.FullPath);
@@ -78,8 +112,7 @@ internal sealed record TemplateDefinition(string FileName, string Text, Language
                 if (info.Length > limits.MaxFileBytes)
                     throw new ScriptRuntimeException($"file: «{name}» превышает лимит размера");
                 string text = File.ReadAllText(path);
-                loaded = new TemplateDefinition(name, text, language, new TemplateLexer(text, language, true, ct).Read())
-                    { Script = script, Limits = limits, Snapshot = snapshot };
+                loaded = new TemplateDefinition(name, text, language, script, limits, snapshot, ct);
                 return DynValue.NewString(loaded.Text);
             }, "file"));
 
@@ -89,6 +122,7 @@ internal sealed record TemplateDefinition(string FileName, string Text, Language
                 if (args.Count != 1 || args[0].Type != DataType.Table || loaded is null ||
                     args[0].Table.Get("text").String != loaded.Text)
                     throw new ScriptRuntimeException("template: укажите text = file \"имя\"");
+                loaded.ReadOutput(args[0].Table);
                 loaded.Rules.AddRange(TemplateRule.Parse(args[0].Table.Get("rules"), loaded, ct));
                 declared = true;
                 return DynValue.Nil;

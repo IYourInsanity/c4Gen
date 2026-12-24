@@ -297,6 +297,37 @@ public sealed class {{event}}Handler
 - Шаблон сравнивает лексемы. Для регулярных выражений и текста JSX применяются эвристики. Проверка не компилирует код.
 - Чтобы отключить проверку, добавьте `enabled = false` в блок `script`.
 
+### Создание файла по шаблону
+
+Для создания файла добавьте в Lua-блок `template` относительный путь. Шаблон без `path` по-прежнему подходит для проверки. Для примера выше замените только блок `template`.
+
+```lua
+template {
+  path = "{{project_dir}}/{{event}}Handler.cs",
+  text = file "integration-handler.cs.tpl",
+  parts = {
+    namespace = "Acme.History.Api",
+    usings = "using System.Threading.Tasks;",
+    body = "// TODO",
+  },
+}
+```
+
+В папке профиля Acme сначала посмотрите будущий файл, затем создайте его.
+
+```console
+c4gen template new integration-handler --project Acme.History.Api --event PaymentRefunded --dry-run
+c4gen template new integration-handler --project Acme.History.Api --event PaymentRefunded
+c4gen template check integration-handler
+```
+
+Путь результата — `src/Services/History/Acme.History.Api/PaymentRefundedHandler.cs`. Обработчик `PaymentCreatedHandler.cs` в Acme уже существует. Попытка создать его повторно завершится ошибкой, даже если его содержимое совпадает с шаблоном.
+
+- `--project` ищет единственную папку по имени внутри профиля. При нескольких совпадениях передайте путь, например `--project src/Services/History/Acme.History.Api`. Для папки непосредственно в корне можно указать `./Api`. В `{{project}}` подставляется имя папки, в `{{project_dir}}` — относительный путь.
+- Для каждого `{{имени}}` в пути и тексте нужно значение. Ошибка перечислит все пропуски. Для `{{...места}}` можно указать значение через одноимённый параметр, например `--namespace Acme.History.Api`. По умолчанию берётся текст из `parts` или пустая строка. Строка из одного пустого места вместе с отступом удаляется.
+- `--dry-run` выводит путь и текст без создания папок и файлов. Запись создаёт только новый файл внутри профиля. Абсолютные пути, `..` и ссылки запрещены.
+- Перед записью c4gen сравнивает результат со структурой. Проверка структуры не гарантирует компиляцию. Для проверки правил Lua отдельно запустите `template check` по маскам `applies`.
+
 ### Запуск и принятие результатов
 
 Из папки профиля выполните одну из команд.
