@@ -29,7 +29,9 @@ internal sealed record CliOptions(
     bool Apply = false,
     bool All = false,
     string? EnvironmentOverride = null,
-    bool ListRules = false)
+    bool ListRules = false,
+    bool DryRun = false,
+    IReadOnlyDictionary<string, string>? TemplateValues = null)
 {
     private static readonly Dictionary<string, Command> Commands = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -73,6 +75,8 @@ internal sealed record CliOptions(
         bool newOnly = false, apply = false, all = false;
         var analyzers = Engine.AnalyzerMode.InProcess;
 
+        var values = new Dictionary<string, string>();
+        bool dryRun = false;
         var start = 0;
         if (args.Length > 0 && Commands.TryGetValue(args[0], out var parsed))
         {
@@ -83,6 +87,18 @@ internal sealed record CliOptions(
         for (var i = start; i < args.Length; i++)
         {
             var arg = args[i];
+            if (command == Command.Template && argument == "new" && arg.StartsWith('-') &&
+                arg is not ("--help" or "-h" or "-c" or "--config"))
+            {
+                if (arg == "--dry-run") dryRun = true;
+                else if (!arg.StartsWith("--") || arg is "--force" or "--" || i + 1 == args.Length || args[i + 1].StartsWith("--") ||
+                    !values.TryAdd(arg[2..], args[++i]))
+                {
+                    Console.Error.WriteLine($"Недопустимый параметр, повтор или нет значения: {arg}");
+                    return null;
+                }
+                continue;
+            }
             switch (arg)
             {
                 case "-h" or "--help" or "/?":
@@ -195,6 +211,7 @@ internal sealed record CliOptions(
                     if (command is Command.Explain or Command.Trust or Command.Untrust or Command.Decode or Command.Rules or Command.Template && argument is null) argument = arg;
                     // rules new <имя>, rules facts <вид>: второе слово — имя, если это не существующая папка
                     else if (command == Command.Rules && name is null && argument is "new" or "facts" or "api" && !Directory.Exists(arg)) name = arg;
+                    else if (command == Command.Template && argument == "new" && name is null) name = arg;
                     else if (command == Command.Template && argument == "check" && name is null &&
                              inputs.Count == 0 && !Directory.Exists(arg)) name = arg;
                     else inputs.Add(arg);
@@ -221,7 +238,7 @@ internal sealed record CliOptions(
             if (!string.IsNullOrWhiteSpace(variable)) environment = variable.Trim();
         }
         return new CliOptions(command, inputs.Select(p => Path.GetFullPath(p)).ToList(), output, config, argument, snapshot, noCache, verbose, write, from, to,
-            noPackages, accept, failOn, minSeverity, analyzers, code, only, name, where, limit, watch, newOnly, apply, all, environment, listRules);
+            noPackages, accept, failOn, minSeverity, analyzers, code, only, name, where, limit, watch, newOnly, apply, all, environment, listRules, dryRun, values);
     }
 
     public static void PrintUsage() => Console.WriteLine("""
@@ -252,6 +269,7 @@ internal sealed record CliOptions(
                                              проверка фрагмента анализатора (протокол v1)
           c4gen link       <фрагмент.json…> [манифест…] [-o связи.md]
                                              сопоставить контракты фрагментов: какие связи построит оркестратор
+          c4gen template new <имя> [папка] [--параметр значение ...] [--dry-run]
           c4gen template check [имя] [папка] [-o отчёт.md|отчёт.sarif]
                            [--fail-on new|any|none] [--min-severity info|warning|error]
                                              только шаблоны, без записи базы. Для Lua check собираются факты

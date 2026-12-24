@@ -8,7 +8,7 @@ internal static partial class Commands
     private static int TemplateCheck(CliOptions options, CancellationToken ct)
     {
         if (options.Argument != "check")
-            throw new C4GenException("Использование: c4gen template check [имя] [папка]");
+            throw new C4GenException("Использование: c4gen template check [имя] [папка] или c4gen template new <имя> [папка] [--dry-run]");
         if (options.Accept)
             throw new C4GenException("Для принятия полной базовой линии используйте c4gen analyze --accept.");
         if (options.Inputs.Count != 1)

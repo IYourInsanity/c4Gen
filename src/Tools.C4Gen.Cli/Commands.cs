@@ -35,6 +35,7 @@ internal static partial class Commands
                 Command.Init => Init(options, cts.Token),
                 Command.Scaffold => Scaffold(options, cts.Token),
                 Command.Diff => Diff(options),
+                Command.Template when options.Argument == "new" => TemplateNew(options, cts.Token),
                 Command.Template => TemplateCheck(options, cts.Token),
                 Command.Analyze when options.ListRules => ListQualityRules(options),
                 Command.Analyze or Command.CodeAnalysis => Analyze(options, cts.Token),
