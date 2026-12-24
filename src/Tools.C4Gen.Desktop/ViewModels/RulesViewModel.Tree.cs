@@ -10,6 +10,9 @@ public sealed record RuleTreeRow(string Key, string Title, int Depth, bool IsExp
 {
     public bool IsFolder => File is null;
     public bool HasLine => Line > 0;
+    /// <summary>Папка строки от папки правил: сама папка или та, где лежит файл. Для групп по типу и меткам — пусто.</summary>
+    public string Folder => File?.Label is { } label ? (label.Contains('/') ? label[..label.LastIndexOf('/')] : "")
+        : Key.StartsWith("Folder:", StringComparison.Ordinal) ? Key["Folder:".Length..] : "";
     public string LineHint => $"Строка {Line}";
     public Thickness Indent => new(Depth * 14, 0, 0, 0);
     public string Arrow => IsExpanded ? "▾" : "▸";
@@ -128,12 +131,17 @@ public sealed partial class RulesViewModel
 
         CollapseText = groupKeys.Count > 0 && !next.Any(r => r is { IsFolder: true, IsExpanded: true }) ? "Развернуть все" : "Свернуть все";
 
+        IsUpdatingTree = true;
         if (!next.SequenceEqual(Rows)) Rows = next;
         else OnPropertyChanged(nameof(NothingFound));
         // та же строка, иначе любая строка открытого файла; папка остаётся выделенной
         var same = Rows.FirstOrDefault(r => r.Key == selectedRow?.Key && (r.IsFolder || r.File == SelectedFile));
         selectedRow = same ?? Rows.FirstOrDefault(r => r.File is not null && r.File == SelectedFile);
         OnPropertyChanged(nameof(SelectedRow));
+        IsUpdatingTree = false;
+        // скрытое фильтром или папкой выделение не действует: группой меняется только то, что видно
+        PickedKeys = PickedKeys.Where(k => Rows.Any(r => r.Key == k)).ToHashSet();
+        TreeUpdated?.Invoke();
     }
 
     /// <summary>Первый файл в порядке дерева.</summary>
@@ -149,7 +157,9 @@ public sealed partial class RulesViewModel
         if (file is null) return;
         selectedRow = null;
         SelectedFile = file;
-        if (SelectedFile != file || Rows.Any(r => r.File == file)) return;
+        if (SelectedFile != file) return;
+        UpdateTree(keep: true);
+        if (Rows.Any(r => r.File == file)) return;
         if (GroupIndex == (int)ScriptGroup.Folder) collapsed.ExceptWith(ScriptTree.FoldersOf(file.Label));
         else collapsed.Clear();
         UpdateTree(keep: false);
@@ -190,7 +200,7 @@ public sealed partial class RulesViewModel
     private string? editing;
     private string scriptTitle = "";
     private string scriptTags = "";
-    private string scriptFiles = "";
+    private string scriptMasks = "";
 
     /// <summary>Блок script разобран или его нет: поля можно править.</summary>
     public bool CanEditHeader => SelectedFile is { Read.Broken: false };
@@ -208,10 +218,10 @@ public sealed partial class RulesViewModel
         set => EditField(ref scriptTags, value, nameof(ScriptTags), code => ScriptHeaderWriter.SetTags(code, ScriptHeaderWriter.Split(value)));
     }
 
-    public string ScriptFiles
+    public string ScriptMasks
     {
-        get => scriptFiles;
-        set => EditField(ref scriptFiles, value, nameof(ScriptFiles), code => ScriptHeaderWriter.SetFiles(code, ScriptHeaderWriter.SplitMasks(value)));
+        get => scriptMasks;
+        set => EditField(ref scriptMasks, value, nameof(ScriptMasks), code => ScriptHeaderWriter.SetFiles(code, ScriptHeaderWriter.SplitMasks(value)));
     }
 
     /// <summary>−1 — тип в файле неизвестен.</summary>
@@ -276,10 +286,10 @@ public sealed partial class RulesViewModel
         var header = SelectedFile?.Header;
         if (editing != nameof(ScriptTitle)) scriptTitle = header?.Title ?? "";
         if (editing != nameof(ScriptTags)) scriptTags = header is null ? "" : string.Join(", ", header.Tags);
-        if (editing != nameof(ScriptFiles)) scriptFiles = header?.Applies is { } applies ? string.Join(", ", applies.Files) : "";
+        if (editing != nameof(ScriptMasks)) scriptMasks = header?.Applies is { } applies ? string.Join(", ", applies.Files) : "";
         foreach (var name in new[]
                  {
-                     nameof(ScriptTitle), nameof(ScriptTags), nameof(ScriptFiles), nameof(ScriptTypeIndex), nameof(CanEditHeader), nameof(TypeKnown),
+                     nameof(ScriptTitle), nameof(ScriptTags), nameof(ScriptMasks), nameof(ScriptTypeIndex), nameof(CanEditHeader), nameof(TypeKnown),
                      nameof(CanGenerate), nameof(CanAnalyze), nameof(RunsGenerate), nameof(RunsAnalyze), nameof(ShowFiles), nameof(RunHint),
                      nameof(HasHeaderProblem), nameof(HeaderProblem),
                  })

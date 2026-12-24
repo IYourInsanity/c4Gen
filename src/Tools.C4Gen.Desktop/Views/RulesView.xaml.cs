@@ -65,6 +65,7 @@ public partial class RulesView : UserControl
             else ReplaceChanged(model.Text);
             syncing = false;
         };
+        model.TreeUpdated += RestoreSelection;
         model.GoToLineRequested += (line, focus) =>
         {
             var document = ruleEditor.Document;
@@ -103,15 +104,43 @@ public partial class RulesView : UserControl
         if (rules.SelectedFile == file) rules.ToggleEnabledCommand.Execute(null);
     }
 
+    private bool restoring;
+
     private void TreeSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (tree.SelectedItem is { } item) tree.ScrollIntoView(item);
+        if (rules is null || rules.IsUpdatingTree || restoring) return;
+        rules.PickedKeys = tree.SelectedItems.OfType<RuleTreeRow>().Select(r => r.Key).ToHashSet();
+        if (tree.SelectedItems.Count == 1) tree.ScrollIntoView(tree.SelectedItem);
     }
 
-    /// <summary>Меню действует на открытый скрипт, поэтому на папке не открывается.</summary>
+    /// <summary>Строки заменены или группу сняли: выделение списка — по ключам строк.</summary>
+    private void RestoreSelection()
+    {
+        if (rules is null) return;
+        restoring = true;
+        try
+        {
+            if (rules.PickedKeys.Count > 1)
+            {
+                foreach (var row in rules.Rows)
+                    if (rules.PickedKeys.Contains(row.Key) && !tree.SelectedItems.Contains(row)) tree.SelectedItems.Add(row);
+            }
+            else if (tree.SelectedItems.Count > 1)
+            {
+                // SelectedItem уже равен открытой строке, повторное присваивание группу не снимет: убираем остальные
+                foreach (var row in tree.SelectedItems.OfType<RuleTreeRow>().Where(r => r != rules.SelectedRow).ToList()) tree.SelectedItems.Remove(row);
+            }
+        }
+        finally
+        {
+            restoring = false;
+        }
+    }
+
+    /// <summary>Меню действует на скрипты, поэтому на папке не открывается.</summary>
     private void TreeMenu(object sender, ContextMenuEventArgs e)
     {
-        if (rules is not { SelectedRow.IsFolder: false }) e.Handled = true;
+        if (rules is not { HasPicked: true } and not { SelectedRow.IsFolder: false }) e.Handled = true;
         else tree.ContextMenu!.DataContext = rules;
     }
 
@@ -123,14 +152,140 @@ public partial class RulesView : UserControl
         menu.IsOpen = true;
     }
 
-    /// <summary>← и → сворачивают и раскрывают папку, Enter и пробел переключают.</summary>
+    /// <summary>
+    /// На папке ← и → сворачивают и раскрывают, Enter и пробел переключают. На скриптах — F2, Del, Ctrl+D; Ctrl+Z отменяет операцию с файлами.
+    /// </summary>
     private void TreeKeyDown(object sender, KeyEventArgs e)
     {
-        if (rules?.SelectedRow is not { IsFolder: true } row) return;
-        if (e.Key is not (Key.Enter or Key.Space) && !(e.Key == Key.Left && row.IsExpanded) && !(e.Key == Key.Right && !row.IsExpanded)) return;
+        if (rules is null) return;
+        var modifiers = Keyboard.Modifiers;
+        if (e.Key == Key.Z && modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            rules.UndoCommand.Execute(null);
+            FocusSelected();
+            return;
+        }
+        if (e.Key == Key.Escape && rules.HasPicked)
+        {
+            e.Handled = true;
+            rules.ClearPickedCommand.Execute(null);
+            return;
+        }
+        var command = e.Key switch
+        {
+            Key.Delete when modifiers == ModifierKeys.None => rules.DeleteCommand,
+            Key.F2 when modifiers == ModifierKeys.None => rules.RenameCommand,
+            Key.D when modifiers == ModifierKeys.Control => rules.DuplicateCommand,
+            _ => null,
+        };
+        var folder = rules.HasPicked ? null : rules.SelectedRow is { IsFolder: true } row ? row : null;
+        if (command is not null)
+        {
+            e.Handled = true;
+            if (folder is not null) return; // открытый скрипт сейчас не выделен — его не трогаем
+            command.Execute(null);
+            FocusSelected();
+            return;
+        }
+        if (folder is null || modifiers != ModifierKeys.None) return;
+        if (e.Key is not (Key.Enter or Key.Space) && !(e.Key == Key.Left && folder.IsExpanded) && !(e.Key == Key.Right && !folder.IsExpanded)) return;
         e.Handled = true;
-        rules.ToggleFolderCommand.Execute(row);
+        rules.ToggleFolderCommand.Execute(folder);
         FocusSelected();
+    }
+
+    // ================================================================== перетаскивание на папку
+
+    private const string DragFormat = "c4gen.scripts";
+    private Point dragStart;
+    private RuleTreeRow? dragRow;
+    /// <summary>Нажали на строку выделенной группы: одиночным выбор станет, только если её не потащили.</summary>
+    private bool keepsGroup;
+    private ListBoxItem? dropItem;
+    private IReadOnlyList<RuleFileRow> dragged = [];
+
+    private static T? Parent<T>(object? source) where T : DependencyObject
+    {
+        var element = source as DependencyObject;
+        while (element is not null and not T)
+            element = element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+        return element as T;
+    }
+
+    private static RuleTreeRow? RowOf(object? source) => Parent<ListBoxItem>(source)?.DataContext as RuleTreeRow;
+
+    private void TreeMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        dragRow = null;
+        keepsGroup = false;
+        if (rules is null || Parent<System.Windows.Controls.Primitives.ToggleButton>(e.OriginalSource) is not null || RowOf(e.OriginalSource) is not { File: not null } row) return;
+        dragRow = row;
+        dragStart = e.GetPosition(tree);
+        if (!rules.HasPicked || Keyboard.Modifiers != ModifierKeys.None || !rules.PickedKeys.Contains(row.Key)) return;
+        keepsGroup = true;
+        e.Handled = true; // иначе список снимет выделение до перетаскивания
+    }
+
+    private void TreeMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (keepsGroup && rules is not null && dragRow is { } row)
+        {
+            if (row == rules.SelectedRow) rules.ClearPickedCommand.Execute(null);
+            else rules.SelectedRow = row;
+        }
+        dragRow = null;
+        keepsGroup = false;
+    }
+
+    private void TreeMouseMove(object sender, MouseEventArgs e)
+    {
+        if (rules is null || dragRow is not { File: { } file } row || e.LeftButton != MouseButtonState.Pressed || rules.GroupIndex != 0) return;
+        var shift = e.GetPosition(tree) - dragStart;
+        if (Math.Abs(shift.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(shift.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        dragged = rules.HasPicked && rules.PickedKeys.Contains(row.Key) ? rules.Picked : new[] { file };
+        dragRow = null;
+        keepsGroup = false;
+        DragDrop.DoDragDrop(tree, new DataObject(DragFormat, ""), DragDropEffects.Move);
+        dragged = [];
+        Mark(null);
+    }
+
+    private void TreeDragOver(object sender, DragEventArgs e)
+    {
+        var accepted = dragged.Count > 0 && e.Data.GetDataPresent(DragFormat) && rules is { GroupIndex: 0 };
+        e.Effects = accepted ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+        Mark(accepted ? FolderItem(e.OriginalSource) : null);
+    }
+
+    private void TreeDragLeave(object sender, DragEventArgs e) => Mark(null);
+
+    private void TreeDrop(object sender, DragEventArgs e)
+    {
+        Mark(null);
+        if (rules is null || dragged.Count == 0 || !e.Data.GetDataPresent(DragFormat)) return;
+        var files = dragged;
+        e.Handled = true;
+        var folder = RowOf(e.OriginalSource)?.Folder ?? "";
+        // после выхода из перетаскивания: операция может показать сообщение
+        Dispatcher.InvokeAsync(() => rules.MoveFiles(files, folder));
+    }
+
+    /// <summary>Строка папки, куда попадёт файл: сама папка или папка строки под курсором.</summary>
+    private ListBoxItem? FolderItem(object source)
+    {
+        var folder = RowOf(source)?.Folder;
+        return string.IsNullOrEmpty(folder) || rules?.Rows.FirstOrDefault(r => r.IsFolder && r.Folder == folder) is not { } row
+            ? null : tree.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem;
+    }
+
+    private void Mark(ListBoxItem? item)
+    {
+        if (item == dropItem) return;
+        if (dropItem is not null) dropItem.Tag = null;
+        dropItem = item;
+        if (item is not null) item.Tag = "drop";
     }
 
     private void SearchKeyDown(object sender, KeyEventArgs e)

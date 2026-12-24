@@ -19,12 +19,7 @@ public static class RuleNames
     public static string? Problem(string name, string directory, RulesConfig config, string baseDir)
     {
         if (string.IsNullOrWhiteSpace(name)) return "Введите имя правила.";
-        if (name.Length > 251 || name.Any(c => c < 32 || "<>:\"/\\|?*".Contains(c)) ||
-            name.EndsWith('.') || name.EndsWith(' ')) return "Недопустимое имя файла.";
-        var stem = name.Split('.')[0].TrimEnd().ToUpperInvariant();
-        if (stem is "CON" or "NUL" or "AUX" or "PRN" ||
-            (stem.Length == 4 && stem[..3] is "COM" or "LPT" && "123456789¹²³".Contains(stem[3])))
-            return "Это имя зарезервировано Windows.";
+        if (NameProblem(name, "файла") is { } invalid) return invalid;
         if (name.EndsWith(".d", StringComparison.OrdinalIgnoreCase)) return "Файлы *.d.lua служат для подсказок.";
         var path = Path.Combine(directory, name + ".lua");
         if (File.Exists(path) || Directory.Exists(path)) return $"{name}.lua уже существует.";
@@ -32,5 +27,29 @@ public static class RuleNames
                 RuleGlob.IsMatch(path, Path.Combine(baseDir, m).Replace('\\', '/'))))
             return "Путь не подходит ни под одну маску rules.files.";
         return null;
+    }
+
+    /// <summary>«messaging\events/» → «messaging/events»; пусто — папка правил.</summary>
+    public static string NormalizeFolder(string input) => string.Join('/', input.Replace('\\', '/').Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>Проверка папки внутри папки правил. Существовать она не обязана.</summary>
+    public static string? FolderProblem(string folder)
+    {
+        foreach (var part in folder.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (NameProblem(part, "папки") is { } invalid) return invalid;
+            if (part.ToLowerInvariant() is "bin" or "obj" or "node_modules" or ".git") return $"Папку {part} c4gen не просматривает.";
+        }
+        return null;
+    }
+
+    private static string? NameProblem(string name, string what)
+    {
+        if (name.Length > 251 || name.Any(c => c < 32 || "<>:\"/\\|?*".Contains(c)) ||
+            name.EndsWith('.') || name.EndsWith(' ')) return $"Недопустимое имя {what}.";
+        var stem = name.Split('.')[0].TrimEnd().ToUpperInvariant();
+        return stem is "CON" or "NUL" or "AUX" or "PRN" ||
+               (stem.Length == 4 && stem[..3] is "COM" or "LPT" && "123456789¹²³".Contains(stem[3]))
+            ? "Это имя зарезервировано Windows." : null;
     }
 }

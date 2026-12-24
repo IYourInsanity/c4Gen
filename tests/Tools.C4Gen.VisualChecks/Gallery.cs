@@ -122,6 +122,12 @@ internal sealed class Gallery(string output)
                 if (name == "rules-search" && !controls.OfType<TextBlock>().Any(t => t.IsVisible && t.DataContext is RuleTreeRow { HasLine: true } hit
                         && new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text == hit.LineText))
                     LayoutError($"{id} · не видно найденной строки кода");
+                if (name == "rules-picked")
+                {
+                    var panel = controls.OfType<WrapPanel>().FirstOrDefault(p => p.Name == "picked");
+                    Inside(panel, "панель выделенных", 200, 20);
+                    if (panel is not null && Descendants(panel).OfType<Button>().Count(b => b.IsVisible && b.ActualWidth > 30) != 4) LayoutError($"{id} · на панели не все действия");
+                }
                 if (name == "rules-error" && !controls.OfType<TextBlock>().Any(t => t.Text == rules.HeaderProblem && t.ActualHeight > 0))
                     LayoutError($"{id} · не видно ошибки метаданных");
                 continue;

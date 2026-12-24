@@ -173,7 +173,7 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     public ObservableCollection<RuleResultLine> Results { get; } = [];
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFile))]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(TestFileCommand), nameof(ToggleEnabledCommand), nameof(OpenExternalCommand), nameof(DeleteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(TestFileCommand), nameof(ToggleEnabledCommand), nameof(OpenExternalCommand))]
     private RuleFileRow? selectedFile;
 
     public bool HasFile => SelectedFile is not null;
@@ -307,7 +307,8 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     public void Reset()
     {
         runCts?.Cancel();
-        Deleted = null;
+        ClearUndo();
+        PickedKeys = new HashSet<string>();
         lastTest = null;
         Results.Clear();
         Status = "";
@@ -413,35 +414,6 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         }
     }
 
-    /// <summary>Новое правило из заготовки (пустое или пример из справки).</summary>
-    [RelayCommand]
-    private void NewRule()
-    {
-        if (Context() is not { } ctx) return;
-        var dir = RuleRunner.RulesDir(ctx.Config.Rules, ctx.BaseDir);
-        var dialog = new RuleNameDialog("Новое правило", "Создать и открыть", "", true,
-            name => RuleNames.Problem(name, dir, ctx.Config.Rules, ctx.BaseDir));
-        if (dialog.ShowDialog() != true) return;
-        var name = dialog.RuleName;
-        var path = Path.Combine(dir, name + ".lua");
-        try
-        {
-            Directory.CreateDirectory(dir);
-            var content = RuleRunner.Template(dialog.TemplateKey, name);
-            using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
-                stream.Write(Encoding.UTF8.GetBytes(content));
-            EnsureHints(dir);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or C4GenException)
-        {
-            notify("Не удалось создать правило: " + ex.Message);
-            return;
-        }
-        Refresh();
-        Reveal(Files.FirstOrDefault(f => string.Equals(f.FullPath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)));
-        Status = $"Создано: {name}.lua. Ctrl+Enter — проверить.";
-    }
-
     /// <summary>c4gen.d.lua, .luarc.json и README рядом с правилами — для VS Code (как c4gen rules init).</summary>
     private static void EnsureHints(string dir)
     {
@@ -490,114 +462,10 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         Refresh();
     }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanUndoDelete))]
-    private (string Path, byte[] Bytes)? deleted;
-
-    public bool CanUndoDelete => Deleted.HasValue;
-
-    private bool CanMove(RuleFileRow row)
-    {
-        if (IsDirty)
-        {
-            notify("Сначала сохраните или отмените правки текста правила.");
-            return false;
-        }
-        if (Context() is not { } ctx || profile() is not { } p) return false;
-        var path = p.EffectiveConfigPath;
-        var blocked = RuleNames.Protected(row.FullPath, ctx.Config.Rules, ctx.BaseDir);
-        try
-        {
-            if (File.Exists(path))
-                blocked |= RuleNames.Protected(row.FullPath, C4GenConfig.Load(path).Rules, ctx.BaseDir);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or C4GenException or JsonException)
-        {
-            notify("Не удалось проверить ссылки правила: " + ex.Message);
-            return false;
-        }
-        if (blocked) notify("Файл указан в конфиге явно. Уберите его из rules.files в настройках правил и сохраните конфиг.");
-        return !blocked;
-    }
-
-    [RelayCommand]
-    private void Rename() => CopyOrRename(false);
-
-    [RelayCommand]
-    private void Duplicate() => CopyOrRename(true);
-
-    private void CopyOrRename(bool copy)
-    {
-        if (SelectedFile is not { } row || Context() is not { } ctx || IsRunning) return;
-        if (copy && IsDirty)
-        {
-            notify("Сначала сохраните или отмените правки текста правила.");
-            return;
-        }
-        if (!copy && !CanMove(row)) return;
-        var dir = Path.GetDirectoryName(row.FullPath)!;
-        var initial = Path.GetFileNameWithoutExtension(row.FileName) + (copy ? "-copy" : "");
-        var dialog = new RuleNameDialog(copy ? "Дублировать правило" : "Переименовать правило",
-            copy ? "Создать копию" : "Переименовать", initial, false,
-            name => RuleNames.Problem(name, dir, ctx.Config.Rules, ctx.BaseDir));
-        if (dialog.ShowDialog() != true) return;
-        var path = Path.Combine(dir, dialog.RuleName + ".lua");
-        try
-        {
-            if (copy) File.Copy(row.FullPath, path);
-            else File.Move(row.FullPath, path);
-            Refresh();
-            Reveal(Files.FirstOrDefault(f => string.Equals(f.FullPath, path, StringComparison.OrdinalIgnoreCase)));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            notify("Не удалось изменить файл: " + ex.Message);
-        }
-    }
-
     [RelayCommand]
     private void RevealFile()
     {
         if (SelectedFile is { } row) Shell.OpenFolder(Path.GetDirectoryName(row.FullPath)!);
-    }
-
-    [RelayCommand(CanExecute = nameof(HasFile))]
-    private void Delete()
-    {
-        if (SelectedFile is not { } row || !CanMove(row)) return;
-        if (MessageBox.Show($"Удалить {row.Name}? Отмена доступна до следующего удаления или смены профиля.",
-                "c4gen", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-        try
-        {
-            var bytes = File.ReadAllBytes(row.FullPath);
-            File.Delete(row.FullPath);
-            Deleted = (row.FullPath, bytes);
-            InvalidateResult();
-            SelectedFile = null;
-            Refresh();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            notify("Не удалось удалить: " + ex.Message);
-        }
-    }
-
-    [RelayCommand]
-    private void UndoDelete()
-    {
-        if (Deleted is not { } item) return;
-        try
-        {
-            using (var stream = new FileStream(item.Path, FileMode.CreateNew, FileAccess.Write))
-                stream.Write(item.Bytes);
-            Deleted = null;
-            Refresh();
-            Status = "Восстановлено: " + Path.GetFileName(item.Path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            notify("Не удалось восстановить правило: " + ex.Message);
-        }
     }
 
     [RelayCommand(CanExecute = nameof(HasFile))]
