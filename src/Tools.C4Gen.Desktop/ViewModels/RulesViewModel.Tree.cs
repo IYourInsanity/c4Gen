@@ -10,6 +10,9 @@ public sealed record RuleTreeRow(string Key, string Title, int Depth, bool IsExp
 {
     public bool IsFolder => File is null;
     public bool HasLine => Line > 0;
+    /// <summary>Папка строки от папки правил: сама папка или та, где лежит файл. Для групп по типу и меткам — пусто.</summary>
+    public string Folder => File?.Label is { } label ? (label.Contains('/') ? label[..label.LastIndexOf('/')] : "")
+        : Key.StartsWith("Folder:", StringComparison.Ordinal) ? Key["Folder:".Length..] : "";
     public string LineHint => $"Строка {Line}";
     public Thickness Indent => new(Depth * 14, 0, 0, 0);
     public string Arrow => IsExpanded ? "▾" : "▸";
@@ -128,12 +131,17 @@ public sealed partial class RulesViewModel
 
         CollapseText = groupKeys.Count > 0 && !next.Any(r => r is { IsFolder: true, IsExpanded: true }) ? "Развернуть все" : "Свернуть все";
 
+        IsUpdatingTree = true;
         if (!next.SequenceEqual(Rows)) Rows = next;
         else OnPropertyChanged(nameof(NothingFound));
         // та же строка, иначе любая строка открытого файла; папка остаётся выделенной
         var same = Rows.FirstOrDefault(r => r.Key == selectedRow?.Key && (r.IsFolder || r.File == SelectedFile));
         selectedRow = same ?? Rows.FirstOrDefault(r => r.File is not null && r.File == SelectedFile);
         OnPropertyChanged(nameof(SelectedRow));
+        IsUpdatingTree = false;
+        // скрытое фильтром или папкой выделение не действует: группой меняется только то, что видно
+        PickedKeys = PickedKeys.Where(k => Rows.Any(r => r.Key == k)).ToHashSet();
+        TreeUpdated?.Invoke();
     }
 
     /// <summary>Первый файл в порядке дерева.</summary>
@@ -149,7 +157,9 @@ public sealed partial class RulesViewModel
         if (file is null) return;
         selectedRow = null;
         SelectedFile = file;
-        if (SelectedFile != file || Rows.Any(r => r.File == file)) return;
+        if (SelectedFile != file) return;
+        UpdateTree(keep: true);
+        if (Rows.Any(r => r.File == file)) return;
         if (GroupIndex == (int)ScriptGroup.Folder) collapsed.ExceptWith(ScriptTree.FoldersOf(file.Label));
         else collapsed.Clear();
         UpdateTree(keep: false);

@@ -57,7 +57,7 @@ internal static class Program
                         await Run(window, root, gallery);
                         await HelpChecks.Run(window, gallery);
                         gallery.VerifyLayout();
-                        Console.WriteLine("Acme: 99 PNG");
+                        Console.WriteLine("Acme: 105 PNG");
                         app.Shutdown(0);
                     }
                     catch (Exception ex)
@@ -416,6 +416,8 @@ internal static class Program
         if (rules.ScriptTypeIndex != -1 || rules.ErrorLine != 3 || !rules.HasHeaderProblem) Fail("ошибка метаданных не видна в свойствах");
         await gallery.Capture(window, "rules-error");
 
+        await CheckRuleOperations(window, rules, dir, gallery);
+
         for (var i = 0; i < 38; i++)
             Write($"{new[] { "billing", "contracts", "frontend", "identity", "quality", "search" }[i % 6]}/script-{i:00}.lua",
                 $"script {{\n  title = \"Скрипт с длинным названием для проверки обрезки строки {i}\",\n  enabled = {(i % 8 == 7 ? "false" : "true")},\n}}\n");
@@ -437,6 +439,71 @@ internal static class Program
         rules.GroupIndex = 0;
         rules.ClearFiltersCommand.Execute(null);
         if (rules.IsDirty) Fail("остались правки");
+    }
+
+    /// <summary>v81: выделение нескольких, перенос, выключение, удаление и отмена; шаблон из двух файлов.</summary>
+    private static async Task CheckRuleOperations(MainWindow window, RulesViewModel rules, string dir, Gallery gallery)
+    {
+        static void Fail(string message) => throw new InvalidOperationException("Операции со скриптами: " + message);
+        string Disk() => string.Join(" ", Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(dir, f).Replace('\\', '/'))
+            .Where(f => !f.EndsWith(".d.lua", StringComparison.Ordinal) && f.EndsWith(".lua", StringComparison.Ordinal) || f.EndsWith(".tpl", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        RuleTreeRow Row(string path) => rules.Rows.FirstOrDefault(r => r.File?.Label == path) ?? throw new InvalidOperationException("Операции со скриптами: нет " + path);
+
+        File.WriteAllText(Path.Combine(dir, "messaging", "handler.lua"), "script {\n  title = \"Обработчик события\",\n  type = \"template\",\n}\ntemplate { text = file \"handler.cs.tpl\" }\n");
+        File.WriteAllText(Path.Combine(dir, "messaging", "handler.cs.tpl"), "public sealed class {{event}}Handler;\n");
+        rules.RefreshCommand.Execute(null);
+        await Idle();
+        var before = Disk();
+        var tree = Gallery.Descendants(window).OfType<ListBox>().Single(l => l.Name == "tree");
+        rules.SelectedRow = Row("messaging/handler.lua");
+        await Idle();
+        foreach (var path in new[] { "messaging/event-version.lua", "gateways/crm.lua" }) tree.SelectedItems.Add(Row(path));
+        await Idle();
+        if (rules.Picked.Count != 3 || rules.SelectedFile?.Label != "messaging/handler.lua") Fail($"выделено {rules.Picked.Count}, открыт {rules.SelectedFile?.Label}");
+        await gallery.Capture(window, "rules-picked");
+
+        // правка черновика перерисовывает дерево, выделение группы остаётся
+        rules.Search = "e";
+        rules.Search = "";
+        await Idle();
+        if (tree.SelectedItems.Count != 3) Fail("после перерисовки дерева потеряно выделение");
+
+        rules.SwitchPickedCommand.Execute("off");
+        await Idle();
+        if (rules.Picked.Count != 3 || rules.Picked.Any(f => f.Enabled) || !rules.CanUndo) Fail("группа не выключилась");
+        rules.UndoCommand.Execute(null);
+        await Idle();
+        if (rules.Picked.Any(f => !f.Enabled)) Fail("выключение не отменилось");
+
+        if (!rules.MoveFiles(rules.Picked, "новая/папка")) Fail("не перенесено: " + rules.Status);
+        await Idle();
+        if (rules.SelectedFile?.Label != "новая/папка/handler.lua" || rules.Picked.Count != 3 || !File.Exists(Path.Combine(dir, "новая", "папка", "handler.cs.tpl")))
+            Fail("после переноса: " + Disk());
+        await gallery.Capture(window, "rules-moved");
+        rules.UndoCommand.Execute(null);
+        await Idle();
+        if (Disk() != before) Fail("перенос не отменился: " + Disk());
+
+        rules.ClearPickedCommand.Execute(null);
+        await Idle();
+        if (rules.HasPicked || tree.SelectedItems.Count != 1) Fail("выделение не снялось");
+        rules.SelectedRow = Row("messaging/handler.lua");
+        await Idle();
+        if (!rules.RenameFile(rules.SelectedFile!, "event-handler", copy: false) || rules.SelectedFile?.Label != "messaging/event-handler.lua"
+            || !rules.Text.Contains("file \"event-handler.cs.tpl\"", StringComparison.Ordinal)) Fail("переименование: " + rules.Text);
+        await Idle();
+        if (!rules.DeleteFiles(new[] { rules.SelectedFile! }) || Disk().Contains("handler", StringComparison.Ordinal)) Fail("удаление: " + Disk());
+        await Idle();
+        rules.UndoCommand.Execute(null);
+        rules.UndoCommand.Execute(null);
+        await Idle();
+        if (Disk() != before || rules.CanUndo) Fail("отмена двух операций: " + Disk());
+        File.Delete(Path.Combine(dir, "messaging", "handler.lua"));
+        File.Delete(Path.Combine(dir, "messaging", "handler.cs.tpl"));
+        rules.RefreshCommand.Execute(null);
+        rules.SelectedRow = Row("messaging/broken.lua");
+        await Idle();
     }
 
     /// <summary>UI-02: поиск в «Элемент» и «Кроме элементов» с клавиатуры; в конфиг попадают только выбранные id.</summary>
