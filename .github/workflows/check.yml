@@ -21,7 +21,7 @@ jobs:
           echo "=== OK"; $C template check integration-handler . || true
           cp $E/bad/*.cs $H/
           echo "=== BAD"; $C template check integration-handler . || true
-          rm $H/PaymentCancelledHandler.cs $H/PaymentRejectedHandler.cs
+          rm $H/PaymentCancelledHandler.cs $H/PaymentRejectedHandler.cs $H/PaymentArchivedHandler.cs
           echo "=== DRY"; $C template new integration-handler . --project Acme.History.Api --event PaymentRefunded --service history --dry-run || true
           echo "=== NEW"; $C template new integration-handler . --project Acme.History.Api --event PaymentRefunded --service history --services "IHistoryStore store, " || true
           cat $H/PaymentRefundedHandler.cs

@@ -25,7 +25,7 @@ template {
   parts = {
     usings = "using Acme.Shared.Contracts;\nusing Microsoft.Extensions.Logging;",
     namespace = "Acme.History.Api",
-    body = "logger.LogInformation(\"Получено {Event}\", nameof(message));",
+    body = "logger.LogInformation(\"Получено {Event}\", message.GetType().Name);",
   },
 
   -- 6. Правила. Работают, когда структура совпала
