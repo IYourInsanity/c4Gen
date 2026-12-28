@@ -16,9 +16,5 @@ jobs:
           mkdir -p $A/.c4gen/rules; cp $E/*.lua $E/*.tpl $A/.c4gen/rules/; cp $E/src/*.cs $H/
           cd $A
           echo "=== RULES"
-          T=IntegrationEventHandlerRule
-          echo "--- as is: template check"; $C template check $T . || echo "exit $?"
-          echo "--- as is: analyze"; $C analyze . || echo "exit $?"
-          sed -i 's/id = "pass-token"$/id = "pass-token",/' .c4gen/rules/$T.lua
-          echo "--- fixed"; $C template check $T . || echo "exit $?"
+          $C template check IntegrationEventHandlerRule . || echo "exit $?"
           echo "=== END"
