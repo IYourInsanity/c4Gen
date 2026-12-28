@@ -16,7 +16,8 @@ jobs:
           mkdir -p $A/.c4gen/rules; cp $E/*.lua $E/*.tpl $A/.c4gen/rules/; cp $E/src/*.cs $H/
           cd $A
           echo "=== RULES"
-          for t in yours fixed; do echo "--- $t"; $C template check $t . | grep -v "^ \|^Resolve\|^Emit" || true; done
-          echo "--- new yours"; $C template new yours . --project Acme.History.Api --event Fresh --namespace A --attributes "[Transactional]" --members "private int count;" --dry-run || true
-          echo "--- new fixed"; $C template new fixed . --project Acme.History.Api --event Fresh --namespace A --before "[Transactional]" --after "private int count;" --dry-run || true
+          T=IntegrationEventHandlerRule
+          $C template check $T . || true
+          echo "--- new"; $C template new $T . --project Acme.History.Api --event Fresh --namespace Acme.History.Api --dry-run || true
+          echo "--- new without namespace"; $C template new $T . --project Acme.History.Api --event Fresh --dry-run || true
           echo "=== END"
