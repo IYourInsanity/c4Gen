@@ -75,6 +75,52 @@ public class TemplateRuleTests : IDisposable
         Assert.Contains("TPL.handler.broken", report.UnavailableSources);
     }
 
+    [Theory]
+    [InlineData("await store.SaveAsync(message, cancellationToken); return \"a  b\";")]
+    [InlineData("await store\r\n    .SaveAsync( message,   // сохраняем\r\n        cancellationToken );\r\n\treturn /* ; */ \"a  b\" ;")]
+    public void Lua_gets_the_same_code_for_any_formatting(string body)
+    {
+        dir.Write("src/Event.cs", "class PaidHandler {\n" + body + "\n}");
+        Script("{id='code',check=function(f) return f.code.body end}");
+        var report = Run();
+        Assert.Empty(report.Notes);
+        Assert.Equal("await store.SaveAsync(message,cancellationToken);return\"a  b\";", Assert.Single(report.Findings).Message);
+    }
+
+    [Fact]
+    public void Lua_code_keeps_source_parts_and_empty_places()
+    {
+        dir.Write(Folder + "handler.cs.tpl", "class {{event}}Handler { {{...before}} void Run() { {{...body}} } }");
+        dir.Write("src/Event.cs", "class PaidHandler { void Run() { a ( ); // note\n } }");
+        Script("""
+            {id='code',check=function(f)
+              assert(f.code.before == '' and f.code.missing == nil)
+              assert(f.parts.body == 'a ( );' and f.text:find('// note', 1, true))
+              return f.code.body
+            end}
+            """);
+        var report = Run();
+        Assert.Empty(report.Notes);
+        Assert.Equal("a();", Assert.Single(report.Findings).Message);
+    }
+
+    [Theory]
+    [InlineData("    if ok:\n        save(a, b)\n    return x\n")]
+    [InlineData("  if ok: # note\r\n\r\n     save(\r\n         a,\r\n       b)\r\n  # note\r\n  return  x\r\n")]
+    public void Lua_code_keeps_statements_when_indentation_matters(string body)
+    {
+        dir.Write(Folder + "x.py.tpl", "def {{name}}():\n    {{...body}}");
+        dir.Write("src/test.py", "def run():\n" + body);
+        dir.Write(Folder + "handler.lua", """
+            script{type='template',applies={files='src/*.py'}}
+            language{id='py',strings={'"'},comment='#',indent=true}
+            template{text=file 'x.py.tpl',rules={{id='code',check=function(f) return f.code.body end}}}
+            """);
+        var report = Run();
+        Assert.Empty(report.Notes);
+        Assert.Equal("if ok:\n\tsave(a,b)\nreturn x", Assert.Single(report.Findings).Message);
+    }
+
     [Fact]
     public void Timeout_does_not_stop_later_rules()
     {
