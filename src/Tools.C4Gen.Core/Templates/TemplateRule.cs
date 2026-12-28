@@ -49,8 +49,14 @@ internal sealed record TemplateRule(string Id, string? Message, string? Part, bo
             var f = new Table(lua);
             foreach (var (key, name) in match.Names) f[key] = name;
             var parts = new Table(lua);
-            foreach (var (key, span) in match.Parts) parts[key] = source.Substring(span.Start, span.Length);
+            var code = new Table(lua);
+            foreach (var (key, span) in match.Parts)
+            {
+                parts[key] = source.Substring(span.Start, span.Length);
+                code[key] = TemplateCode.Normalize(source, span, tokens, template.Language, ct);
+            }
             f["parts"] = parts;
+            f["code"] = code;
             f["text"] = source;
             f["path"] = path;
             var value = RuleHost.Check(lua, template.Snapshot, template.Script, template.Limits,
