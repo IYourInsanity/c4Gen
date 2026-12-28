@@ -1,14 +1,9 @@
-using Acme.Shared.Contracts;
-
 namespace Acme.History.Api;
-
 
 public sealed class BadTokenIntegrationEventHandler(IStore store)
 {
-    
-    public async Task HandleAsync(BadTokenIntegrationEvent @event, CancellationToken token)
+    public async Task HandleAsync(BadToken @event, CancellationToken cancellationToken)
     {
-        await store.AddAsync(@event, tokenSource);
+        await store.AddAsync(@event);
     }
-    
 }

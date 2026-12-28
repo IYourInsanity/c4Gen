@@ -17,7 +17,8 @@ jobs:
           cd $A
           echo "=== RULES"
           T=IntegrationEventHandlerRule
-          $C template check $T . || true
-          echo "--- new"; $C template new $T . --project Acme.History.Api --event Fresh --namespace Acme.History.Api --dry-run || true
-          echo "--- new without namespace"; $C template new $T . --project Acme.History.Api --event Fresh --dry-run || true
+          echo "--- as is: template check"; $C template check $T . || echo "exit $?"
+          echo "--- as is: analyze"; $C analyze . || echo "exit $?"
+          sed -i 's/id = "pass-token"$/id = "pass-token",/' .c4gen/rules/$T.lua
+          echo "--- fixed"; $C template check $T . || echo "exit $?"
           echo "=== END"
