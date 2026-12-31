@@ -101,7 +101,7 @@ public static class Orchestrator
 
         // правила проекта, проход 2: ещё один фрагмент, последним — его связи ссылаются на элементы всех анализаторов
         RulesRun? rulesRun = null;
-        var snapshot = ruleFiles.Count > 0 || Templates.TemplateQuality.NeedsFacts(config, rootDir)
+        var snapshot = ruleFiles.Count > 0 || options.PreviewQuality || Templates.TemplateQuality.NeedsFacts(config, rootDir)
             ? RuleSnapshot.Build(analysis.Model, inputs.Select(i => i.Fragment).ToList(), rootDir) : null;
         if (ruleFiles.Count > 0)
         {

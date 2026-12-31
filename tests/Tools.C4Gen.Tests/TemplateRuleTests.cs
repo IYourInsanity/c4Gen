@@ -26,6 +26,28 @@ public class TemplateRuleTests : IDisposable
 
     private QualityReport Run() => QualityAnalyzer.CheckTemplates(config, dir.Path, dir.Path);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Preview_collects_facts_only_for_callbacks_and_keeps_both_drafts(bool callback)
+    {
+        const string name = Folder + "handler.lua";
+        dir.Write(name, "-- saved model script");
+        var rule = callback ? "{id='draft',check=function(f) return 'hit' end}" : "";
+        var draft = new RuleFile(name, "script {type='template', applies={files='src/*.cs'}}\n" +
+            "template {text=file 'draft.cs.tpl', rules={" + rule + "}}");
+        var header = ScriptHeaderReader.Read(name, draft.Code);
+        var file = new RuleRunner.RuleFileInfo(name, Path.Combine(dir.Path, name), header.Header, header.Problems);
+        var result = new RuleFileResult { Name = name };
+        int calls = 0;
+        TemplateQuality.Preview(config, dir.Path, file, draft, new RuleFile("draft.cs.tpl", "{{...all}}"),
+            () => { calls++; return new RuleSnapshot(); }, result, default);
+        Assert.Null(result.Error);
+        Assert.Equal(callback ? 1 : 0, calls);
+        if (callback) Assert.Contains("TPL.handler.draft · hit", Assert.Single(result.PreviewFindings));
+        else Assert.Empty(result.PreviewFindings);
+    }
+
     [Fact]
     public void Sequences_are_scoped_and_ignore_comments_strings_and_longer_names()
     {
@@ -175,6 +197,20 @@ public class TemplateRuleTests : IDisposable
     }
 
     [Theory]
+    [InlineData("__emit('element', {id='forbidden'})", false)]
+    [InlineData("provide_http('system:demo', '/api/test')", true)]
+    public void Check_cannot_emit_model_changes(string call, bool throughPrelude)
+    {
+        var file = new RuleFile("check.lua", "script { type='check' }\n" + call);
+        var result = RuleHost.RunTemplate(file, new RuleLimits(), default, _ => { });
+        Assert.NotNull(result.Error);
+        if (throughPrelude) Assert.Contains("запрещён __emit вида «provide»", result.Error);
+        Assert.False(result.Produced);
+        Assert.Empty(result.Output);
+        Assert.Empty(result.Links);
+    }
+
+    [Theory]
     [InlineData(AnalyzerMode.InProcess)]
     [InlineData(AnalyzerMode.Legacy)]
     public void Acme_without_model_scripts_provides_facts_to_both_kinds_of_checks(AnalyzerMode mode)
@@ -184,6 +220,7 @@ public class TemplateRuleTests : IDisposable
         if (Directory.Exists(folder)) Directory.Delete(folder, true);
         acme.Write(Folder + "events.lua", """
             script { type='check' }
+            show('checking events')
             for _, f in ipairs(facts.message_publish) do report(f, f.value) end
             report({path='src/a.cs',line=42}, 'manual')
             """);
@@ -196,6 +233,7 @@ public class TemplateRuleTests : IDisposable
         acme.Write(Folder+"handler.cs.tpl","{{...all}}");
         var engine = C4GenEngine.Run(new EngineOptions { Inputs = [acme.Path], Check = true, Analyzers = mode });
         var report = QualityAnalyzer.Run(engine, new QualityOptions { AuditPackages=false });
+        Assert.DoesNotContain("CHK.events", report.UnavailableSources);
         Assert.Contains(report.Findings, f => f.RuleId=="CHK.events" && f.Line==42);
         Assert.Contains(report.Findings, f => f.RuleId=="CHK.events" && f.Message!="manual" && f.Line>0);
         Assert.Contains(report.Findings, f => f.RuleId=="TPL.handler.facts");

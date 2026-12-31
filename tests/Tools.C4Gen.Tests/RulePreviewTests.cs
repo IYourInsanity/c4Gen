@@ -95,7 +95,77 @@ public class RulePreviewTests
         var switched = RulePreview.Check(options, draft with { Code = "script { enabled = true }\nprint('on')" }, all: true);
         Assert.Equal(2, switched.Report!.Files.Count);
         var check = draft with { Code = "script { type = \"check\" }" };
-        Assert.Contains("check", Assert.Throws<C4GenException>(() => RulePreview.Check(options, check, all: false)).Message, StringComparison.Ordinal);
+        var single = Assert.Single(RulePreview.Check(options, check, all: false).Report!.Files);
+        Assert.Equal("Находок: 0", single.PreviewSummary);
+    }
+
+    [Fact]
+    public void Only_selected_draft_uses_facts_and_unsaved_structure()
+    {
+        using var copy = Fixture.Copy("Acme");
+        const string name = ".c4gen/rules/sample.lua";
+        var disk = copy.Write(name, "-- model");
+        copy.Write(".c4gen/rules/other.lua", "script { type='check', enabled=false }\nerror('other')");
+        var options = new EngineOptions { Inputs = [copy.Path] };
+        var check = new RuleFile(name, """
+            script { type='check', enabled=false }
+            for _, f in ipairs(facts.message_publish) do report(f, 'published') end
+            """);
+        var one = Assert.Single(RulePreview.Check(options, check, false).Report!.Files);
+        Assert.Null(one.Error);
+        Assert.Contains(one.PreviewFindings, s => s.Contains("CHK.sample · published", StringComparison.Ordinal));
+
+        var template = new RuleFile(name, """
+            script { type='template', applies={files='**/PaymentCreatedHandler.cs'} }
+            template { text=file 'sample.cs.tpl' }
+            """);
+        var structure = new RuleFile("sample.cs.tpl", "class Different {}");
+        var two = Assert.Single(RulePreview.Check(options, template, false, structure: structure).Report!.Files);
+        Assert.Null(two.Error);
+        Assert.Contains(two.PreviewFindings, s => s.Contains("PaymentCreatedHandler.cs:", StringComparison.Ordinal));
+        Assert.False(File.Exists(Path.ChangeExtension(disk, "cs.tpl")));
+        Assert.Equal("-- model", File.ReadAllText(disk));
+    }
+
+    [Theory]
+    [InlineData("show('x')", "show", "x")]
+    [InlineData("print('printed')", "print", "printed")]
+    [InlineData("warn('warning')", "warn", "warning")]
+    [InlineData("local = 1", "error", "")]
+    public void Check_preserves_output_and_line_numbers(string code, string kind, string text)
+    {
+        using var copy = Fixture.Copy("Acme");
+        const string name = ".c4gen/rules/debug.lua";
+        copy.Write(name, "-- model");
+        var draft = new RuleFile(name, "script { type='check' }\n" + code);
+        var preview = RulePreview.Check(new EngineOptions { Inputs = [copy.Path] }, draft, false);
+        var file = Assert.Single(preview.Report!.Files);
+        if (kind == "error")
+        {
+            Assert.StartsWith(name + ":2:", file.Error);
+            return;
+        }
+        Assert.Null(file.Error);
+        var line = Assert.Single(file.Output);
+        Assert.Equal(kind, line.Kind);
+        Assert.Contains(text, line.Text);
+        Assert.Empty(file.PreviewFindings);
+    }
+
+    [Fact]
+    public void Library_is_compiled_without_execution()
+    {
+        using var copy = Fixture.Copy("Acme");
+        const string name = ".c4gen/rules/lib.lua";
+        copy.Write(name, "");
+        var options = new EngineOptions { Inputs = [copy.Path] };
+        RuleFileResult Preview(string code) => Assert.Single(RulePreview.Check(options,
+            new RuleFile(name, "script { type='library' }\n" + code), false).Report!.Files);
+        var ok = Preview("error('must not run')");
+        Assert.Null(ok.Error);
+        Assert.NotNull(ok.PreviewSummary);
+        Assert.StartsWith(name + ":2:", Preview("local = 1").Error);
+        Assert.Throws<C4GenException>(() => RulePreview.Check(options, new RuleFile("missing.lua", ""), false));
     }
 
     [Fact]

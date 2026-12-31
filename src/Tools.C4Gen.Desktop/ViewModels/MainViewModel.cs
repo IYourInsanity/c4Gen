@@ -199,6 +199,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         ProfileStore.Save(settings);
         ClearResults();
         Nav.Update(HasProfile, HasResult);
+        Rules?.TestAllCommand.NotifyCanExecuteChanged();
+        Rules?.TestFileCommand.NotifyCanExecuteChanged();
         if (value is null) return;
         Editor.Load(value.EffectiveConfigPath, () => value.RootDirectory, () => value.OutputDir);
         Rules?.Reset();

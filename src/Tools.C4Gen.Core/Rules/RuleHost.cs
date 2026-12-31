@@ -52,6 +52,8 @@ public sealed record LinkReport(string At, int Linked, IReadOnlyList<string> Unm
 public sealed class RuleFileResult
 {
     public required string Name { get; init; }
+    public string? PreviewSummary { get; internal set; }
+    public List<string> PreviewFindings { get; } = [];
     public TimeSpan Elapsed { get; set; }
     /// <summary>Ошибка с файл:строка; результаты такого файла не применяются.</summary>
     public string? Error { get; set; }
@@ -131,6 +133,19 @@ public static partial class RuleHost
     public static RuleFileResult Run(RuleSnapshot snapshot, RuleFile file, RuleLimits limits, bool declare, CancellationToken ct = default) =>
         Execute(snapshot, file, limits, declare, ct, null);
 
+    internal static void CheckLibrary(RuleFile file, RuleFileResult result)
+    {
+        try
+        {
+            new Script(Sandbox).LoadString(file.Code, null, file.Name);
+            result.PreviewSummary = "Синтаксис верен. Библиотека сама не запускается, её подключают через use.";
+        }
+        catch (InterpreterException ex)
+        {
+            result.Error = NormalizePosition(ex);
+        }
+    }
+
     internal static RuleFileResult RunTemplate(RuleFile file, RuleLimits limits, CancellationToken ct, Action<Script> register,
         RuleSnapshot? facts = null) =>
         Execute(facts ?? new RuleSnapshot(), file, limits, false, ct, register);
@@ -162,8 +177,8 @@ public static partial class RuleHost
             else
             {
                 // У шаблона нет доступа к чтению произвольных файлов профиля или изменению модели.
-                session.Register();
-                foreach (var name in new[] { "__files", "__read", "__json", "__grep", "__element_files", "__emit" })
+                session.Register(outputOnly: true);
+                foreach (var name in new[] { "__files", "__read", "__json", "__grep", "__element_files" })
                     script.Globals.Set(name, DynValue.Nil);
                 script.DoString(Prelude.Value, null, PreludeName);
                 foreach (var name in new[] { "read", "files", "json", "grep", "link", "relate", "element",
@@ -264,7 +279,7 @@ public static partial class RuleHost
         public void RegisterHeader() =>
             script.Globals.Set("script", DynValue.NewCallback((_, _) => Header(), "script"));
 
-        public void Register()
+        public void Register(bool outputOnly = false)
         {
             var g = script.Globals;
             void Fn(string name, Func<CallbackArguments, DynValue> body) =>
@@ -287,7 +302,15 @@ public static partial class RuleHost
             Fn("__grep", a => Grep(Text(a, 0), Text(a, 1)));
             Fn("__host", a => Host(Text(a, 0)));
             Fn("__script", _ => Header());
-            Fn("__emit", a => Emit(Text(a, 0), a.Count > 1 ? a[1] : DynValue.Nil));
+            // Prelude сохраняет мост локально и убирает его из глобальных имён.
+            // Проверяем вид здесь, в том числе для косвенных вызовов через provide_http и другие функции.
+            Fn("__emit", a =>
+            {
+                var kind = Text(a, 0);
+                if (outputOnly && kind is not ("show" or "print" or "warn"))
+                    throw new ScriptRuntimeException($"В проверках и шаблонах запрещён __emit вида «{kind}».");
+                return Emit(kind, a.Count > 1 ? a[1] : DynValue.Nil);
+            });
             g.Set("__where", DynValue.NewCallback((ctx, _) => DynValue.NewString(Where(ctx)), "__where"));
         }
 
@@ -737,8 +760,7 @@ public static partial class RuleHost
         /// <summary>«grpc.lua:(7,4-15): текст» → «grpc.lua:7: текст»; ошибка внутри API — место в правиле из стека.</summary>
         public string Describe(InterpreterException ex)
         {
-            var message = ex.DecoratedMessage ?? ex.Message;
-            message = Position().Replace(message, "$1:$2:");
+            var message = NormalizePosition(ex);
             if (message.StartsWith(PreludeName, StringComparison.Ordinal))
             {
                 var tail = message[PreludeName.Length..].TrimStart(':');
@@ -752,8 +774,11 @@ public static partial class RuleHost
                 return $"{Locate(ex.CallStack)}: {message}";
             return message;
         }
-
-        [GeneratedRegex(@"^(.*?):\((\d+),[^)]*\):")]
-        private static partial Regex Position();
     }
+
+    private static string NormalizePosition(InterpreterException ex) =>
+        Position().Replace(ex.DecoratedMessage ?? ex.Message, "$1:$2:");
+
+    [GeneratedRegex(@"^(.*?):\((\d+),[^)]*\):")]
+    private static partial Regex Position();
 }

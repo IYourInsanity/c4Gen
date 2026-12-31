@@ -16,6 +16,32 @@ internal sealed class TemplateQuality(C4GenConfig config, string root, List<stri
     private readonly Dictionary<string, QualityRule> catalog = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Finding> findings = [];
     private RuleSnapshot? snapshot;
+    private RuleFile? draft;
+    private RuleFile? structure;
+
+    internal static void Preview(C4GenConfig config, string root, ScriptFile selected, RuleFile draft,
+        RuleFile? structure, Func<RuleSnapshot> collect, RuleFileResult result, CancellationToken ct)
+    {
+        var notes = new List<string>();
+        var q = new TemplateQuality(config, root, notes, [], collect)
+            { draft = draft, structure = structure };
+        q.files.RemoveAll(f => string.Equals(f.Name, selected.Name, StringComparison.OrdinalIgnoreCase));
+        if (selected.Header.Type == ScriptType.Check)
+        {
+            q.snapshot = collect();
+            q.RunCheck(selected, ct, result);
+        }
+        else
+        {
+            // Ручной запуск игнорирует расписание, но сохраняет проверку папки шаблона.
+            var manual = selected with { Header = selected.Header with { Enabled = true, Run = ScriptRun.Analyze } };
+            q.RunTemplates(root, TemplateDefinition.Active(config, root, [manual]).ToList(), ct);
+        }
+        if (notes.Count > 0) result.Error = string.Join(Environment.NewLine, notes);
+        else result.PreviewSummary = $"Находок: {q.findings.Count}";
+        foreach (var hit in q.findings)
+            result.PreviewFindings.Add($"{hit.File}:{hit.Line} · {hit.RuleId} · {hit.Message}");
+    }
 
     internal static bool NeedsFacts(C4GenConfig config, string root) =>
         config.Rules.Enabled && RuleRunner.ListFiles(config.Rules,
@@ -61,11 +87,11 @@ internal sealed class TemplateQuality(C4GenConfig config, string root, List<stri
 
     internal TemplateDefinition Load(ScriptFile script, CancellationToken ct)
     {
-        var def = TemplateDefinition.Load(script, limits, ct, files, snapshot);
+        var def = TemplateDefinition.Load(script, limits, ct, files, snapshot, draft, structure);
         if (def.Rules.Any(r => r.Callback != null) && snapshot == null && collect != null)
         {
             snapshot = collect();
-            def = TemplateDefinition.Load(script, limits, ct, files, snapshot);
+            def = TemplateDefinition.Load(script, limits, ct, files, snapshot, draft, structure);
         }
         foreach (var r in def.Rules) Add(script, r);
         return def;
@@ -82,18 +108,23 @@ internal sealed class TemplateQuality(C4GenConfig config, string root, List<stri
         if (only is not null && scripts.Count == 0)
             throw new C4GenException($"Активный шаблон «{only}» не найден. Список: c4gen analyze --rules.");
         if (analyze) q.snapshot = collect?.Invoke();
-        foreach (var script in scripts) q.Add(script);
-        var issues = TemplateCheck.Run(root, scripts, q.limits, notes, ct, s => unavailable.Add(Id(s)), q);
-        foreach (var issue in issues)
-        {
-            var mismatch = issue.Mismatch;
-            q.findings.Add(FindingFor(q.catalog[Id(issue.Script)], issue.Path, mismatch.Line,
-                $"Ожидалось «{Display(mismatch.Expected)}», получено «{Display(mismatch.Actual)}»."));
-        }
+        q.RunTemplates(root, scripts, ct);
         if (analyze)
             foreach (var file in q.Checks()) q.RunCheck(file, ct);
         templateRules = q.catalog.Values.ToList();
         return q.findings;
+    }
+
+    private void RunTemplates(string root, List<ScriptFile> scripts, CancellationToken ct)
+    {
+        foreach (var script in scripts) Add(script);
+        var issues = TemplateCheck.Run(root, scripts, limits, notes, ct, s => unavailable.Add(Id(s)), this);
+        foreach (var issue in issues)
+        {
+            var mismatch = issue.Mismatch;
+            findings.Add(FindingFor(catalog[Id(issue.Script)], issue.Path, mismatch.Line,
+                $"Ожидалось «{Display(mismatch.Expected)}», получено «{Display(mismatch.Actual)}»."));
+        }
     }
 
     private static Finding FindingFor(QualityRule rule, string path, int line, string message) => new()
@@ -123,14 +154,14 @@ internal sealed class TemplateQuality(C4GenConfig config, string root, List<stri
         }
     }
 
-    private void RunCheck(ScriptFile file, CancellationToken ct)
+    private void RunCheck(ScriptFile file, CancellationToken ct, RuleFileResult? preview = null)
     {
         ct.ThrowIfCancellationRequested();
         var rule = Add(file);
         var pending = new List<Finding>();
         try
         {
-            var script = new RuleFile(file.Name, File.ReadAllText(file.FullPath));
+            var script = draft ?? new RuleFile(file.Name, File.ReadAllText(file.FullPath));
             var result = RuleHost.RunTemplate(script, limits, ct, lua =>
             {
                 new QualityLua(files, limits).Register(lua);
@@ -148,13 +179,15 @@ internal sealed class TemplateQuality(C4GenConfig config, string root, List<stri
                     return DynValue.Nil;
                 }));
             }, snapshot);
+            preview?.Output.AddRange(result.Output);
             if (result.Error != null) throw new FormatException(result.Error);
             findings.AddRange(pending);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
         {
             unavailable.Add(rule.Id);
-            notes.Add($"{file.Name}: {e.Message}");
+            notes.Add(e.Message.StartsWith(file.Name + ":", StringComparison.Ordinal)
+                ? e.Message : $"{file.Name}: {e.Message}");
         }
     }
 
