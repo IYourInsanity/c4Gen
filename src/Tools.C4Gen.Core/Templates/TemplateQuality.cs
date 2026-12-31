@@ -20,14 +20,17 @@ internal sealed class TemplateQuality(C4GenConfig config, string root, List<stri
     private RuleFile? structure;
 
     internal static void Preview(C4GenConfig config, string root, ScriptFile selected, RuleFile draft,
-        RuleFile? structure, RuleSnapshot snapshot, RuleFileResult result, CancellationToken ct)
+        RuleFile? structure, Func<RuleSnapshot> collect, RuleFileResult result, CancellationToken ct)
     {
         var notes = new List<string>();
-        var q = new TemplateQuality(config, root, notes, [], null)
-            { draft = draft, structure = structure, snapshot = snapshot };
+        var q = new TemplateQuality(config, root, notes, [], collect)
+            { draft = draft, structure = structure };
         q.files.RemoveAll(f => string.Equals(f.Name, selected.Name, StringComparison.OrdinalIgnoreCase));
         if (selected.Header.Type == ScriptType.Check)
-            q.RunCheck(selected, ct);
+        {
+            q.snapshot = collect();
+            q.RunCheck(selected, ct, result);
+        }
         else
         {
             // Ручной запуск игнорирует расписание, но сохраняет проверку папки шаблона.
@@ -88,7 +91,7 @@ internal sealed class TemplateQuality(C4GenConfig config, string root, List<stri
         if (def.Rules.Any(r => r.Callback != null) && snapshot == null && collect != null)
         {
             snapshot = collect();
-            def = TemplateDefinition.Load(script, limits, ct, files, snapshot);
+            def = TemplateDefinition.Load(script, limits, ct, files, snapshot, draft, structure);
         }
         foreach (var r in def.Rules) Add(script, r);
         return def;
@@ -151,7 +154,7 @@ internal sealed class TemplateQuality(C4GenConfig config, string root, List<stri
         }
     }
 
-    private void RunCheck(ScriptFile file, CancellationToken ct)
+    private void RunCheck(ScriptFile file, CancellationToken ct, RuleFileResult? preview = null)
     {
         ct.ThrowIfCancellationRequested();
         var rule = Add(file);
@@ -176,13 +179,15 @@ internal sealed class TemplateQuality(C4GenConfig config, string root, List<stri
                     return DynValue.Nil;
                 }));
             }, snapshot);
+            preview?.Output.AddRange(result.Output);
             if (result.Error != null) throw new FormatException(result.Error);
             findings.AddRange(pending);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
         {
             unavailable.Add(rule.Id);
-            notes.Add($"{file.Name}: {e.Message}");
+            notes.Add(e.Message.StartsWith(file.Name + ":", StringComparison.Ordinal)
+                ? e.Message : $"{file.Name}: {e.Message}");
         }
     }
 

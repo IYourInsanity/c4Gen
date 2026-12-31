@@ -127,6 +127,31 @@ public class RulePreviewTests
         Assert.Equal("-- model", File.ReadAllText(disk));
     }
 
+    [Theory]
+    [InlineData("show('x')", "show", "x")]
+    [InlineData("print('printed')", "print", "printed")]
+    [InlineData("warn('warning')", "warn", "warning")]
+    [InlineData("local = 1", "error", "")]
+    public void Check_preserves_output_and_line_numbers(string code, string kind, string text)
+    {
+        using var copy = Fixture.Copy("Acme");
+        const string name = ".c4gen/rules/debug.lua";
+        copy.Write(name, "-- model");
+        var draft = new RuleFile(name, "script { type='check' }\n" + code);
+        var preview = RulePreview.Check(new EngineOptions { Inputs = [copy.Path] }, draft, false);
+        var file = Assert.Single(preview.Report!.Files);
+        if (kind == "error")
+        {
+            Assert.StartsWith(name + ":2:", file.Error);
+            return;
+        }
+        Assert.Null(file.Error);
+        var line = Assert.Single(file.Output);
+        Assert.Equal(kind, line.Kind);
+        Assert.Contains(text, line.Text);
+        Assert.Empty(file.PreviewFindings);
+    }
+
     [Fact]
     public void Library_is_compiled_without_execution()
     {
@@ -139,7 +164,7 @@ public class RulePreviewTests
         var ok = Preview("error('must not run')");
         Assert.Null(ok.Error);
         Assert.NotNull(ok.PreviewSummary);
-        Assert.NotNull(Preview("local = 1").Error);
+        Assert.StartsWith(name + ":2:", Preview("local = 1").Error);
         Assert.Throws<C4GenException>(() => RulePreview.Check(options, new RuleFile("missing.lua", ""), false));
     }
 

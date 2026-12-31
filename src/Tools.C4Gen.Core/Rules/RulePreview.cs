@@ -32,9 +32,11 @@ public static class RulePreview
                 else
                 {
                     // Тип черновика может отличаться от сохранённого. Нужны факты даже без активных проверок.
-                    var run = C4GenEngine.Run(options with { Check = true, PreviewFiles = [], PreviewQuality = true }, progress, ct);
+                    RuleSnapshot Collect() =>
+                        C4GenEngine.Run(options with { Check = true, PreviewFiles = [], PreviewQuality = true }, progress, ct)
+                            .QualitySnapshot ?? throw new C4GenException("Не удалось собрать факты.");
                     Templates.TemplateQuality.Preview(config, root, selectedFile with { Header = header.Header, Problems = [] },
-                        draft, structure, run.QualitySnapshot ?? throw new C4GenException("Не удалось собрать факты."), item, ct);
+                        draft, structure, Collect, item, ct);
                 }
                 return (root, new RulesRun(new RuleSnapshot()) { Files = { item } }, null);
             }

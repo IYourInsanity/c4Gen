@@ -388,6 +388,12 @@ internal static class Program
         await Single("lib/wolverine.lua", null, r => r.Text.Contains("Синтаксис верен", StringComparison.Ordinal));
         await Single("messaging/event-version.lua", "script { type='check' }\nreport({path='src/a.cs',line=42}, 'manual')",
             r => r.Text.Contains("src/a.cs:42", StringComparison.Ordinal) && r.Text.Contains("manual", StringComparison.Ordinal));
+        await Single("messaging/event-version.lua", "script { type='check' }\nshow('check-visible')",
+            r => r.Tone == "output" && r.Text.Contains("check-visible", StringComparison.Ordinal));
+        await Single("lib/wolverine.lua", "script { type='library' }\nlocal = 1",
+            r => r.Tone == "error" && r.At == rules.SelectedFile?.Name + ":2");
+        await Single("messaging/event-version.lua", "script { type='check' }\nlocal = 1",
+            r => r.Tone == "error" && r.At == rules.SelectedFile?.Name + ":2");
         var configPath = Path.Combine(root, "c4gen.json");
         var originalConfig = File.ReadAllBytes(configPath);
         try

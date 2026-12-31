@@ -26,6 +26,28 @@ public class TemplateRuleTests : IDisposable
 
     private QualityReport Run() => QualityAnalyzer.CheckTemplates(config, dir.Path, dir.Path);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Preview_collects_facts_only_for_callbacks_and_keeps_both_drafts(bool callback)
+    {
+        const string name = Folder + "handler.lua";
+        dir.Write(name, "-- saved model script");
+        var rule = callback ? "{id='draft',check=function(f) return 'hit' end}" : "";
+        var draft = new RuleFile(name, "script {type='template', applies={files='src/*.cs'}}\n" +
+            "template {text=file 'draft.cs.tpl', rules={" + rule + "}}");
+        var header = ScriptHeaderReader.Read(name, draft.Code);
+        var file = new RuleRunner.RuleFileInfo(name, Path.Combine(dir.Path, name), header.Header, header.Problems);
+        var result = new RuleFileResult { Name = name };
+        int calls = 0;
+        TemplateQuality.Preview(config, dir.Path, file, draft, new RuleFile("draft.cs.tpl", "{{...all}}"),
+            () => { calls++; return new RuleSnapshot(); }, result, default);
+        Assert.Null(result.Error);
+        Assert.Equal(callback ? 1 : 0, calls);
+        if (callback) Assert.Contains("TPL.handler.draft · hit", Assert.Single(result.PreviewFindings));
+        else Assert.Empty(result.PreviewFindings);
+    }
+
     [Fact]
     public void Sequences_are_scoped_and_ignore_comments_strings_and_longer_names()
     {

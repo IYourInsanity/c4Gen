@@ -142,7 +142,7 @@ public static partial class RuleHost
         }
         catch (InterpreterException ex)
         {
-            result.Error = ex.DecoratedMessage ?? ex.Message;
+            result.Error = NormalizePosition(ex);
         }
     }
 
@@ -752,8 +752,7 @@ public static partial class RuleHost
         /// <summary>«grpc.lua:(7,4-15): текст» → «grpc.lua:7: текст»; ошибка внутри API — место в правиле из стека.</summary>
         public string Describe(InterpreterException ex)
         {
-            var message = ex.DecoratedMessage ?? ex.Message;
-            message = Position().Replace(message, "$1:$2:");
+            var message = NormalizePosition(ex);
             if (message.StartsWith(PreludeName, StringComparison.Ordinal))
             {
                 var tail = message[PreludeName.Length..].TrimStart(':');
@@ -767,8 +766,11 @@ public static partial class RuleHost
                 return $"{Locate(ex.CallStack)}: {message}";
             return message;
         }
-
-        [GeneratedRegex(@"^(.*?):\((\d+),[^)]*\):")]
-        private static partial Regex Position();
     }
+
+    private static string NormalizePosition(InterpreterException ex) =>
+        Position().Replace(ex.DecoratedMessage ?? ex.Message, "$1:$2:");
+
+    [GeneratedRegex(@"^(.*?):\((\d+),[^)]*\):")]
+    private static partial Regex Position();
 }
