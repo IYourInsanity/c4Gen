@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>32 · Вывод проверки скрипта</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+body{padding:12px}
+.toggle,[hidden]{display:none!important}
+button,select{font:inherit;color:var(--primary);background:var(--card);border:0;border-radius:4px;padding:6px 12px;cursor:pointer}
+button:hover,button[aria-pressed=true],.active{background:var(--selected);color:white}
+:focus-visible{outline:2px solid var(--primary)}
+#demo,.toolbar,.heading,.entry{display:flex;align-items:center;gap:10px}
+#demo{max-width:1440px;margin:12px auto;flex-wrap:wrap}
+#size,.end{margin-left:auto}
+.layout{overflow:hidden}
+.window{transform-origin:top left;grid-template-rows:52px minmax(0,1fr)}
+.toolbar{padding:12px 16px;border-bottom:1px solid var(--outline)}
+.toolbar strong{font-size:18px;margin-right:14px}
+.work{grid-template-rows:minmax(0,1fr);display:grid;grid-template-columns:270px minmax(0,1fr);flex:1;min-height:0}
+aside{padding:16px;background:var(--rail);line-height:2.1}
+aside div{padding:4px 10px 4px 26px;border-radius:4px}
+aside small,.secondary{color:var(--text-muted)}
+article{display:flex;flex-direction:column;min-height:0;padding:0 16px 12px}
+.heading{padding:10px 0}
+#run{background:var(--primary);color:var(--on-primary);font-weight:600}
+#editor,#log{overflow:auto;scrollbar-color:var(--outline-hi) transparent}
+#editor{flex:1;min-height:0;background:var(--code);padding:12px 0;font:14px/24px Consolas,monospace}
+#editor div{white-space:pre}
+#editor i{display:inline-block;width:52px;text-align:right;padding-right:18px;color:var(--text-muted);font-style:normal}
+#editor b{font-weight:400;color:#d4adff}
+#editor em{font-style:normal;color:#92d8c6}
+#grip{height:12px;cursor:ns-resize;touch-action:none;display:grid;place-items:center}
+#grip:after{content:"";width:48px;height:3px;background:var(--outline-hi);border-radius:4px}
+#grip:hover:after{background:var(--primary)}
+#panel{flex:none;background:var(--card);border:1px solid var(--outline);display:flex;flex-direction:column}
+#panel header{padding:5px 10px;border-bottom:1px solid var(--outline);display:flex;align-items:center;gap:6px}
+#fold{font-weight:600;color:var(--text)}
+#log{padding:6px 16px 10px}
+.entry{min-height:26px;align-items:baseline;overflow-wrap:anywhere}
+.entry a{margin-left:auto;white-space:nowrap;font:12px Consolas,monospace}
+.total{border-top:1px solid var(--outline);margin:5px 0;padding-top:6px;font-weight:600}
+.add{color:var(--ok)}.warn{color:var(--sev-warning)}.err{color:var(--error)}
+</style></head>
+<body data-tab="rules" data-rail="grouped" data-ver="макет · Acme">
+<div id="demo">
+<button id="old">Сейчас · v86</button><button id="next">Предложение · v87</button>
+<select id="scene" aria-label="Пример проверки">
+<option>Изменения модели</option><option>Ошибка Lua</option><option>Без изменений</option>
+<option>До запуска</option><option>Длинный вывод</option><option>Проверка кода</option>
+<option>Шаблон</option><option>Библиотека</option></select>
+<span class="secondary">Потяните разделитель или нажмите ссылку на строку</span>
+<select id="size" aria-label="Размер окна"><option>1440×900</option><option>1280×720</option><option>1280×900</option></select>
+</div>
+<template id="main">
+<div class="toolbar"><strong>Правила</strong><b>Файлы</b><span class="secondary">Настройки</span><span class="end">Проверить все　 ·　 Справка</span></div>
+<div class="work">
+<aside><small>ПОИСК ПО СКРИПТАМ</small><hr>
+<section id="tree"></section></aside>
+<article>
+<div class="heading"><b id="name"></b><span class="secondary" id="type"></span><button class="end" id="run">▶　Проверить</button></div>
+<div id="editor" tabindex="0"></div>
+<div id="grip" role="separator" aria-label="Высота вывода" tabindex="0"></div>
+<section id="panel"><header><button id="fold"></button><span id="tabs"></span><span id="status" class="end secondary"></span></header>
+<div id="log" tabindex="0"></div></section>
+</article></div>
+</template>
+<script src="assets/shell.js"></script>
+<script>
+const $=s=>document.querySelector(s)
+$('.layout').before($('#demo'))
+const model=`for _, gw in ipairs(els { kind = "gateway" }) do
+  for _, file in ipairs(gw:files "appsettings*.json") do
+    local proxy = json(file).ReverseProxyConfiguration
+    if proxy then
+      for name, cluster in pairs(proxy.Clusters or {}) do
+        print(name)
+        for _, dest in pairs(cluster.Destinations or {}) do
+          show(dest.Address)
+          relate(gw, host(dest.Address), { kind = "proxy", title = name })
+        end
+      end
+    end
+  end
+end
+unrelate("InternalGateway", "LegacyApi")`
+const files=['routes.lua','naming.lua','handler.lua','common.lua']
+const types=['Модель','Проверка','Шаблон','Библиотека']
+const grip=$('#grip'), panel=$('#panel'), log=$('#log'), win=$('.window')
+let old=false,tab=0,folded=false,height=320,scale=1
+function size(){
+ const [w,h]=$('#size').value.split('×').map(Number)
+ scale=Math.min(1,$('.layout').clientWidth/w)
+ Object.assign(win.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')'})
+ $('.layout').style.height=h*scale+'px'
+ resize(height)
+}
+function resize(px){
+ const max=$('article').clientHeight-196
+ height=Math.min(max,Math.max(108,px))
+ grip.hidden=old||folded
+ grip.setAttribute('aria-valuenow',height)
+ grip.setAttribute('aria-valuemin',108)
+ grip.setAttribute('aria-valuemax',max)
+ panel.style.height=folded?'auto':(old?190:height)+'px'
+}
+grip.onpointerdown=e=>{
+ grip.setPointerCapture(e.pointerId)
+ const start=e.clientY,initial=height
+ grip.onpointermove=m=>resize(initial+(start-m.clientY)/scale)
+}
+grip.onlostpointercapture=()=>grip.onpointermove=null
+grip.onkeydown=e=>{
+ if(['ArrowUp','ArrowDown'].includes(e.key)){
+  e.preventDefault()
+  resize(height+(e.key==='ArrowUp'?24:-24))
+ }
+}
+function draw(){
+ const scene=$('#scene').selectedIndex, kind=Math.max(0,scene-4)
+ const file=files[kind]
+ $('#old').ariaPressed=String(old)
+ $('#next').ariaPressed=String(!old)
+ $('#tree').innerHTML=files.map((f,i)=>`▾　${types[i]}<div class="${i===kind?'active':''}">ƒ　${f}</div>`).join('')
+ $('#name').textContent=file
+ $('#type').textContent=types[kind]
+ const code=[scene===1?model.replace('host(dest.Address)','missingHost(dest.Address)'):model,
+  '-- Проверка имён сервисов\n-- …\nprint("Проверено 12 сервисов")',
+  'template {\n  path = "{{project_dir}}/{{event}}Handler.cs",\n  text = file "handler.cs.tpl"\n}',
+  'local function title(name)\n  return name\nend\nreturn { title = title }'][kind]
+ $('#editor').innerHTML=code.split('\n').map((line,i)=>`<div id="L${i+1}"><i>${i+1}</i>${line.replace(/"[^"]*"|\b(for|local|in|do|if|then|end|return|function)\b/g,x=>x.startsWith('"')?'<em>'+x+'</em>':'<b>'+x+'</b>')}</div>`).join('')
+ $('#fold').textContent=(folded?'▸':'▾')+(old?'':'  Вывод')
+ $('#fold').setAttribute('aria-expanded',!folded)
+ $('#tabs').innerHTML=old?['Результат','Разница модели','Вывод show()'].map((t,i)=>`<button aria-pressed="${tab===i}">${t}</button>`).join(''):''
+ $('#tabs').querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{tab=i;folded=false;draw()})
+ $('#status').textContent=old?'':['Завершено','Ошибка','Завершено','','Завершено','1 предупреждение','1 замечание','Завершено'][scene]
+ log.hidden=folded
+ log.replaceChildren()
+ function row(text,tone='',n){
+  const el=document.createElement('div')
+  el.className='entry '+tone
+  el.textContent=text
+  if(n){
+   const a=document.createElement('a')
+   a.href='#L'+n
+   a.textContent=file+':'+n
+   a.onclick=e=>{
+    e.preventDefault()
+    $('#editor .active')?.classList.remove('active')
+    const line=$(a.hash)
+    line.classList.add('active')
+    line.scrollIntoView({block:'nearest'})
+    $('#editor').focus({preventScroll:true})
+   }
+   el.append(a)
+  }
+  log.append(el)
+ }
+ const diff=[['+　InternalGateway → Payments','add'],['+　InternalGateway → Orders','add'],['−　InternalGateway → LegacyApi','warn']]
+ const output=[]
+ if([0,1,4].includes(scene)){
+  for(let i=0;i<(scene===4?30:1);i++)output.push(['›　Payments','',6],['▤　https://payments','',8])
+  if(scene!==1)output.push(['›　Orders','',6],['▤　https://orders','',8])
+ }
+ if(scene===5)output.push(['›　Проверено 12 сервисов','',3])
+ if(scene===3)row('Нажмите «Проверить», чтобы увидеть сообщения скрипта и итог проверки.','secondary')
+ else if(old&&tab===1){
+  if(scene===0||scene===4)diff.forEach(r=>row(...r))
+  else row(scene===2?'Модель не изменится.':'Сравнение недоступно.')
+ }else{
+  if(!old)row('Проверка · '+file,'secondary')
+  output.forEach(r=>row(...r))
+  if(old&&tab===2){
+   if(!output.length)row('Нет вывода show() или print().')
+  }else if(scene===1){
+   row('✗　Функция missingHost не определена.','err',9)
+   if(!old)row('Проверка прервана. Сравнение недоступно.','total')
+  }else if(scene===2){
+   if(!old)row('Скрипт не вызвал show() или print().','secondary')
+   row('✓　Модель не изменится.','total')
+  }else if(kind){
+   if(kind===1)row('!　Имя сервиса orders начинается со строчной буквы.','warn')
+   if(kind===2)row('!　OrderHandler.cs — отсутствует метод Handle.','warn')
+   row(['','Проверено сервисов — 12, предупреждений — 1','Проверено файлов — 8, замечаний — 1','✓　Библиотека скомпилирована без выполнения.'][kind],'total')
+  }else if(old)row('Есть изменения. Откройте «Разница модели».')
+  else{
+   row('Связи: +2 · −1','total')
+   diff.forEach(r=>row(...r))
+  }
+ }
+ log.scrollTop=0
+ resize(height)
+}
+function reset(){tab=0;folded=false;draw()}
+$('#scene').onchange=reset
+$('#old').onclick=()=>{old=true;reset()}
+$('#next').onclick=()=>{old=false;reset()}
+$('#fold').onclick=()=>{folded=!folded;draw()}
+$('#run').onclick=()=>{if($('#scene').selectedIndex===3)$('#scene').selectedIndex=0;reset()}
+$('#size').onchange=size
+window.addEventListener('resize',size)
+size()
+draw()
+</script></body></html>
