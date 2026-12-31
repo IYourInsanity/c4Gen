@@ -197,6 +197,20 @@ public class TemplateRuleTests : IDisposable
     }
 
     [Theory]
+    [InlineData("__emit('element', {id='forbidden'})", false)]
+    [InlineData("provide_http('system:demo', '/api/test')", true)]
+    public void Check_cannot_emit_model_changes(string call, bool throughPrelude)
+    {
+        var file = new RuleFile("check.lua", "script { type='check' }\n" + call);
+        var result = RuleHost.RunTemplate(file, new RuleLimits(), default, _ => { });
+        Assert.NotNull(result.Error);
+        if (throughPrelude) Assert.Contains("запрещён __emit вида «provide»", result.Error);
+        Assert.False(result.Produced);
+        Assert.Empty(result.Output);
+        Assert.Empty(result.Links);
+    }
+
+    [Theory]
     [InlineData(AnalyzerMode.InProcess)]
     [InlineData(AnalyzerMode.Legacy)]
     public void Acme_without_model_scripts_provides_facts_to_both_kinds_of_checks(AnalyzerMode mode)
@@ -206,6 +220,7 @@ public class TemplateRuleTests : IDisposable
         if (Directory.Exists(folder)) Directory.Delete(folder, true);
         acme.Write(Folder + "events.lua", """
             script { type='check' }
+            show('checking events')
             for _, f in ipairs(facts.message_publish) do report(f, f.value) end
             report({path='src/a.cs',line=42}, 'manual')
             """);
@@ -218,6 +233,7 @@ public class TemplateRuleTests : IDisposable
         acme.Write(Folder+"handler.cs.tpl","{{...all}}");
         var engine = C4GenEngine.Run(new EngineOptions { Inputs = [acme.Path], Check = true, Analyzers = mode });
         var report = QualityAnalyzer.Run(engine, new QualityOptions { AuditPackages=false });
+        Assert.DoesNotContain("CHK.events", report.UnavailableSources);
         Assert.Contains(report.Findings, f => f.RuleId=="CHK.events" && f.Line==42);
         Assert.Contains(report.Findings, f => f.RuleId=="CHK.events" && f.Message!="manual" && f.Line>0);
         Assert.Contains(report.Findings, f => f.RuleId=="TPL.handler.facts");

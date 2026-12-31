@@ -10,7 +10,7 @@ version: v86 · проверка выбранного скрипта
 
 ## Состояние
 
-- **v86, 31.12.2026** — И10, [проверка выбранного скрипта](https://github.com/IYourInsanity/c4Gen/issues/35). Ветка `v86-script-check` от `feature/i10-lua-scripts` @1259bd6. [Windows CI](https://github.com/IYourInsanity/c4Gen/actions/runs/52953829274) на `efda3c2` — 918 из 918, WPF на Acme прошёл. После правок ревью повторить прогон для вывода проверок, навигации по ошибкам и шаблонов. Конфиг прежний.
+- **v86, 31.12.2026** — И10, [проверка выбранного скрипта](https://github.com/IYourInsanity/c4Gen/issues/35). Ветка `v86-script-check` от `feature/i10-lua-scripts` @1259bd6. [Windows CI](https://github.com/IYourInsanity/c4Gen/actions/runs/52953829274) на `efda3c2` — 918 из 918, WPF на Acme прошёл. [На f0e42f7](https://github.com/IYourInsanity/c4Gen/actions/runs/52954416544) упали три теста вывода проверок. После исправления `__emit` нужен повторный прогон, включая WPF. Конфиг прежний.
 
 - **v85, 28.12.2026** — И10, поле `f.code` для `check` в шаблонах (утверждено Владом 28.12): [описание](rules/README.md#проверки-кода-на-lua). Ветка `v85-normalized-code`, [Windows / .NET 10](https://github.com/IYourInsanity/c4Gen/actions/runs/52298074629) — сборка, 916 из 916 тестов. Конфиг прежний. Проверить на рабочем репозитории: правило с `f.code` даёт одинаковый итог на файлах из Rider и Visual Studio.
 

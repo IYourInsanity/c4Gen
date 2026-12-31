@@ -177,8 +177,8 @@ public static partial class RuleHost
             else
             {
                 // У шаблона нет доступа к чтению произвольных файлов профиля или изменению модели.
-                session.Register();
-                foreach (var name in new[] { "__files", "__read", "__json", "__grep", "__element_files", "__emit" })
+                session.Register(outputOnly: true);
+                foreach (var name in new[] { "__files", "__read", "__json", "__grep", "__element_files" })
                     script.Globals.Set(name, DynValue.Nil);
                 script.DoString(Prelude.Value, null, PreludeName);
                 foreach (var name in new[] { "read", "files", "json", "grep", "link", "relate", "element",
@@ -279,7 +279,7 @@ public static partial class RuleHost
         public void RegisterHeader() =>
             script.Globals.Set("script", DynValue.NewCallback((_, _) => Header(), "script"));
 
-        public void Register()
+        public void Register(bool outputOnly = false)
         {
             var g = script.Globals;
             void Fn(string name, Func<CallbackArguments, DynValue> body) =>
@@ -302,7 +302,15 @@ public static partial class RuleHost
             Fn("__grep", a => Grep(Text(a, 0), Text(a, 1)));
             Fn("__host", a => Host(Text(a, 0)));
             Fn("__script", _ => Header());
-            Fn("__emit", a => Emit(Text(a, 0), a.Count > 1 ? a[1] : DynValue.Nil));
+            // Prelude сохраняет мост локально и убирает его из глобальных имён.
+            // Проверяем вид здесь, в том числе для косвенных вызовов через provide_http и другие функции.
+            Fn("__emit", a =>
+            {
+                var kind = Text(a, 0);
+                if (outputOnly && kind is not ("show" or "print" or "warn"))
+                    throw new ScriptRuntimeException($"В проверках и шаблонах запрещён __emit вида «{kind}».");
+                return Emit(kind, a.Count > 1 ? a[1] : DynValue.Nil);
+            });
             g.Set("__where", DynValue.NewCallback((ctx, _) => DynValue.NewString(Where(ctx)), "__where"));
         }
 
