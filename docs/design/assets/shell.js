@@ -32,6 +32,7 @@
     ["29-summary.html", "Сводка модели"],
     ["30-element-links.html", "v74 · Связи у всех элементов"],
     ["31-rules-tree.html", "Правила: дерево и метаданные"],
+    ["32-script-output.html", "Скрипты · Вывод"],
   ];
 
   const RAIL = [
