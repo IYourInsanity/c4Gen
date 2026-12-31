@@ -124,6 +124,7 @@ public sealed class WorkerClient : IAsyncDisposable
 
     /// <summary>Черновик передаётся worker без промежуточного сохранения.</summary>
     public async Task<RulesReply> RulesTestAsync(Profile profile, string? file, string code, bool all,
+        string? structureFile, string? structureText,
         IProgress<WorkerProgress>? progress, CancellationToken ct)
     {
         var request = ProfileRequest("rules", profile);
@@ -131,6 +132,11 @@ public sealed class WorkerClient : IAsyncDisposable
         request["file"] = file;
         request["code"] = code;
         request["all"] = all;
+        if (!all && structureFile is not null)
+        {
+            request["structureFile"] = structureFile;
+            request["structureText"] = structureText;
+        }
         var reply = await SendAsync(request, progress, ct);
         return reply.Deserialize<RulesReply>(Json) ?? new RulesReply();
     }

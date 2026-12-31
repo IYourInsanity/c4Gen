@@ -295,6 +295,8 @@ public sealed class RulesReply
 
 public sealed class RuleFileReplyDto
 {
+    public string? PreviewSummary { get; set; }
+    public List<string> PreviewFindings { get; set; } = [];
     public bool Unchanged { get; set; }
     public List<string>? Difference { get; set; }
     public string Name { get; set; } = "";

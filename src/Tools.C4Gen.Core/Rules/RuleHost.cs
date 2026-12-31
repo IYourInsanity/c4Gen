@@ -52,6 +52,8 @@ public sealed record LinkReport(string At, int Linked, IReadOnlyList<string> Unm
 public sealed class RuleFileResult
 {
     public required string Name { get; init; }
+    public string? PreviewSummary { get; internal set; }
+    public List<string> PreviewFindings { get; } = [];
     public TimeSpan Elapsed { get; set; }
     /// <summary>Ошибка с файл:строка; результаты такого файла не применяются.</summary>
     public string? Error { get; set; }
@@ -130,6 +132,19 @@ public static partial class RuleHost
 
     public static RuleFileResult Run(RuleSnapshot snapshot, RuleFile file, RuleLimits limits, bool declare, CancellationToken ct = default) =>
         Execute(snapshot, file, limits, declare, ct, null);
+
+    internal static void CheckLibrary(RuleFile file, RuleFileResult result)
+    {
+        try
+        {
+            new Script(Sandbox).LoadString(file.Code, null, file.Name);
+            result.PreviewSummary = "Синтаксис верен. Библиотека сама не запускается, её подключают через use.";
+        }
+        catch (InterpreterException ex)
+        {
+            result.Error = ex.DecoratedMessage ?? ex.Message;
+        }
+    }
 
     internal static RuleFileResult RunTemplate(RuleFile file, RuleLimits limits, CancellationToken ct, Action<Script> register,
         RuleSnapshot? facts = null) =>

@@ -44,6 +44,8 @@ public sealed record EngineOptions
     public string? RulesOnly { get; init; }
     /// <summary>Выполнить вместо файлов правил одно правило из текста (rules facts).</summary>
     public global::Tools.C4Gen.Rules.RuleFile? RulesInline { get; init; }
+    /// <summary>Собрать факты для проверки черновика независимо от типа на диске.</summary>
+    internal bool PreviewQuality { get; init; }
     /// <summary>Фиксированный набор текстов только для проверки в памяти.</summary>
     internal IReadOnlyList<global::Tools.C4Gen.Rules.RuleFile>? PreviewFiles { get; init; }
 }
@@ -198,7 +200,7 @@ public static class C4GenEngine
         if (options.Analyzers == AnalyzerMode.Legacy)
         {
             var scan = Scan(options, progress, cancellationToken);
-            var facts = Templates.TemplateQuality.NeedsFacts(config, rootDir)
+            var facts = options.PreviewQuality || Templates.TemplateQuality.NeedsFacts(config, rootDir)
                 ? Orchestration.FragmentBridge.Capture(scan) : null;
             var analysis = BuildModel(scan, progress);
             Orchestration.SourceRuns.Collect(analysis, analyzers, [], null);

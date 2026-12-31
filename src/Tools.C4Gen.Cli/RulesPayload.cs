@@ -12,7 +12,7 @@ internal static class RulesPayload
     private static JsonArray Items(IEnumerable<JsonObject> items) => new(items.Select(i => (JsonNode?)i).ToArray());
 
     /// <summary>{type: rules, files: [...], warnings: [...], text}. Ссылки элементов заменены заголовками.</summary>
-    public static JsonObject Test(string id, RulesRun? run, EngineResult result, string? selected = null, ModelDiffResult? diff = null)
+    public static JsonObject Test(string id, RulesRun? run, string rootDir, string? selected = null, ModelDiffResult? diff = null)
     {
         if (run is null)
             return new JsonObject { ["id"] = id, ["type"] = "rules", ["files"] = new JsonArray(), ["warnings"] = new JsonArray(),
@@ -26,6 +26,8 @@ internal static class RulesPayload
         var files = run.Files.Select(f => new JsonObject
         {
             ["name"] = f.Name,
+            ["previewSummary"] = f.PreviewSummary,
+            ["previewFindings"] = Strings(f.PreviewFindings),
             ["unchanged"] = diff?.IsEmpty == true && string.Equals(f.Name, selected, StringComparison.OrdinalIgnoreCase),
             ["difference"] = diff is not null && string.Equals(f.Name, selected, StringComparison.OrdinalIgnoreCase)
                 ? Strings(Difference(diff)) : null,
@@ -88,7 +90,7 @@ internal static class RulesPayload
         {
             ["id"] = id,
             ["type"] = "rules",
-            ["rootDir"] = result.RootDir,
+            ["rootDir"] = rootDir,
             ["files"] = Items(files),
             ["warnings"] = Strings(run.Warnings()),
             ["text"] = run.Render(),

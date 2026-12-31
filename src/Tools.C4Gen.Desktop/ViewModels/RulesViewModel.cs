@@ -618,16 +618,16 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
     {
         if (profile() is not { } p || IsRunning) return;
         InvalidateResult();
-        if (row is not null && !CanPreview(row))
+        void Failure(string message)
         {
-            Status = row.Type switch
-            {
-                ScriptType.Template => "Шаблон на модель не влияет. Его находки — в «Качестве» или по команде c4gen template check.",
-                ScriptType.Check => "Проверка на модель не влияет. Её находки — в «Качестве».",
-                _ => "Библиотека сама не запускается, её подключают через use.",
-            };
-            return;
+            if (profile() != p || (row is not null && row.Name != SelectedFile?.Name)) return;
+            Status = message;
+            ResultTab = 0;
+            Results.Clear();
+            Results.Add(new RuleResultLine { Tone = "error", Glyph = "✗", Text = message });
+            Expanded = true;
         }
+
         IsRunning = true;
         runCts = new CancellationTokenSource();
         Status = row is null ? "Проверка всех правил…" : $"Проверка {row.FileName}…";
@@ -635,17 +635,29 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         try
         {
             var revision = editRevision;
-            var reply = await worker.RulesTestAsync(p, SelectedFile?.Name, Text, row is null, progress, runCts.Token);
+            var reply = await worker.RulesTestAsync(p, SelectedFile?.Name, Text, row is null,
+                StructureDirty ? StructureFile : null, StructureDirty ? StructureText : null, progress, runCts.Token);
             runCts.Token.ThrowIfCancellationRequested();
             if (revision != editRevision)
             {
-                Status = "Текст изменился. Проверьте правило ещё раз.";
+                Failure("Текст изменился. Проверьте правило ещё раз.");
+                return;
+            }
+            if (profile() != p) return;
+            if (row is not null && !reply.Files.Any(f => Same(f.Name, row)))
+            {
+                Failure(string.IsNullOrWhiteSpace(reply.Text) ? "Нет результата проверки." : reply.Text);
                 return;
             }
             Apply(reply);
             if (row is null || row.Name == SelectedFile?.Name)
             {
-                ResultTab = 0;
+                var current = reply.Files.FirstOrDefault(f => f.Name == SelectedFile?.Name);
+                ResultTab = current is { Error: null, Produced: false } && current.Output.Count > 0
+                    && current.Output.All(o => o.Kind != "warn") ? 2 : 0;
+                if (Results.Count == 0)
+                    Results.Add(new RuleResultLine { Text = reply.Files.Count == 0
+                        ? "Нет включённых правил модели." : $"Проверено правил модели: {reply.Files.Count}." });
                 Expanded = true;
             }
             var errors = reply.Files.Count(f => f.Error is not null);
@@ -655,11 +667,11 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         }
         catch (OperationCanceledException)
         {
-            Status = "Проверка отменена.";
+            Failure("Проверка отменена.");
         }
         catch (Exception ex)
         {
-            Status = "Проверка не удалась: " + ex.Message;
+            Failure("Проверка не удалась: " + ex.Message);
         }
         finally
         {
@@ -684,8 +696,11 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
             }
             (row.Tone, row.Summary) = file.Error is not null
                 ? ("error", AtOf(file.Error) is { Length: > 0 } at ? "ошибка · строка " + at.Split(':').Last() : FirstLine(file.Error))
+                : file.PreviewSummary is { } summary
+                    ? ("on", summary)
                 : file.Produced
                     ? ("on", SummaryOf(file))
+                    : file.Output.Count > 0 ? ("on", $"вывод: {file.Output.Count}")
                     : ("empty", "ничего не дало" + LinkHint(file));
         }
         ShowResults();
@@ -769,6 +784,10 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
         }
         else if (file.Difference is not null)
             Results.Add(new RuleResultLine { Glyph = "✓", Text = file.Unchanged ? "Модель не изменится." : "Есть изменения. Откройте «Разница модели»." });
+        if (file.PreviewSummary is { } summary)
+            Results.Add(new RuleResultLine { Glyph = "✓", Text = summary });
+        foreach (var finding in file.PreviewFindings)
+            Results.Add(new RuleResultLine { Tone = "warn", Glyph = "!", Text = finding });
         foreach (var d in file.Declarations) Results.Add(new RuleResultLine { Tone = "declare", Glyph = "§", Text = d.What, At = d.At });
         foreach (var e in file.Elements)
             Results.Add(new RuleResultLine { Tone = "add", Glyph = "+", Text = $"элемент {e.Title} [{e.C4}]" + (e.Parent.Length > 0 ? $" в {e.Parent}" : ""), At = e.At });
@@ -803,6 +822,8 @@ public sealed partial class RulesViewModel : ObservableObject, IDisposable, IUns
                          + (l.UnmatchedToCount > 0 ? $"to без пары ({l.UnmatchedToCount}): {string.Join(", ", l.UnmatchedTo.Take(15))}{(l.UnmatchedToCount > 15 ? ", …" : "")}" : ""),
                 At = l.At,
             });
+        foreach (var o in file.Output.Where(o => o.Kind != "warn"))
+            Results.Add(new RuleResultLine { Tone = "output", Glyph = o.Kind == "show" ? "▤" : "›", Text = o.Text, At = o.At });
         foreach (var o in file.Output.Where(o => o.Kind == "warn"))
             Results.Add(new RuleResultLine { Tone = "warn", Glyph = "!", Text = o.Text, At = o.At });
         if (Results.Count == 0)

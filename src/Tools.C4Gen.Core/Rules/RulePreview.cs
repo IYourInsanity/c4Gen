@@ -6,16 +6,40 @@ namespace Tools.C4Gen.Rules;
 /// <summary>Сравнение итоговых моделей в памяти. Снимки истории на диск не попадают.</summary>
 public static class RulePreview
 {
-    public static (EngineResult Result, RulesRun? Report, ModelDiffResult? Diff) Check(
+    public static (string RootDir, RulesRun? Report, ModelDiffResult? Diff) Check(
         EngineOptions options, RuleFile? draft, bool all,
-        IProgress<EngineProgress>? progress = null, CancellationToken ct = default)
+        IProgress<EngineProgress>? progress = null, CancellationToken ct = default, RuleFile? structure = null)
     {
         var root = C4GenEngine.RootOf(options);
         var (config, path) = C4GenEngine.LoadConfig(options.ConfigPath, root);
         if (!config.Rules.Enabled) throw new C4GenException("Правила выключены в сохранённом конфиге (rules.enabled).");
         var dir = path is null ? root : Path.GetDirectoryName(Path.GetFullPath(path))!;
         var files = new List<RuleFile>();
-        foreach (var file in RuleRunner.ListFiles(config.Rules, dir, root))
+        var listed = RuleRunner.ListFiles(config.Rules, dir, root);
+        if (!all && draft is not null)
+        {
+            var selectedFile = listed.FirstOrDefault(f => string.Equals(f.Name, draft.Name, StringComparison.OrdinalIgnoreCase))
+                ?? throw new C4GenException("Файл не найден по сохранённым маскам rules.files. Проверьте путь и конфиг.");
+            var header = ScriptHeaderReader.Read(draft.Name, draft.Code);
+            if (header.Problems.Count > 0 || header.Header.Type != ScriptType.Model)
+            {
+                ct.ThrowIfCancellationRequested();
+                var item = new RuleFileResult { Name = selectedFile.Name };
+                if (header.Problems.FirstOrDefault() is { } problem)
+                    item.Error = $"{draft.Name}:{problem.Line}: {problem.Message}";
+                else if (header.Header.Type == ScriptType.Library)
+                    RuleHost.CheckLibrary(draft, item);
+                else
+                {
+                    // Тип черновика может отличаться от сохранённого. Нужны факты даже без активных проверок.
+                    var run = C4GenEngine.Run(options with { Check = true, PreviewFiles = [], PreviewQuality = true }, progress, ct);
+                    Templates.TemplateQuality.Preview(config, root, selectedFile with { Header = header.Header, Problems = [] },
+                        draft, structure, run.QualitySnapshot ?? throw new C4GenException("Не удалось собрать факты."), item, ct);
+                }
+                return (root, new RulesRun(new RuleSnapshot()) { Files = { item } }, null);
+            }
+        }
+        foreach (var file in listed)
         {
             ct.ThrowIfCancellationRequested();
             var current = string.Equals(file.Name, draft?.Name, StringComparison.OrdinalIgnoreCase);
@@ -23,18 +47,15 @@ public static class RulePreview
             // у черновика действуют метаданные из редактора, а не с диска
             var read = ScriptHeaderReader.Read(file.Name, code);
             if (read.Problems.Count == 0 && read.Header.Type != ScriptType.Model)
-            {
-                if (!all && current)
-                    throw new C4GenException($"Скрипт типа {ScriptHeaderReader.NameOf(read.Header.Type)} при генерации модели не выполняется.");
                 continue;
-            }
             if (!read.Header.Enabled && (all || !current)) continue;
             files.Add(new RuleFile(file.Name, code));
         }
         var selected = files.FirstOrDefault(f => string.Equals(f.Name, draft?.Name, StringComparison.OrdinalIgnoreCase));
         if (!all && selected is null)
             throw new C4GenException("Файл не найден по сохранённым маскам rules.files. Проверьте путь и конфиг.");
-        return Run(options, files, all ? null : selected?.Name, progress, ct);
+        var preview = Run(options, files, all ? null : selected?.Name, progress, ct);
+        return (preview.Result.RootDir, preview.Report, preview.Diff);
     }
 
     /// <summary>Два независимых прохода нужны уже для override до построения модели.</summary>

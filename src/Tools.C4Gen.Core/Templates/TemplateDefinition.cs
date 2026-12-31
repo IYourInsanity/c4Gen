@@ -83,9 +83,10 @@ public sealed class TemplateDefinition
         TemplateMatcher.Match(Pattern, source, Language, ct).Mismatch;
 
     internal static TemplateDefinition Load(RuleRunner.RuleFileInfo scriptFile, RuleLimits limits, CancellationToken ct,
-        IReadOnlyList<RuleRunner.RuleFileInfo>? files = null, RuleSnapshot? snapshot = null)
+        IReadOnlyList<RuleRunner.RuleFileInfo>? files = null, RuleSnapshot? snapshot = null,
+        RuleFile? draft = null, RuleFile? structure = null)
     {
-        var script = new RuleFile(scriptFile.Name, File.ReadAllText(scriptFile.FullPath));
+        var script = draft ?? new RuleFile(scriptFile.Name, File.ReadAllText(scriptFile.FullPath));
         TemplateDefinition? loaded = null;
         snapshot ??= new RuleSnapshot();
         var context = new QualityLua(files ?? [], limits);
@@ -105,6 +106,15 @@ public sealed class TemplateDefinition
                 var language = context.Language(name)
                     ?? throw new ScriptRuntimeException($"file: неизвестный язык «{name}» (.cs.tpl, .ts.tpl, .tsx.tpl)");
                 var path = Path.Combine(Path.GetDirectoryName(scriptFile.FullPath)!, name);
+                if (structure is not null)
+                {
+                    if (!string.Equals(name, structure.Name, StringComparison.OrdinalIgnoreCase))
+                        throw new ScriptRuntimeException("file: имя структуры изменилось. Проверьте черновик.");
+                    if (System.Text.Encoding.UTF8.GetByteCount(structure.Code) > limits.MaxFileBytes)
+                        throw new ScriptRuntimeException($"file: «{name}» превышает лимит размера");
+                    loaded = new TemplateDefinition(name, structure.Code, language, script, limits, snapshot, ct);
+                    return DynValue.NewString(loaded.Text);
+                }
                 var info = new FileInfo(path);
                 if (!info.Exists) throw new ScriptRuntimeException($"file: «{name}» не найден");
                 if (info.Attributes.HasFlag(FileAttributes.ReparsePoint))

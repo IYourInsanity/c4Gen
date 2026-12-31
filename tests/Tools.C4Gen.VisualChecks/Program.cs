@@ -363,6 +363,40 @@ internal static class Program
         Write("lib/wolverine.lua", "script {\n  title = \"Общие функции для Wolverine\",\n  type = \"library\",\n}\n");
         rules.RefreshCommand.Execute(null);
         rules.TestOnSave = false;
+        async Task Single(string path, string? draft, Func<RuleResultLine, bool> expected)
+        {
+            rules.SelectedRow = Row(path);
+            if (draft != null) rules.Text = draft;
+            await Idle();
+            var activeEditor = Gallery.Descendants(window).OfType<ICSharpCode.AvalonEdit.TextEditor>().Single(t => t.IsVisible);
+            if (!activeEditor.InputBindings.OfType<System.Windows.Input.KeyBinding>().Any(k =>
+                k.Key == System.Windows.Input.Key.Enter && k.Modifiers == System.Windows.Input.ModifierKeys.Control
+                && k.Command == rules.TestFileCommand)
+                || !Gallery.Descendants(window).OfType<Button>().Any(b => b.IsVisible && b.Command == rules.TestFileCommand))
+                Fail("нет привязки кнопки или Ctrl+Enter: " + path);
+            rules.Expanded = false;
+            if (!rules.TestFileCommand.CanExecute(null)) Fail("Проверить недоступна: " + path);
+            await rules.TestFileCommand.ExecuteAsync(null);
+            await Idle();
+            if (!rules.Expanded || !rules.Results.Any(expected))
+                Fail(path + ": " + rules.Status + " " + string.Join(" / ", rules.Results.Select(r => r.Text)));
+            if (draft != null) ((IUnsavedSource)rules).Revert();
+        }
+
+        await Single("grpc.lua", "show('draft-visible')", r => r.Tone == "output" && r.Text.Contains("draft-visible", StringComparison.Ordinal));
+        await Single("grpc.lua", "local = 1", r => r.Tone == "error");
+        await Single("lib/wolverine.lua", null, r => r.Text.Contains("Синтаксис верен", StringComparison.Ordinal));
+        await Single("messaging/event-version.lua", "script { type='check' }\nreport({path='src/a.cs',line=42}, 'manual')",
+            r => r.Text.Contains("src/a.cs:42", StringComparison.Ordinal) && r.Text.Contains("manual", StringComparison.Ordinal));
+        var configPath = Path.Combine(root, "c4gen.json");
+        var originalConfig = File.ReadAllBytes(configPath);
+        try
+        {
+            File.WriteAllText(configPath, """{"rules":{"enabled":false}}""");
+            await Single("grpc.lua", null, r => r.Tone == "error" && r.Text.Contains("rules.enabled", StringComparison.Ordinal));
+        }
+        finally { File.WriteAllBytes(configPath, originalConfig); }
+
         await rules.TestAllCommand.ExecuteAsync(null);
         await Idle();
         if (Row("gateways/crm.lua").File is not { Tone: "on" } || Row("messaging/broken.lua").File is not { Tone: "error" }
@@ -549,6 +583,11 @@ internal static class Program
         await Idle();
         Editor().Text = body;
         if (rules.StructureText != body || !rules.IsDirty || File.Exists(structure) || rules.Changes.Single().Key != "integration-handler.cs.tpl") Fail("черновик структуры");
+        rules.Expanded = false;
+        await rules.TestFileCommand.ExecuteAsync(null);
+        await Idle();
+        if (!rules.Expanded || !rules.Results.Any(r => r.Text.StartsWith("Находок:", StringComparison.Ordinal))
+            || File.Exists(structure) || !rules.IsDirty) Fail("проверка структуры: " + string.Join(" / ", rules.Results.Select(r => r.Text)));
         rules.SaveCommand.Execute(null);
         await Idle();
         if (rules.IsDirty || !File.Exists(structure) || File.ReadAllText(structure) != body || rules.EditorTab != 1) Fail("структура не сохранилась: " + rules.Status);

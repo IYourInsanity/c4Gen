@@ -151,8 +151,11 @@ internal static class Worker
                     ? new Tools.C4Gen.Rules.RuleFile(name, request["code"]?.GetValue<string>() ?? throw new C4GenException("Нет текста правила."))
                     : null;
                 var all = request["all"]?.GetValue<bool>() == true;
-                var preview = Tools.C4Gen.Rules.RulePreview.Check(options, draft, all, progress, cts.Token);
-                Send(RulesPayload.Test(id, preview.Report, preview.Result, all ? null : draft?.Name, preview.Diff));
+                var structure = request["structureFile"]?.GetValue<string>() is { } structureFile
+                    ? new Tools.C4Gen.Rules.RuleFile(structureFile, request["structureText"]?.GetValue<string>() ?? throw new C4GenException("Нет текста структуры."))
+                    : null;
+                var preview = Tools.C4Gen.Rules.RulePreview.Check(options, draft, all, progress, cts.Token, structure);
+                Send(RulesPayload.Test(id, preview.Report, preview.RootDir, all ? null : draft?.Name, preview.Diff));
                 return;
             }
 
@@ -161,7 +164,7 @@ internal static class Worker
             {
                 Send(rulesMode == "facts"
                     ? RulesPayload.Facts(id, rulesRun, request["kind"]?.GetValue<string>(), request["limit"]?.GetValue<int>() ?? 20000)
-                    : RulesPayload.Test(id, rulesRun, result));
+                    : RulesPayload.Test(id, rulesRun, result.RootDir));
                 return;
             }
             if (cmd == "analyze")
